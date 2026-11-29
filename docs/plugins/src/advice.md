@@ -1,6 +1,6 @@
 # Advice
 
-Since interface 1.4, a plugin can ask OxiGuitar to show the user a dialog: *"Only your system's basic sound set is installed. Free recorded sets sound much better; here is where to get them."* The user reads it, may click a link, and may tick **Don't show this again**. OxiGuitar remembers what was ticked, so your plugin never has to.
+A plugin can ask OxiGuitar to show the user a dialog: *"Only your system's basic sound set is installed. Free recorded sets sound much better; here is where to get them."* The user reads it, may click a link, and may tick **Don't show this again**. OxiGuitar remembers what was ticked, so your plugin never has to.
 
 Advice is for the thing a plugin can't do without help from the user: a model file to put in a folder, a sound set to install. It is not for status messages ([the footer](sdk.md) holds those) and not for anything the plugin can fix itself.
 

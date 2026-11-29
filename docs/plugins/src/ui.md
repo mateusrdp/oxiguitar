@@ -1,14 +1,14 @@
 # Your own UI in Slint
 
-From interface 1.15 (#346), a plugin writes its UI in [Slint](https://slint.dev), the same toolkit OxiGuitar uses. You write a `.slint` file; OxiGuitar compiles it with Slint's interpreter the first time one of your views is shown, and runs it with its own Slint, its own widgets (the Fluent style), its own fonts and its own light or dark colours. Your plugin carries no widget code and no copy of Slint, and OxiGuitar draws nothing of its own in your views.
+A plugin writes its UI in [Slint](https://slint.dev), the same toolkit OxiGuitar uses. You write a `.slint` file; OxiGuitar compiles it with Slint's interpreter the first time one of your views is shown, and runs it with its own Slint, its own widgets (the Fluent style), its own fonts and its own light or dark colours. Your plugin carries no widget code and no copy of Slint, and OxiGuitar draws nothing of its own in your views.
 
 Your Rust code never touches the UI directly. It **sets properties** and **hears callbacks**, as data that crosses the plugin interface, so your plugin keeps working when OxiGuitar upgrades Slint or its compiler.
 
 ## Requirements
 
-- **Interface 2.0** and its SDK (views came with 1.15, the manifest's `ui` with 1.16; since 2.0 views are the only UI a plugin has).
-- **Slint's language at OxiGuitar's version**: OxiGuitar compiles your file with the Slint it is built with (Slint 1.19 for interface 1.15). A file that uses something newer is refused, with the compiler's message in the footer. Write for that version: [its language reference](https://slint.dev/releases/1.19.0/docs/slint/).
-- **No compiler or Slint version to match.** Your plugin isn't built against Slint at all: only the `.slint` text crosses the interface.
+- **Interface 3.0** and its SDK. Views are the only UI a plugin has, and they need the manifest's `ui`.
+- **Slint's language at OxiGuitar's version**: OxiGuitar compiles your file with the Slint it is built with (Slint 1.19). A file that uses something newer is refused, with the compiler's message in the footer. Write for that version: [its language reference](https://slint.dev/releases/1.19.0/docs/slint/).
+- **No compiler or Slint version to match.** Your plugin isn't built against Slint at all: OxiGuitar reads your `.slint` file from your plugin file.
 
 ## Declaring views
 
@@ -34,20 +34,20 @@ Each place your UI appears is a **view**: an exported component of your file, an
 | --- | --- | --- |
 | `window` | A window of its own, which your plugin opens and closes, and the user can close | inherits `Window`, or `Dialog` for a dialog with Slint's standard buttons |
 | `top`, `bottom`, `left`, `right` | A panel: a tab in that area of OxiGuitar's window | an ordinary component, not a `Window` |
-| `track` | A section of the Track tab; the manifest's `track_sections` needs an entry of the same id, which says which tracks it shows for ([Track sections](track-sections.md)) | an ordinary component |
+| `track` | A section of the Track tab, with a `title` and, if it isn't for every track, `plays` or `does_not_play` ([Track sections](track-sections.md)) | an ordinary component |
 | `export` | An exporter's options in File → Export Audio…; the exporter's `options` names the view | an ordinary component |
 
 Panels, track sections and export options sit inside OxiGuitar's window, in Slint's `ComponentContainer`, which Slint 1.19 marks as experimental. OxiGuitar follows Slint if it changes; your file doesn't depend on it.
 
 ## The file and the callbacks
 
-Put your `.slint` file in your crate's `ui` folder, which goes into your plugin file ([The plugin file](manifest.md)), and name it in the manifest (interface 1.16):
+Put your `.slint` file in your crate's `ui` folder, which goes into your plugin file ([The plugin file](manifest.md)), and name it in the manifest:
 
 ```json
 "ui": "ui/my-plugin.slint"
 ```
 
-OxiGuitar compiles it from where your plugin file is unpacked, so it can import your other `.slint` files (`import { Row } from "row.slint";`) and use your pictures (`@image-url("../assets/logo.png")`), as in any Slint project. A plugin that asks for interface 1.15 has no `ui` key: its `Ui` hands over the file's text instead, with `fn source(&self) -> String { include_str!("../ui/my-plugin.slint").into() }`, and imports only Slint's own widgets.
+OxiGuitar compiles it from where your plugin file is unpacked, so it can import your other `.slint` files (`import { Row } from "row.slint";`) and use your pictures (`@image-url("../assets/logo.png")`), as in any Slint project.
 
 Give the plugin a `Ui` (from `oxiguitar_plugin`), and say what each callback does:
 
@@ -105,8 +105,4 @@ OxiGuitar keeps the values you set for each view. A view made again (a window re
 
 ## Testing
 
-The contract suite (`oxiguitar_plugin_test::check`) compiles your file as OxiGuitar does and checks that every view's component is in it, then tells each view it was made and closed. `oxiguitar_plugin_test::compile_ui(source)` compiles it in your own tests, so a mistake in the file fails `cargo test`, not your users' window.
-
-## Before interface 2.0
-
-Interface 1 also had tabs, dialogs, track sections and export options made of rows of widgets and canvases that OxiGuitar drew. Interface 2.0 retired them (#346): views are a plugin's only UI.
+The contract suite (`oxiguitar_plugin_test::check`) compiles your file as OxiGuitar does and checks that every view's component is in it, then tells each view it was made and closed. `oxiguitar_plugin_test::compile_ui_file(path)` compiles it in your own tests, so a mistake in the file fails `cargo test`, not your users' window.

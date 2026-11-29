@@ -29,7 +29,7 @@ Settings are for small values, and they are global. What belongs to one track of
 
 ## A settings window
 
-OxiGuitar draws nothing of a plugin's settings: the plugin shows them itself, in a window of its own (a [view](ui.md) whose place is `window`), opened by a [tool](tools.md) that doesn't edit the score (interface 1.9):
+OxiGuitar draws nothing of a plugin's settings: the plugin shows them itself, in a window of its own (a [view](ui.md) whose place is `window`), opened by a [tool](tools.md) that doesn't edit the score:
 
 ```json
 "ui": "ui/midi.slint",
@@ -43,9 +43,9 @@ OxiGuitar draws nothing of a plugin's settings: the plugin shows them itself, in
 - The window's callbacks change a **draft** the plugin keeps, not settings.json. Give it OK and Cancel buttons of its own: OK writes the draft with `set_settings` and closes the window (`host.close_view`); Cancel, or the user closing the window (`Ui::closed`), forgets it. Start each opening from what is saved. The test plugin's `TestUi` does exactly this.
 - When `set_settings` changes what a plugin that plays sound had saved, OxiGuitar stops the song and prepares its instruments and effects again, so the next Play uses the new settings. Writing only on OK means that happens once, when the user has decided.
 
-OxiGuitar 0.9 to 0.20 drew a settings window for a manifest with `"settings_window": true`, and interface 1 had dialogs of widget rows OxiGuitar drew; interface 1.9 and 2.0 retired them (Mateus, 17 and 25 Nov 2026): the core owns nothing of a plugin.
+OxiGuitar 0.9 to 0.20 drew a settings window for a manifest with `"settings_window": true`, and interface 1 had dialogs of widget rows OxiGuitar drew; interface 2.0 retired them (Mateus, 17 and 25 Nov 2026): the core owns nothing of a plugin.
 
-## Folders (interface 1.3)
+## Folders
 
 `host.folders()` hands the plugin its own two folders, as paths:
 
@@ -58,7 +58,7 @@ The host makes the plugin's own two folders the first time it asks, and the shar
 
 ## Shared folders
 
-A plugin names its shared folders, which the user fills (sound sets, amp models): any name in the manifest's `folders`, and OxiGuitar knows none of them. Asking where one is by name needs interface 1.8; until interface 1.10, `folders()` also answered two names OxiGuitar used to know, `soundfonts` and `nam`, which it no longer does (ADR 0012).
+A plugin names its shared folders, which the user fills (sound sets, amp models): any name in the manifest's `folders`, and OxiGuitar knows none of them. `folders()` answers only the plugin's own data and cache folders (ADR 0012).
 
 ```json
 "folders": ["impulses"]
@@ -72,11 +72,11 @@ Such a folder sits beside `plugins`, in each of OxiGuitar's folders:
 
 `host.folder("impulses")` answers with `FolderPlaces`: `user`, and `others`, the system's and the program's that exist, in the order plugins are looked for; `all()` walks them, the user's first. Read from every place; write only to the user's. A name is 1 to 24 lowercase letters, digits and single hyphens, and none of `plugins`, `data` and `cache`. Two plugins that list the same name share the folder, as the MIDI plugin and a sampler might share `soundfonts`. `host.folder` refuses a name the manifest doesn't list.
 
-## The score's file (interface 1.13)
+## The score's file
 
 A plugin that keeps paths to files the user picked can keep them relative to the open score, so a folder holding the score, its `.oxg` file and those files can be moved or shared whole: `host.score_file()` answers with the score's file as an absolute path, or `None` when no score is open or it was never saved. Resolve a relative path against its folder each time you need the file, since the score may have been saved elsewhere since. OxiGuitar opens no files for a plugin: a plugin that lets the user pick one shows its own file dialog.
 
-## The plugin files (interface 1.15)
+## The plugin files
 
 A plugin that manages the others (lists them, adds or removes their files) asks for what OxiGuitar found: `host.plugin_files()` answers with `PluginFiles`, holding `user_folder`, the user's plugin folder, where a plugin the user adds goes, and `files`, every `.oxp` file in the plugin folders, in the order OxiGuitar examined them (folder by folder in search order, then by name). Each `PluginFile` has:
 

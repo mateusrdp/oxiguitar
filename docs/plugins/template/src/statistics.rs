@@ -116,7 +116,7 @@ impl Statistics {
         let score = self.host.score();
         let mut s = self.state();
         match score {
-            Ok(Some(score)) => {
+            Ok(Some((_, score))) => {
                 s.title = score.info.title.clone();
                 s.tracks = count(&score);
             }

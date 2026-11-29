@@ -14,7 +14,7 @@ You never write the section yourself: you write `manifest.json` beside `Cargo.to
 
 ## Your own files
 
-The first time your plugin is loaded, OxiGuitar unpacks its file into the user's OxiGuitar folder (`unpacked/` in the data folder) and keeps it there, so later starts unpack nothing; it unpacks again only when the file changes. From interface 1.16, `host.own_files()` is that folder: `own_files()?.join("assets").join("model.bin")` is your `assets/model.bin`. Read from it, never write: it is replaced when your file is.
+The first time your plugin is loaded, OxiGuitar unpacks its file into the user's OxiGuitar folder (`unpacked/` in the data folder) and keeps it there, so later starts unpack nothing; it unpacks again only when the file changes. `host.own_files()` is that folder: `own_files()?.join("assets").join("model.bin")` is your `assets/model.bin`. Read from it, never write: it is replaced when your file is.
 
 ## manifest.json
 
@@ -38,19 +38,17 @@ The template's:
 | `requires` | no | The service interfaces it calls through the host ([Services](services.md)) |
 | `formats` | no | The file formats it reads or writes ([Formats](formats.md)) |
 | `services` | no | The services it implements ([Services](services.md)) |
-| `instruments` | no | The instruments it offers the player; used from interface 1.3 ([Instruments](instruments.md)) |
-| `effects` | no | The effects it offers a track, after its instrument; interface 1.3 ([Instruments](instruments.md)) |
-| `events` | no | The kinds of event it wants: `"score"`, `"selection"`, `"playback"`; interface 1.1 ([Events](events.md)) |
-| `draws` | no | It draws on the page where it keeps data; interface 1.13 (1.8 to 1.12 had a shorter request) ([Drawing on the page](drawing.md)) |
-| `performs` | no | It plays each track's notes its own way; interface 1.12 (1.8 to 1.11 had a shorter request) ([Playing the notes your own way](playing.md)) |
-| `tools` | no | Its entries in the Tools menu, and from interface 1.8 in any menu and on the palette; interface 1.2. From interface 1.14 a tool's `options`, a JSON Schema, lets other plugins run it as told ([Tools](tools.md)) |
-| `track_sections` | no | Its sections of the Track tab, each shown by a view of the same id; interface 1.3 ([Track sections](track-sections.md)) |
-| `folders` | no | The folders it shares with the user, by name, beside `plugins` in OxiGuitar's folders; OxiGuitar creates the user's at start, and the plugin asks where each is by its name (interface 1.8) ([Settings](settings.md#shared-folders)) |
-| `exporters` | no | Its formats in File → Export Audio…; interface 1.4, and 1.11 for an exporter's `options` ([Exporters](exporters.md)) |
-| `needs` | no | The plugins it can't work without, each `{"id": …, "version": …}` with the lowest version that will do; interface 1.4 (below) |
-| `replaces` | no | The ids of plugins it succeeds; interface 1.4 (below) |
-| `views` | no | Its own UI in Slint: windows, panels, track sections and export options; interface 1.15 ([Your own UI in Slint](ui.md)) |
-| `ui` | no | The `.slint` file its views' components are in, a path inside the plugin file such as `"ui/main.slint"`: in the crate's `ui` or `assets` folder; interface 1.16 ([Your own UI in Slint](ui.md)) |
+| `instruments` | no | The instruments it offers the player ([Instruments](instruments.md)) |
+| `effects` | no | The effects it offers a track, after its instrument ([Instruments](instruments.md)) |
+| `events` | no | The kinds of event it wants: `"score"`, `"selection"`, `"playback"` ([Events](events.md)) |
+| `draws` | no | It draws on the page where it keeps data ([Drawing on the page](drawing.md)) |
+| `performs` | no | It plays each track's notes its own way ([Playing the notes your own way](playing.md)) |
+| `tools` | no | Its entries in the Tools menu, and in any menu and on the palette. A tool's `options`, a JSON Schema, lets other plugins run it as told ([Tools](tools.md)) |
+| `folders` | no | The folders it shares with the user, by name, beside `plugins` in OxiGuitar's folders; OxiGuitar creates the user's at start, and the plugin asks where each is by its name ([Settings](settings.md#shared-folders)) |
+| `exporters` | no | Its formats in File → Export Audio… ([Exporters](exporters.md)) |
+| `needs` | no | The plugins it can't work without, each `{"id": …, "version": …}` with the lowest version that will do |
+| `views` | no | Its own UI in Slint: windows, panels, track sections and export options ([Your own UI in Slint](ui.md)) |
+| `ui` | no | The `.slint` file its views' components are in, a path inside the plugin file such as `"ui/main.slint"`: in the crate's `ui` or `assets` folder ([Your own UI in Slint](ui.md)) |
 
 **Unknown keys are refused when you build and ignored when OxiGuitar reads.** The test `export_plugin!` adds fails on a key the SDK doesn't know, so a typing mistake (`"servces"`) shows up in `cargo test`. An older OxiGuitar reading a newer plugin's manifest skips keys it doesn't know, so new keys never stop a plugin from loading.
 
@@ -58,24 +56,13 @@ A manifest is at most 1 MiB. Real ones are a few hundred bytes.
 
 ## Plugins that need other plugins
 
-A plugin that is no use without another one lists it under `needs` (interface 1.4): an amp plugin that processes what an instrument plugin plays, say.
+A plugin that is no use without another one lists it under `needs`: an amp plugin that processes what an instrument plugin plays, say.
 
 ```json
 "needs": [{ "id": "oxiguitar.midi", "version": "1.0.0" }]
 ```
 
-When a need isn't met (the plugin is missing, older than the version given, disabled, or can't be used here), OxiGuitar doesn't use yours: the footer says so as an error, and Tools → Plugins says why. A plugin that `replaces` the id you need meets the need too. For a service you can do without, list its interface under `requires` instead and handle the error when no plugin implements it ([Services](services.md)).
-
-## Taking over another plugin's id
-
-`replaces` (interface 1.4) lists the ids of plugins yours succeeds, when a plugin is renamed or two are merged into one:
-
-```json
-"id": "jane.chords",
-"replaces": ["jane.chord-finder"]
-```
-
-A file with a replaced id is then treated as an older version of yours, whatever its version: Tools → Plugins lists it as replaced and it is never loaded. On the first start with your plugin, OxiGuitar copies what it kept under the old id to the new one, where the new id has nothing yet: the plugin's object in settings.json and its data folder (not its cache), and each score's track sections as the score is opened. Nothing old is deleted, so going back to an older version still works. A plugin can't need what it replaces.
+When a need isn't met (the plugin is missing, older than the version given, disabled, or can't be used here), OxiGuitar doesn't use yours: the footer says so as an error, and Tools → Plugins says why. For a service you can do without, list its interface under `requires` instead and handle the error when no plugin implements it ([Services](services.md)).
 
 ## Conditions
 
@@ -90,7 +77,7 @@ Every list given must hold the running system's value; an empty or missing list 
 | `os` | `linux`, `macos`, `windows` (later `android`, `ios`) |
 | `arch` | `x86_64`, `aarch64` |
 | `display` | `wayland`, `x11`, `windows`, `macos`: the display system OxiGuitar was built for. On Linux there are two builds of OxiGuitar, Wayland (the default) and X11 |
-| `cpu` | Processor features the code needs, all of them, as Rust names them: `avx2`, `fma`, `avx512f`… on x86-64, `neon`, `dotprod`, `sve`… on ARM64. Since interface 1.3: a manifest asking for an older interface can't use it |
+| `cpu` | Processor features the code needs, all of them, as Rust names them: `avx2`, `fma`, `avx512f`… on x86-64, `neon`, `dotprod`, `sve`… on ARM64. |
 
 A plugin whose conditions don't hold is listed in Tools → Plugins with the reason, and never loaded. A plugin file is already built for one system and processor, so you need `os` and `arch` only for a file that would load but can't work (a universal macOS file that works on Apple Silicon only, say). `display` matters for plugins that talk to the windowing system. Services have conditions of their own, beside the plugin's.
 
