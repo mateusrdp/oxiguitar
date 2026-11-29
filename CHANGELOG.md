@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-11-29
+
 ### Changed
 
 - **Plugin interface 3.0** (#358, [ADR 0016](docs/adr/0016-interface-3.md); the SDK crates are at 3.0.0): one version of every message, type and table, with nothing kept for older plugins. The score version 2 is the only score (`oxiguitar_plugin::score`), with plain fields where it had extension lists; one `Read`, `Write`, `Tool` (with options), `Notify` (with a link), `Score` (with its revision) and `Selection`; an effect that follows the score gets its beats in `PrepareEffect`. A track section is a view of place `track`, with `plays` and `does_not_play`. New messages are appended to their enums, so the numbers before them never change, and a plugin answers a request it doesn't know as unreadable. **Plugins built for interface 2 no longer load**, and Tools → Plugins says they need updating; every plugin is released again for 3.0. The plugin guide, the template and the versions page say so.
