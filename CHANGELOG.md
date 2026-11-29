@@ -13,8 +13,13 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **The core's plugin tabs, dialogs and widgets** (#346): tabs and dialogs made of widget rows, the canvas, surfaces, links among widgets and Track-tab sections drawn from widgets, with their messages (`Request::Tab`, `TabEvent`, `TabClosed`, `TrackSection`, `TrackSectionEvent`; `HostRequest::Redraw`, `ShowTab`, `OpenDialog`), the manifest's `tabs`, and what interfaces 1.9 and 1.10 had retired. The window's tab thread, plugin dialog card and canvas drawing go with them.
 - The fuzz target `plugin_tab`; `plugin_drawing` reads a plugin's drawings instead.
+- `oxiguitar_display::wire::surface`, which only the removed surfaces used.
 
 - `scripts/repack-plugins.py` and its step in `scripts/released-plugins.sh` (#347): every plugin is now released as an archive, so the core's tests and release builds take the releases as they are.
+
+### Fixed
+
+- **A plugin's drawing with a stroke of vanishing length** (a coordinate such as 10⁻⁴⁰) no longer trips tiny-skia's assertion in debug builds: the raster renderer takes coordinates nearer 0 than 10⁻³⁰ as 0. Found by the fuzz target `plugin_drawing`; the input is the seed `fixtures/plugin/vanishing-stroke.answer`. The contract suite's `check_with` checks only the checked plugin's views beside the plugins it needs.
 
 ## [0.23.0] - 2026-11-25
 

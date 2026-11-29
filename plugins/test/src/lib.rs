@@ -1152,6 +1152,7 @@ mod tests {
     #[test]
     fn the_fuzzing_seeds_are_drawings() {
         use oxiguitar_plugin::api::message::{Answer, DrawPlace, DrawTimes, Request};
+        use oxiguitar_plugin::display::PathCmd;
         use oxiguitar_plugin::score::{BeatEffects, BeatKind, Duration, NoteValue};
         use oxiguitar_plugin::score2::{Beat2, BeatExt};
         let plugin = TestPlugin::start(Host::detached()).unwrap();
@@ -1190,7 +1191,28 @@ mod tests {
             width: 1.0,
             paint: Paint::Accent,
         }];
-        for (name, answer) in [("stamp", answer.clone()), ("far-line", Answer::Drawn(far))] {
+        // A cubic whose last control points are 10^-40 apart, which tiny-skia
+        // asserted on while stroking (debug builds): what `plugin_drawing`
+        // found (29 Nov 2026). It is drawn now.
+        let mut vanishing = stamp.clone();
+        vanishing[0].items = vec![Item::Path {
+            cmds: vec![
+                PathCmd::MoveTo(Point::new(2.394_385, 9.765_625e-5)),
+                PathCmd::CubicTo(
+                    Point::new(2.5e-44, 2.109_484_4),
+                    Point::new(7.346_84e-40, 0.0),
+                    Point::new(0.0, 0.0),
+                ),
+                PathCmd::Close,
+            ],
+            fill: None,
+            stroke: Some((0.064, Paint::Accent)),
+        }];
+        for (name, answer) in [
+            ("stamp", answer.clone()),
+            ("far-line", Answer::Drawn(far)),
+            ("vanishing-stroke", Answer::Drawn(vanishing)),
+        ] {
             let bytes = oxiguitar_plugin::api::encode(&answer).unwrap();
             let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join(format!("../../fixtures/plugin/{name}.answer"));
