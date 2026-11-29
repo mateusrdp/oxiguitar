@@ -26,7 +26,7 @@
 //!   track), the window `settings` and the exporter `raw`'s options;
 //! - every kind of event (score, selection, playback): each is written down
 //!   and shown in `panel`. It hears the editor's selection
-//!   (`Event::Selection2`);
+//!   (`Event::Selection`);
 //! - the tool `mark` (interface 1.2), "Mark the Title": it asks for the
 //!   score (version 2), adds `!` to its title and hands it back as one
 //!   change;
@@ -62,7 +62,7 @@ use oxiguitar_plugin::display::{Anchor, Font, Item, Paint, Point};
 use oxiguitar_plugin::score::{Score, ScoreInfo};
 use oxiguitar_plugin::{
     Availability, Error, ErrorKind, Event, FormatReader, FormatWriter, Host, Level, LogEntry,
-    Plugin, PluginFileState, Read, Selection2, Service, Tool, Written,
+    Plugin, PluginFileState, Read, Selection, Service, Tool, Written,
 };
 
 use oxiguitar_plugin::serde_json;
@@ -272,7 +272,7 @@ impl oxiguitar_plugin::Ui for TestUi {
             }
             ("panel", "ask-score", _) => {
                 let score = match self.host.score()? {
-                    Some(score) => format!("Score: {}", score.info.title),
+                    Some((_, score)) => format!("Score: {}", score.info.title),
                     None => "Score: none open".to_owned(),
                 };
                 self.host
@@ -406,7 +406,7 @@ struct LinkTool {
 }
 
 impl Tool for LinkTool {
-    fn run(&self) -> Result<String, Error> {
+    fn run(&self, _options: Option<&serde_json::Value>) -> Result<String, Error> {
         self.host.notify_with_link(
             Level::Warning,
             "A footer message with a link (a test).",
@@ -426,7 +426,7 @@ struct SettingsTool {
 }
 
 impl Tool for SettingsTool {
-    fn run(&self) -> Result<String, Error> {
+    fn run(&self, _options: Option<&serde_json::Value>) -> Result<String, Error> {
         self.ui.open_settings()?;
         Ok(String::new())
     }
@@ -444,7 +444,7 @@ struct Mark {
 
 impl Mark {
     fn suffix(&self, suffix: &str) -> Result<String, Error> {
-        let Some((revision, mut score)) = self.host.score2()? else {
+        let Some((revision, mut score)) = self.host.score()? else {
             return Ok("No score is open.".into());
         };
         score.info.title.push_str(suffix);
@@ -455,12 +455,12 @@ impl Mark {
 }
 
 impl Tool for Mark {
-    fn run(&self) -> Result<String, Error> {
-        self.suffix("!")
-    }
-
-    /// As told (interface 1.14): `{"suffix": "?"}` adds that instead.
-    fn run_with(&self, options: &serde_json::Value) -> Result<String, Error> {
+    /// From its menu, an exclamation mark; as told, `{"suffix": "?"}` adds
+    /// that instead.
+    fn run(&self, options: Option<&serde_json::Value>) -> Result<String, Error> {
+        let Some(options) = options else {
+            return self.suffix("!");
+        };
         let suffix = options
             .get("suffix")
             .and_then(serde_json::Value::as_str)
@@ -488,9 +488,8 @@ struct Stamp {
 }
 
 impl Tool for Stamp {
-    fn run(&self) -> Result<String, Error> {
-        use oxiguitar_plugin::score2::BeatExt;
-        let Some((revision, mut score)) = self.host.score2()? else {
+    fn run(&self, _options: Option<&serde_json::Value>) -> Result<String, Error> {
+        let Some((revision, mut score)) = self.host.score()? else {
             return Ok("No score is open.".into());
         };
         let beat = score
@@ -504,18 +503,9 @@ impl Tool for Stamp {
         let Some(beat) = beat else {
             return Ok("The score has no notes.".into());
         };
-        beat.ext.retain(|e| {
-            !matches!(e, BeatExt::Plugin { plugin, .. } | BeatExt::Mark { plugin, .. } if plugin == ID)
-        });
-        beat.ext.push(BeatExt::Plugin {
-            plugin: ID.into(),
-            data: STAMP.into(),
-        });
+        beat.plugins.insert(ID.into(), STAMP.into());
         // Drawn on the page at the beat.
-        beat.ext.push(BeatExt::Mark {
-            plugin: ID.into(),
-            text: MARK.into(),
-        });
+        beat.effects.marks.insert(ID.into(), MARK.into());
         // What the page shows now, read before it changes.
         if let Some(engraving) = self.host.engraving()? {
             self.host.notify(
@@ -528,7 +518,7 @@ impl Tool for Stamp {
             );
         }
         // Where the caret is, asked for rather than heard of.
-        if let Some(Selection2::Caret { bar, beat, .. }) = self.host.selection()? {
+        if let Some(Selection::Caret { bar, beat, .. }) = self.host.selection()? {
             self.host.notify(
                 Level::Info,
                 format!("The caret is at bar {}, beat {}.", bar + 1, beat + 1),
@@ -548,7 +538,7 @@ struct AskTool {
 }
 
 impl Tool for AskTool {
-    fn run(&self) -> Result<String, Error> {
+    fn run(&self, _options: Option<&serde_json::Value>) -> Result<String, Error> {
         self.host.show_view("panel")?;
         self.host.show_view("window")?;
         Ok(String::new())
@@ -606,17 +596,12 @@ impl oxiguitar_plugin::Performer for StampPerformer {
         &self,
         track: &oxiguitar_plugin::Perform,
     ) -> Result<Vec<oxiguitar_plugin::PlayedNote>, Error> {
-        use oxiguitar_plugin::score2::BeatExt;
         self.asked
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let stamped: Vec<(u32, u32, u32, u32)> = track
             .beats
             .iter()
-            .filter(|b| {
-                b.ext.iter().any(
-                    |e| matches!(e, BeatExt::Plugin { plugin, data } if plugin == ID && data == STAMP),
-                )
-            })
+            .filter(|b| stamped(&b.content))
             .map(|b| (b.staff, b.bar, b.voice, b.beat))
             .collect();
         let own = self
@@ -654,6 +639,11 @@ impl oxiguitar_plugin::Performer for StampPerformer {
     }
 }
 
+/// Whether the tool `stamp` stamped `beat`.
+fn stamped(beat: &oxiguitar_plugin::score::Beat) -> bool {
+    beat.plugins.get(ID).is_some_and(|d| d == STAMP)
+}
+
 /// How wide and tall the stamp is, in staff spaces.
 pub const STAMP_BOX: (f32, f32) = (2.4, 1.6);
 
@@ -682,7 +672,6 @@ impl oxiguitar_plugin::Drawer for StampDrawer {
         times: &oxiguitar_plugin::DrawTimes,
     ) -> Result<Vec<oxiguitar_plugin::Drawn>, Error> {
         use oxiguitar_plugin::display::PathCmd;
-        use oxiguitar_plugin::score2::BeatExt;
         self.asked
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let (w, h) = STAMP_BOX;
@@ -691,9 +680,7 @@ impl oxiguitar_plugin::Drawer for StampDrawer {
             .iter()
             .enumerate()
             .filter(|(_, place)| match place {
-                oxiguitar_plugin::DrawPlace::Beat { beat, .. } => beat.ext.iter().any(
-                    |e| matches!(e, BeatExt::Plugin { plugin, data } if plugin == ID && data == STAMP),
-                ),
+                oxiguitar_plugin::DrawPlace::Beat { beat, .. } => stamped(beat),
                 oxiguitar_plugin::DrawPlace::Bar { .. } => false,
             })
             .map(|(i, _)| oxiguitar_plugin::Drawn {
@@ -934,7 +921,7 @@ impl Service for TestPlugin {
                 let (Some(first_bar), Some(last_bar)) = (n.next(), n.next()) else {
                     return Err(Error::new(ErrorKind::Invalid, "two bars expected"));
                 };
-                self.host.select(Selection2::Bars {
+                self.host.select(Selection::Bars {
                     first_track: 0,
                     last_track: 0,
                     first_bar,
@@ -1153,25 +1140,12 @@ mod tests {
     fn the_fuzzing_seeds_are_drawings() {
         use oxiguitar_plugin::api::message::{Answer, DrawPlace, DrawTimes, Request};
         use oxiguitar_plugin::display::PathCmd;
-        use oxiguitar_plugin::score::{BeatEffects, BeatKind, Duration, NoteValue};
-        use oxiguitar_plugin::score2::{Beat2, BeatExt};
+        use oxiguitar_plugin::score::{Beat, BeatKind};
         let plugin = TestPlugin::start(Host::detached()).unwrap();
-        let beat = Beat2 {
+        let beat = Beat {
             kind: BeatKind::Rest,
-            duration: Duration {
-                value: NoteValue::Quarter,
-                dots: 0,
-                tuplets: Vec::new(),
-            },
-            notes: Vec::new(),
-            grace: None,
-            effects: BeatEffects::default(),
-            chord: None,
-            text: String::new(),
-            ext: vec![BeatExt::Plugin {
-                plugin: ID.into(),
-                data: STAMP.into(),
-            }],
+            plugins: [(ID.to_owned(), STAMP.to_owned())].into(),
+            ..Beat::default()
         };
         let request = Request::Draw {
             places: vec![DrawPlace::Beat {

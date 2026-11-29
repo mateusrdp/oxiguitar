@@ -13,8 +13,7 @@
 //! thread, a system call, on every render), and `"late": N` starts its
 //! notes N frames late.
 
-use oxiguitar_plugin::audio::{Piece, PlayedBeat, Prepare, PrepareEffect, RtEventKind, RtNote};
-use oxiguitar_plugin::score2::BeatExt;
+use oxiguitar_plugin::audio::{Piece, Prepare, PrepareEffect, RtEventKind, RtNote};
 use oxiguitar_plugin::{Effect, Error, Instrument, Processor, Renderer, Update};
 
 /// The most notes sounding at once; more are dropped.
@@ -169,23 +168,15 @@ struct Scale {
 
 impl Effect for Gain {
     fn prepare(&self, prepare: &PrepareEffect) -> Result<Box<dyn Processor>, Error> {
-        self.prepare_following(prepare, &[])
-    }
-
-    fn prepare_following(
-        &self,
-        prepare: &PrepareEffect,
-        beats: &[PlayedBeat],
-    ) -> Result<Box<dyn Processor>, Error> {
         let gain = level(prepare);
-        let ours = |e: &BeatExt| matches!(e, BeatExt::Plugin { plugin, .. } if plugin == crate::ID);
         Ok(Box::new(Scale {
             gain,
             target: gain,
             step: 0.0,
-            stamped: beats
+            stamped: prepare
+                .beats
                 .iter()
-                .filter(|b| b.ext.iter().any(ours))
+                .filter(|b| b.content.plugins.contains_key(crate::ID))
                 .map(|b| (b.start, b.end))
                 .collect(),
         }))
