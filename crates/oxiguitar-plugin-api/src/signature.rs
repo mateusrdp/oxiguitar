@@ -47,11 +47,10 @@ pub struct Signature {
     /// The file must be a ZIP archive holding a member of exactly this name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zip_member: Option<String>,
-    /// The file must be XML whose first element has exactly this name
-    ///. UTF-8, with or without a byte order mark, or UTF-16
-    /// with one; the XML declaration, comments, processing instructions and
-    /// the document type before the element are skipped, within the file's
-    /// first 64 KiB.
+    /// The file must be XML whose first element has exactly this name. UTF-8,
+    /// with or without a byte order mark, or UTF-16 with one; the XML
+    /// declaration, comments, processing instructions and the document type
+    /// before the element are skipped, within the file's first 64 KiB.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xml_root: Option<String>,
     /// The file must be a ZIP container whose `META-INF/container.xml`

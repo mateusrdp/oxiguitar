@@ -81,8 +81,11 @@ pub fn outcome(status: Status, answer: &[u8]) -> Result<&[u8], Error> {
             format!("it crashed (a panic: {})", text()),
         )),
         Status::MALFORMED => Err(Error::new(
-            ErrorKind::Failed,
-            format!("it couldn't read the request ({})", text()),
+            ErrorKind::Unsupported,
+            format!(
+                "it doesn't know the request, or couldn't read it ({}): it may be built for an older interface",
+                text()
+            ),
         )),
         Status::NOT_STARTED => Err(Error::new(
             ErrorKind::Failed,
@@ -159,7 +162,7 @@ pub enum Request<'a> {
     /// Get the instrument `prepare.instrument` ready to play its tracks:
     /// load their sounds now, off the audio thread. Answered with
     /// [`Answer::Prepared`], an instance the audio thread renders
-    /// ([`crate::realtime::RealtimeTableV1::render`]).
+    /// ([`crate::realtime::RealtimeTable::render`]).
     Prepare(Box<Prepare>),
     /// Get the effect `prepare.effect` ready for one track (with its marked
     /// beats when its manifest entry says it follows the score). Answered

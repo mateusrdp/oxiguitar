@@ -67,10 +67,10 @@ pub struct ViewSpec {
     pub title: String,
     /// For a section of the Track tab: the classes of track it shows for;
     /// absent means every class.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub plays: Option<Vec<crate::class::InstrumentClass>>,
     /// For a section of the Track tab: classes taken out of `plays`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub does_not_play: Vec<crate::class::InstrumentClass>,
 }
 
