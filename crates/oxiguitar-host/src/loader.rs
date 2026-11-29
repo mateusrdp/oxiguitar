@@ -8,7 +8,7 @@
 //! Every `unsafe` block says why it is sound. What the loader relies on is
 //! the plugin's side of the contract in `oxiguitar_plugin_api::abi`:
 //!
-//! - the entry symbol has the type `EntryV1` and returns a table that lives
+//! - the entry symbol has the type `Entry` and returns a table that lives
 //!   as long as the library is loaded;
 //! - the table's functions may be called from any thread, at once;
 //! - a callee copies nothing out of a sink after it returns, and every
@@ -31,10 +31,10 @@ use std::path::Path;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
 use oxiguitar_plugin_api::abi::{
-    EntryV1, HOST_TABLE_V1_SIZE, HostTableV1, PLUGIN_TABLE_V1_0_SIZE, PLUGIN_TABLE_V1_SIZE,
-    PluginTableV1, PluginTableV1_0, REALTIME_TABLE_V1_SIZE, RawBytes, RawSink, Status,
+    Entry, HOST_TABLE_SIZE, HostTable, PLUGIN_TABLE_SIZE, PluginTable, REALTIME_TABLE_SIZE,
+    RawBytes, RawSink, Status,
 };
-use oxiguitar_plugin_api::realtime::{ProcessCall, RealtimeTableV1, RenderCall};
+use oxiguitar_plugin_api::realtime::{ProcessCall, RealtimeTable, RenderCall};
 
 /// What the host answers a plugin's requests with: encoded
 /// `HostRequest` in, a status and the answer's bytes out.
@@ -45,8 +45,8 @@ pub(crate) type HostCalls = dyn Fn(&[u8]) -> (Status, Vec<u8>) + Send + Sync;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Loaded {
     call: unsafe extern "C" fn(request: RawBytes, answer: *mut RawSink) -> Status,
-    /// Its real-time functions (interface 1.3), if it has any.
-    realtime: Option<&'static RealtimeTableV1>,
+    /// Its real-time functions, if it has any.
+    realtime: Option<&'static RealtimeTable>,
     /// How a crash report names it.
     crash: crate::crash::Slot,
 }
@@ -90,13 +90,13 @@ pub(crate) fn load(
     // every pointer into it.
     let library: &'static libloading::Library = Box::leak(Box::new(library));
     crash.loaded(path);
-    // SAFETY: the interface gives the entry symbol the type `EntryV1`. A
+    // SAFETY: the interface gives the entry symbol the type `Entry`. A
     // library exporting this name with another type breaks the interface;
     // nothing can detect that from outside. The symbol stays valid because
     // the library is never unloaded.
-    let entry: EntryV1 = unsafe { library.get::<EntryV1>(ENTRY) }
+    let entry: Entry = unsafe { library.get::<Entry>(ENTRY) }
         .map(|symbol| *symbol)
-        .map_err(|_| "it has no oxiguitar_plugin_v2 entry: it was built for another interface version, or isn't an OxiGuitar plugin".to_owned())?;
+        .map_err(|_| "it has no oxiguitar_plugin_v3 entry: it was built for another interface version, or isn't an OxiGuitar plugin".to_owned())?;
     // SAFETY: `entry` is the plugin's entry function, loaded just above and
     // valid for the rest of the process; it takes no arguments.
     let table = unsafe { entry() };
@@ -105,42 +105,33 @@ pub(crate) fn load(
     }
     // SAFETY: `table` is non-null and aligned, and the interface says it
     // points to a table that lives as long as the library, which is for
-    // the rest of the process. `size` is the first field of every version
-    // of the `repr(C)` table and is read alone, before any other field.
+    // the rest of the process. `size` is the table's first field and is
+    // read alone, before any other field.
     let size = unsafe { (*table).size };
-    if size < PLUGIN_TABLE_V1_0_SIZE {
+    if size != PLUGIN_TABLE_SIZE {
         return Err(format!(
-            "its table is {size} bytes, smaller than interface 1.0's {PLUGIN_TABLE_V1_0_SIZE}"
+            "its table is {size} bytes, not this interface's {PLUGIN_TABLE_SIZE} (the file is damaged)"
         ));
     }
-    // SAFETY: as above, and the table holds at least interface 1.0's fields
-    // (checked just above), which `PluginTableV1_0` is: the same `repr(C)`
-    // fields as the start of `PluginTableV1`. It is never written by either
-    // side once returned.
-    let table: &'static PluginTableV1_0 = unsafe { &*table.cast::<PluginTableV1_0>() };
-    // The real-time table (interface 1.3), read only from a table that
-    // holds the field.
-    let realtime = if size >= PLUGIN_TABLE_V1_SIZE {
-        // SAFETY: the table is a whole `PluginTableV1` (its size, checked
-        // just above), so its `realtime` field is there to read.
-        let rt = unsafe { (*std::ptr::from_ref(table).cast::<PluginTableV1>()).realtime };
-        if rt.is_null() || !rt.is_aligned() {
-            None
-        } else {
-            // SAFETY: non-null and aligned, and the interface says it lives
-            // as long as the library, which is for the rest of the process;
-            // `size` comes first and is read alone.
-            let rt_size = unsafe { (*rt).size };
-            if rt_size < REALTIME_TABLE_V1_SIZE {
-                return Err(format!(
-                    "its real-time table is {rt_size} bytes, smaller than interface 1.3's {REALTIME_TABLE_V1_SIZE}"
-                ));
-            }
-            // SAFETY: as above; the table holds every field (checked).
-            Some(unsafe { &*rt })
-        }
-    } else {
+    // SAFETY: as above, and the table is this interface's (its size,
+    // checked just above). It is never written by either side once
+    // returned.
+    let table: &'static PluginTable = unsafe { &*table };
+    let rt = table.realtime;
+    let realtime = if rt.is_null() || !rt.is_aligned() {
         None
+    } else {
+        // SAFETY: non-null and aligned, and the interface says it lives as
+        // long as the library, which is for the rest of the process;
+        // `size` comes first and is read alone.
+        let rt_size = unsafe { (*rt).size };
+        if rt_size != REALTIME_TABLE_SIZE {
+            return Err(format!(
+                "its real-time table is {rt_size} bytes, not this interface's {REALTIME_TABLE_SIZE} (the file is damaged)"
+            ));
+        }
+        // SAFETY: as above; the table is this interface's (checked).
+        Some(unsafe { &*rt })
     };
     if table.manifest.len > oxiguitar_plugin_api::MAX_MANIFEST_LEN {
         return Err("its table's manifest is too large (the file is damaged)".into());
@@ -159,8 +150,10 @@ pub(crate) fn load(
     let host_minor = oxiguitar_plugin_api::INTERFACE.1;
     if table.interface_minor > host_minor {
         return Err(format!(
-            "it needs interface 2.{}, and this OxiGuitar has 2.{host_minor}: update OxiGuitar",
-            table.interface_minor
+            "it needs interface {}.{}, and this OxiGuitar has {}.{host_minor}: update OxiGuitar",
+            oxiguitar_plugin_api::INTERFACE.0,
+            table.interface_minor,
+            oxiguitar_plugin_api::INTERFACE.0
         ));
     }
 
@@ -169,8 +162,8 @@ pub(crate) fn load(
     // `&HostCalls` is not.
     #[allow(clippy::borrowed_box)]
     let host: &'static Box<HostCalls> = Box::leak(Box::new(host));
-    let host_table: &'static HostTableV1 = Box::leak(Box::new(HostTableV1 {
-        size: HOST_TABLE_V1_SIZE,
+    let host_table: &'static HostTable = Box::leak(Box::new(HostTable {
+        size: HOST_TABLE_SIZE,
         interface_minor: host_minor,
         ctx: std::ptr::from_ref::<Box<HostCalls>>(host).cast(),
         call: host_call,
@@ -215,7 +208,7 @@ impl Loaded {
         (status, answer)
     }
 
-    /// Whether the plugin has real-time functions (interface 1.3).
+    /// Whether the plugin has real-time functions.
     pub(crate) fn is_realtime(&self) -> bool {
         self.realtime.is_some()
     }
@@ -263,7 +256,7 @@ impl Loaded {
     }
 }
 
-/// `HostTableV1::call`: answers a plugin's request with the `HostCalls`
+/// `HostTable::call`: answers a plugin's request with the `HostCalls`
 /// behind `ctx`.
 ///
 /// # Safety
@@ -379,7 +372,7 @@ pub(crate) fn unregister_stream(stream: u64) -> Option<StreamTarget> {
     Some(*unsafe { Box::from_raw(ptr) })
 }
 
-/// `HostTableV1::render`: fills a stream's buffer with what its target
+/// `HostTable::render`: fills a stream's buffer with what its target
 /// makes, or silence for a stream that isn't open.
 ///
 /// # Safety

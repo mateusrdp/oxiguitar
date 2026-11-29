@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
 //! Advice: the dialogs a plugin (or the core itself) asks the window to
-//! show, once, with a "Don't show this again" box (plugin interface 1.4,
-//! [`HostRequest::Advise`](oxiguitar_plugin_api::message::HostRequest::Advise)).
+//! show, once, with a "Don't show this again" box
+//! ([`HostRequest::Advise`](oxiguitar_plugin_api::message::HostRequest::Advise)).
 //!
 //! What the user silenced is kept in settings.json, one entry per plugin
 //! and advice: `"advice": {"<plugin id>": {"<advice id>": "hidden"}}`. The

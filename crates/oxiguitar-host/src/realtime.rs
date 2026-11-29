@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Prepared instruments and effects (interface 1.3), as the core's engine
-//! holds them: [`Instance`]s, made off the audio thread by
-//! [`crate::Plugins::prepare`] and [`crate::Plugins::prepare_effect`], then
-//! rendered on it. An instance owns what a render call needs (its event
-//! list and its buffer pointers, sized once), so rendering allocates
-//! nothing; dropping it releases the plugin's instance, which the engine
-//! does off the audio thread. And audio [`Stream`]s, opened on the chosen
-//! audio-device service ([`crate::Plugins::open_stream`]).
+//! Prepared instruments and effects, as the core's engine holds them:
+//! [`Instance`]s, made off the audio thread by [`crate::Plugins::prepare`] and
+//! [`crate::Plugins::prepare_effect`], then rendered on it. An instance owns
+//! what a render call needs (its event list and its buffer pointers, sized
+//! once), so rendering allocates nothing; dropping it releases the plugin's
+//! instance, which the engine does off the audio thread. And audio
+//! [`Stream`]s, opened on the chosen audio-device service
+//! ([`crate::Plugins::open_stream`]).
 
 use oxiguitar_plugin_api::abi::Status;
 use oxiguitar_plugin_api::audio_device::{self, Open, Opened};
@@ -136,10 +136,9 @@ impl Instance {
     }
 
     /// Runs an effect over one track's `left` and `right`, on the audio
-    /// thread: their first frame is at the score's `time`, each frame
-    /// `step` seconds of it further, 0 while the score isn't playing
-    /// (interface 1.8; a plugin built for an older one reads neither).
-    /// False once the plugin has panicked.
+    /// thread: their first frame is at the score's `time`, each frame `step`
+    /// seconds of it further, 0 while the score isn't playing (a plugin built
+    /// for an older one reads neither). False once the plugin has panicked.
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32], time: f64, step: f64) -> bool {
         if self.failed {
             return false;
@@ -165,8 +164,8 @@ impl Instance {
 }
 
 impl Instance {
-    /// What sends this effect its track's new settings while it runs
-    /// (interface 1.5), from a thread other than the audio thread.
+    /// What sends this effect its track's new settings while it runs, from a
+    /// thread other than the audio thread.
     pub fn updater(&self) -> Updater {
         Updater {
             held: self.held.clone(),
@@ -193,10 +192,9 @@ impl Drop for Held {
     }
 }
 
-/// Sends a prepared effect its track's new settings while the audio
-/// thread runs it (interface 1.5). It keeps the plugin's instance alive,
-/// so an update never names a released one; use it from any thread but
-/// the audio thread.
+/// Sends a prepared effect its track's new settings while the audio thread
+/// runs it. It keeps the plugin's instance alive, so an update never names a
+/// released one; use it from any thread but the audio thread.
 #[derive(Clone)]
 pub struct Updater {
     held: Arc<Held>,
@@ -233,9 +231,8 @@ impl Updater {
     }
 }
 
-/// An open audio stream (interface 1.3): the chosen audio-device service
-/// calls its target from the device's callback until it is dropped, which
-/// closes it.
+/// An open audio stream: the chosen audio-device service calls its target from
+/// the device's callback until it is dropped, which closes it.
 pub struct Stream {
     plugins: Plugins,
     id: u64,

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! What plugins keep per track (their sections of the track dialog,
-//! interface 1.3), saved beside the score: `FILE.oxg`, the score's whole
-//! file name plus `.oxg` (`song.gp3.oxg`), since no score format holds it
-//! (Mateus, 25 Oct 2026).
+//! What plugins keep per track (their sections of the track dialog), saved
+//! beside the score: `FILE.oxg`, the score's whole file name plus `.oxg`
+//! (`song.gp3.oxg`), since no score format holds it (Mateus, 25 Oct 2026).
 //!
 //! The file is JSON:
 //!
@@ -25,7 +24,7 @@
 //! older OxiGuitar), and `"chords": true` when its chord diagrams are
 //! played (#151). `"chords_from": N` when chords from another track are
 //! shown above this track (#268; absent for none). `"kept"` lists what
-//! plugins keep in the track (plugin interface 1.8), which no score format
+//! plugins keep in the track, which no score format
 //! holds either: `{ "at": [staff, bar, voice, beat], "plugins": {
 //! "oxiguitar.wah": { … } }, "marks": { "me.plugin": "sim." } }`, counted
 //! from 0, `plugins` their data and `marks` what they draw at a beat; `at`
@@ -39,8 +38,7 @@
 //!
 //! `"score"` is the whole score, when the user chose to keep what the
 //! file's format can't hold (Mateus, 16 Nov 2026): `{ "bytes": N, "mark":
-//! "…", "is": { … } }`, the score as plugins get it (score version 2, as
-//! JSON) and the length and a check sum of the score file it was saved
+//! "…", "is": { … } }`, the score as plugins get it (as JSON) and the length and a check sum of the score file it was saved
 //! beside. While the file is still those bytes, OxiGuitar opens the score
 //! from here and nothing is lost; once another program has changed the
 //! file, the file is what counts and this is left unused.
@@ -198,10 +196,10 @@ pub struct Sidecar {
     /// The whole score, kept because the file's format can't hold all of
     /// it.
     pub score: Option<KeptScore>,
-    /// What plugins keep on the score itself, by plugin id (interface 1.8).
+    /// What plugins keep on the score itself, by plugin id.
     pub plugins: BTreeMap<String, String>,
-    /// What plugins keep on bars, for every track (interface 1.8): each
-    /// entry's `at` is `[bar]`.
+    /// What plugins keep on bars, for every track: each entry's `at` is
+    /// `[bar]`.
     pub bars: Vec<KeptEntry>,
 }
 
@@ -212,7 +210,7 @@ pub struct KeptScore {
     pub bytes: u64,
     /// The score file's check sum then ([`mark_of`]).
     pub mark: String,
-    /// The score, version 2, as JSON.
+    /// The score as plugins get it, as JSON.
     pub is: Value,
 }
 
@@ -222,11 +220,11 @@ pub enum Kept {
     /// The sidecar keeps no score.
     None,
     /// The file is the one the score was saved beside: here it is.
-    Score(Box<oxiguitar_plugin_api::score2::Score2>),
+    Score(Box<oxiguitar_plugin_api::score::Score>),
     /// The file was changed since: the sidecar's score is not for it.
     Stale,
     /// The file is the same, but this OxiGuitar can't read the score kept
-    /// (a newer one wrote it): why.
+    /// (another version wrote it): why.
     Unreadable(String),
 }
 
@@ -244,7 +242,7 @@ pub fn mark_of(file: &[u8]) -> String {
 
 impl KeptScore {
     /// `score`, to keep beside the score file whose bytes are `file`.
-    pub fn of(file: &[u8], score: &oxiguitar_plugin_api::score2::Score2) -> Option<KeptScore> {
+    pub fn of(file: &[u8], score: &oxiguitar_plugin_api::score::Score) -> Option<KeptScore> {
         Some(KeptScore {
             bytes: file.len() as u64,
             mark: mark_of(file),
@@ -303,28 +301,6 @@ impl Sidecar {
         match serde_json::from_value(kept.is.clone()) {
             Ok(score) => Kept::Score(Box::new(score)),
             Err(e) => Kept::Unreadable(e.to_string()),
-        }
-    }
-
-    /// Gives each track's settings kept under a replaced plugin's id to the
-    /// plugin that replaces it (interface 1.4; `replaced` as
-    /// [`crate::Plugins::replaced_ids`] lists them), where the new id has
-    /// none yet, and its place in the order of the track's effects. The old
-    /// entries stay, for an older OxiGuitar; the next save writes both.
-    pub fn adopt(&mut self, replaced: &[(String, String)]) {
-        for track in &mut self.tracks {
-            for (old, new) in replaced {
-                if !track.effects.contains(new)
-                    && let Some(at) = track.effects.iter().position(|id| id == old)
-                {
-                    track.effects.insert(at, new.clone());
-                }
-                if !track.plugins.contains_key(new)
-                    && let Some(value) = track.plugins.get(old).cloned()
-                {
-                    track.plugins.insert(new.clone(), value);
-                }
-            }
         }
     }
 
@@ -582,8 +558,8 @@ mod tests {
 
     #[test]
     fn the_whole_score_is_kept_for_the_file_it_was_saved_beside() {
-        use oxiguitar_plugin_api::score2::Score2;
-        let mut score = Score2::default();
+        use oxiguitar_plugin_api::score::Score;
+        let mut score = Score::default();
         score.info.title = "Kept".to_owned();
         let file = b"the score file's bytes";
         let sidecar = Sidecar {
@@ -758,26 +734,6 @@ mod tests {
     }
 
     #[test]
-    fn a_replaced_plugin_s_track_settings_are_adopted_by_its_successor() {
-        let mut sidecar = Sidecar::parse(
-            r#"{"oxiguitar": 1, "tracks": [
-                {"name": "Lead", "plugins": {"oxiguitar.soundfont": {"set": "a"}}},
-                {"name": "Bass", "plugins": {"oxiguitar.soundfont": {"set": "b"},
-                                             "oxiguitar.midi": {"set": "c"}}}]}"#,
-        )
-        .unwrap();
-        sidecar.adopt(&[("oxiguitar.soundfont".into(), "oxiguitar.midi".into())]);
-        let get = |t: usize, id: &str| sidecar.tracks[t].plugins.get(id).cloned();
-        assert_eq!(get(0, "oxiguitar.midi").as_deref(), Some(r#"{"set":"a"}"#));
-        assert_eq!(
-            get(0, "oxiguitar.soundfont").as_deref(),
-            Some(r#"{"set":"a"}"#)
-        );
-        // The successor's own settings win.
-        assert_eq!(get(1, "oxiguitar.midi").as_deref(), Some(r#"{"set":"c"}"#));
-    }
-
-    #[test]
     fn the_order_of_a_track_s_effects_is_kept_when_set() {
         let mut ordered = entry("Lead", &[("oxiguitar.nam", "{}")]);
         ordered.effects = vec!["oxiguitar.eq".into(), "oxiguitar.nam".into()];
@@ -801,19 +757,6 @@ mod tests {
         // What isn't a plugin id is left out, and so is a second mention.
         let odd = r#"{"oxiguitar": 1, "tracks": [{"name": "A", "effects": ["b", 3, "a", "b"]}]}"#;
         assert_eq!(Sidecar::parse(odd).unwrap().tracks[0].effects, ["b", "a"]);
-    }
-
-    #[test]
-    fn a_replaced_plugin_keeps_its_place_in_the_order_of_effects() {
-        let mut sidecar = Sidecar::parse(
-            r#"{"oxiguitar": 1, "tracks": [
-                {"name": "Lead", "effects": ["x.eq", "old.amp"]},
-                {"name": "Bass", "effects": ["new.amp", "old.amp"]}]}"#,
-        )
-        .unwrap();
-        sidecar.adopt(&[("old.amp".into(), "new.amp".into())]);
-        assert_eq!(sidecar.tracks[0].effects, ["x.eq", "new.amp", "old.amp"]);
-        assert_eq!(sidecar.tracks[1].effects, ["new.amp", "old.amp"]);
     }
 
     #[test]

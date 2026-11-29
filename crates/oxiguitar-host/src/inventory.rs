@@ -161,7 +161,7 @@ pub fn install_page(system: System, appimage: bool) -> String {
 }
 
 /// What the core says it can't do, as advice the window shows once and
-/// the user can silence (plugin interface 1.4; the ids are what
+/// the user can silence (the ids are what
 /// settings.json keeps under `advice.oxiguitar`).
 pub const NO_FORMAT_PLUGIN: &str = "no-format-plugin";
 /// See [`NO_FORMAT_PLUGIN`].
