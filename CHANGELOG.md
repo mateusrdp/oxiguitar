@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-11-29
+
 ### Changed
 
 - **Plugin interface 2.0** (#346, [ADR 0015](docs/adr/0015-interface-2.md); the SDK crates are at 2.0.0): interface 1.16 without the plugin UI OxiGuitar drew itself. A plugin's UI is its own `.slint` file: windows, panels, Track-tab sections and an export's options. **Plugins built for interface 1 no longer load**, and Tools → Plugins says they need updating; every plugin is released again for 2.0. The plugin guide's pages, the template (its Statistics tab is now a panel in Slint) and the versions page say so.
