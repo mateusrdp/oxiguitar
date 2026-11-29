@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.24.0" date="2026-11-29" type="development">
+      <description>
+        <p>Plugin interface 2.0 (#346, ADR 0015; the SDK crates are at 2.0.0): interface 1.16 without the plugin UI OxiGuitar drew itself. A plugin's UI is its own .slint file: windows, panels, Track-tab sections and an export's options. Plugins built for interface 1 no longer load, and Tools → Plugins says ...</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v0.24.0</url>
+    </release>
     <release version="0.23.0" date="2026-11-25" type="development">
       <description>
         <p>Plugin files are archives (#347, ADR 0014). An .oxp file is now an uncompressed tar archive: manifest.json first, the plugin's library second (plugin.so, plugin.dll or plugin.dylib), then any files it ships (its .slint files, pictures, data). OxiGuitar reads only the manifest at start, and the ...</p>
