@@ -523,8 +523,13 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
     }
     // Its own UI in Slint (interface 1.15): its `.slint` file compiles with
     // the window's style and has every view's component; each view is
-    // told it was made and, but for a panel, closed.
-    let views = plugins.views();
+    // told it was made and, but for a panel, closed. Only its own views: a
+    // plugin it needs is checked by its own suite, against its own file.
+    let views: Vec<_> = plugins
+        .views()
+        .into_iter()
+        .filter(|v| v.id().plugin == manifest.id)
+        .collect();
     if let Some(first) = views.first() {
         let id = first.id();
         let compiled = plugins

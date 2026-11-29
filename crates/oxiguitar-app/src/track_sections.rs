@@ -53,7 +53,7 @@ pub(crate) struct TrackSections {
 
 impl TrackSections {
     /// The sections the plugins add for the track `index` of a score,
-    /// numbered `dialog`; none are asked for yet ([`TrackSections::asks`]).
+    /// numbered `dialog`, each shown by its plugin's view.
     pub(crate) fn open(plugins: &Plugins, dialog: u64, index: usize, track: &Track) -> Self {
         let class = InstrumentClass::of(track.instrument.midi_program, track.instrument.percussion);
         let mut effects: Vec<String> = Vec::new();

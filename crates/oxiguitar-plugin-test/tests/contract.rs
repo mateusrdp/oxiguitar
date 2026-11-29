@@ -2927,13 +2927,21 @@ fn interface_1_14_tools_text_and_selecting() {
 
 /// `check_with` checks the plugin file it is given, and not the plugins
 /// it needs: their instruments and effects are there to meet the need
-/// (the NAM plugin's contract failed on the MIDI plugin's instrument).
+/// (the NAM plugin's contract failed on the MIDI plugin's instrument, and
+/// then on its views, looked for in the NAM plugin's `.slint` file).
 #[test]
 fn only_the_checked_plugin_is_checked_beside_the_ones_it_needs() {
     let of_the_test_plugin = |name: &String| {
-        ["instrument drums", "instrument no-drums", "effect gain"]
-            .iter()
-            .any(|t| name.starts_with(t))
+        [
+            "instrument drums",
+            "instrument no-drums",
+            "effect gain",
+            "its .slint file",
+            "view panel",
+            "view settings",
+        ]
+        .iter()
+        .any(|t| name.starts_with(t))
     };
     let alone = oxiguitar_plugin_test::check(test_oxp());
     assert!(
