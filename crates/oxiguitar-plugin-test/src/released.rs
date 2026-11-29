@@ -143,7 +143,7 @@ pub mod guitar_pro {
             text.strip_prefix(&prefix)
                 .map_or(text.clone(), str::to_owned)
         })?;
-        let score = oxiguitar_model::wire::from_wire2(read.score)?;
+        let score = oxiguitar_model::wire::from_wire(read.score)?;
         Ok(Imported {
             score,
             log: read.log,
@@ -158,7 +158,7 @@ pub mod guitar_pro {
             .find(|f| f.spec.id == format)
             .ok_or_else(|| format!("no plugin writes {format}"))?;
         let written = plugins
-            .write(writer, &oxiguitar_model::wire::to_wire2(score))
+            .write(writer, &oxiguitar_model::wire::to_wire(score))
             .map_err(|e| e.to_string())?;
         Ok(Written {
             data: written.data,

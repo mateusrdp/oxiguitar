@@ -101,7 +101,7 @@ pub(crate) fn open(path: &str, data: &[u8]) -> Result<Opened, String> {
     let plugin = format.plugin.name();
     let (name, extensions) = (format.spec.name.clone(), format.spec.extensions.clone());
     let read = opened.read;
-    let mut score = oxiguitar_model::wire::from_wire2(read.score)
+    let mut score = oxiguitar_model::wire::from_wire(read.score)
         .map_err(|e| format!("the {plugin} plugin gave a score this OxiGuitar can't hold ({e})"))?;
     // Pitches on strings get a string and fret, as the app does (#157).
     oxiguitar_edit::finger_pitched(&mut score);
@@ -112,7 +112,7 @@ pub(crate) fn open(path: &str, data: &[u8]) -> Result<Opened, String> {
     let mut log = read.log;
     if let Ok(Some(sidecar)) = oxiguitar_host::sidecar::Sidecar::read_for(Path::new(path))
         && let oxiguitar_host::sidecar::Kept::Score(kept) = sidecar.kept_score(data)
-        && let Ok(whole) = oxiguitar_model::wire::from_wire2(*kept)
+        && let Ok(whole) = oxiguitar_model::wire::from_wire(*kept)
     {
         score = whole;
         log.clear();

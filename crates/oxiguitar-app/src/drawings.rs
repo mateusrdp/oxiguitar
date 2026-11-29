@@ -195,7 +195,7 @@ fn places(score: &Score, plugin: &str) -> (Vec<DrawPlace>, Vec<DrawnAt>, Vec<Rat
                         if ours {
                             places.push(DrawPlace::Beat {
                                 at: [n(ti), n(si), n(bi), n(vi), n(ei)],
-                                beat: Box::new(oxiguitar_model::wire::beat_to_wire2(beat)),
+                                beat: Box::new(oxiguitar_model::wire::beat_to_wire(beat)),
                             });
                             at.push(DrawnAt {
                                 track: ti,

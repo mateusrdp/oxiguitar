@@ -75,7 +75,7 @@ impl oxiguitar_host::Core for WindowCore {
         self.open.engraving()
     }
 
-    fn selection(&self) -> Option<oxiguitar_host::api::event::Selection2> {
+    fn selection(&self) -> Option<oxiguitar_host::api::event::Selection> {
         self.open.selection()
     }
 
@@ -140,12 +140,8 @@ impl oxiguitar_host::Core for WindowCore {
         .map_err(|_| "the window is closing".to_owned())
     }
 
-    fn score(&self) -> Option<oxiguitar_host::api::score::Score> {
+    fn score(&self) -> Option<(u64, oxiguitar_host::api::score::Score)> {
         self.open.wire()
-    }
-
-    fn score2(&self) -> Option<(u64, oxiguitar_host::api::score2::Score2)> {
-        self.open.wire2()
     }
 
     fn apply(
@@ -153,10 +149,10 @@ impl oxiguitar_host::Core for WindowCore {
         plugin: &str,
         revision: u64,
         name: String,
-        score: oxiguitar_host::api::score2::Score2,
+        score: oxiguitar_host::api::score::Score,
     ) -> Result<(), String> {
         // Answered once the change is made, so the plugin reads the score
-        // as changed (interface 1.14's plugins drive the editor), except
+        // as changed (plugins drive the editor), except
         // where waiting would wait on itself: inside a tool's run on the
         // worker, or on the window's thread.
         if cannot_wait().is_some() {
@@ -266,7 +262,7 @@ impl oxiguitar_host::Core for WindowCore {
             .map_err(|_| "the tool didn't run: OxiGuitar is closing".to_owned())?
     }
 
-    fn select(&self, selection: oxiguitar_host::api::event::Selection2) -> Result<(), String> {
+    fn select(&self, selection: oxiguitar_host::api::event::Selection) -> Result<(), String> {
         if let Some(why) = cannot_wait() {
             return Err(why);
         }

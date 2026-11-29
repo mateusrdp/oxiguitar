@@ -1832,7 +1832,7 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
     let score = oxiguitar_plugin_test::released::guitar_pro::read(&std::fs::read(song).unwrap())
         .unwrap()
         .score;
-    *core.score.lock().unwrap() = Some((1, oxiguitar_model::wire::to_wire2(&score)));
+    *core.score.lock().unwrap() = Some((1, oxiguitar_model::wire::to_wire(&score)));
     // It reads the page as engraved, when there is one: here two pages
     // with a line on the first and one beat's place.
     {
@@ -1886,7 +1886,7 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
     assert_eq!(revision, 2);
     let ours = |e: &BeatExt| matches!(e, BeatExt::Plugin { plugin, data } if plugin == "oxiguitar.test" && data == r#"{"stamped":true}"#);
     // The core's score carries it with the beat.
-    let score = oxiguitar_model::wire::from_wire2(stamped.clone()).unwrap();
+    let score = oxiguitar_model::wire::from_wire(stamped.clone()).unwrap();
     let kept: Vec<_> = score.tracks[0].kept();
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].0.len(), 4, "on a beat");

@@ -89,7 +89,8 @@ pub struct ScoreInfo {
     pub notices: Vec<String>,
 }
 
-/// What every track shares in one bar.
+/// What every track shares in one bar. The default is a bar of 4/4 in C
+/// major.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MasterBar {
     /// The time signature.
@@ -119,6 +120,32 @@ pub struct MasterBar {
     pub fermatas: Vec<Fermata>,
     /// Plugins' own data on the bar, for every track, by plugin id.
     pub plugins: BTreeMap<String, String>,
+}
+
+impl Default for MasterBar {
+    fn default() -> Self {
+        MasterBar {
+            time_signature: TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+            key_signature: KeySignature {
+                fifths: 0,
+                mode: KeyMode::Major,
+            },
+            repeat_start: false,
+            repeat_end: None,
+            alternate_endings: 0,
+            marker: None,
+            double_bar: false,
+            triplet_feel: TripletFeel::None,
+            tempo_changes: Vec::new(),
+            directions: Vec::new(),
+            free_time: false,
+            fermatas: Vec::new(),
+            plugins: BTreeMap::new(),
+        }
+    }
 }
 
 /// A fermata.
@@ -346,7 +373,7 @@ pub struct LyricLine {
 pub struct Pitch(pub u8);
 
 /// One staff's content in one bar.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Bar {
     /// The clef.
     pub clef: Clef,
@@ -370,11 +397,12 @@ pub enum Simile {
     SecondOfDouble,
 }
 
-/// A clef.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A clef; the default is the usual guitar clef, treble with an 8 below.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[allow(missing_docs)]
 pub enum Clef {
     Treble,
+    #[default]
     Treble8vb,
     Bass,
     Bass8vb,
@@ -391,9 +419,10 @@ pub struct Voice {
 }
 
 /// What a beat holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum BeatKind {
     /// Notes (a chord when several).
+    #[default]
     Notes,
     /// A rest.
     Rest,
@@ -401,8 +430,9 @@ pub enum BeatKind {
     Empty,
 }
 
-/// A beat: notes or a rest, with one duration.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// A beat: notes or a rest, with one duration. The default is a quarter
+/// with no notes yet.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Beat {
     /// What it holds.
     pub kind: BeatKind,
@@ -660,7 +690,7 @@ pub struct Tuplet {
     pub in_time_of: u8,
 }
 
-/// A beat's duration.
+/// A beat's duration; the default is a quarter.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Duration {
     /// The note value.
@@ -669,6 +699,16 @@ pub struct Duration {
     pub dots: u8,
     /// Tuplets, the outermost first.
     pub tuplets: Vec<Tuplet>,
+}
+
+impl Default for Duration {
+    fn default() -> Self {
+        Duration {
+            value: NoteValue::Quarter,
+            dots: 0,
+            tuplets: Vec::new(),
+        }
+    }
 }
 
 /// Where a note is played.

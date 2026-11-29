@@ -187,7 +187,7 @@ struct Shared {
     engraved: Option<(u64, Arc<Vec<DisplayList>>, Arc<Hits>)>,
     /// The caret or the selection as the window last told it, for the
     /// plugins that ask (interface 1.8).
-    selection: Option<oxiguitar_host::api::event::Selection2>,
+    selection: Option<oxiguitar_host::api::event::Selection>,
     /// The open score's file, once it has one (interface 1.13).
     file: Option<PathBuf>,
 }
@@ -241,12 +241,12 @@ impl OpenScore {
     }
 
     /// The caret or the selection moved.
-    pub(crate) fn set_selection(&self, selection: Option<oxiguitar_host::api::event::Selection2>) {
+    pub(crate) fn set_selection(&self, selection: Option<oxiguitar_host::api::event::Selection>) {
         self.lock().selection = selection;
     }
 
     /// The caret or the selection, as plugins ask for it (interface 1.8).
-    pub(crate) fn selection(&self) -> Option<oxiguitar_host::api::event::Selection2> {
+    pub(crate) fn selection(&self) -> Option<oxiguitar_host::api::event::Selection> {
         self.lock().selection
     }
 
@@ -285,19 +285,13 @@ impl OpenScore {
         self.lock().edits = Some(edits);
     }
 
-    /// The open score, as plugins built for interface 1.0 or 1.1 see it.
-    pub(crate) fn wire(&self) -> Option<oxiguitar_host::api::score::Score> {
-        let score = self.lock().score.clone();
-        score.map(|s| oxiguitar_model::wire::to_wire(&s))
-    }
-
-    /// The open score, version 2, and its revision (interface 1.2).
-    pub(crate) fn wire2(&self) -> Option<(u64, oxiguitar_host::api::score2::Score2)> {
+    /// The open score, as plugins see it, and its revision.
+    pub(crate) fn wire(&self) -> Option<(u64, oxiguitar_host::api::score::Score)> {
         let (score, revision) = {
             let s = self.lock();
             (s.score.clone(), s.revision)
         };
-        score.map(|s| (revision, oxiguitar_model::wire::to_wire2(&s)))
+        score.map(|s| (revision, oxiguitar_model::wire::to_wire(&s)))
     }
 
     /// A plugin hands back the score changed, made from `revision`: checked
@@ -309,7 +303,7 @@ impl OpenScore {
         plugin: &str,
         revision: u64,
         name: String,
-        score: oxiguitar_host::api::score2::Score2,
+        score: oxiguitar_host::api::score::Score,
         reply: Option<std::sync::mpsc::Sender<Result<(), String>>>,
     ) -> Result<(), String> {
         let s = self.lock();
@@ -331,7 +325,7 @@ impl OpenScore {
         if name.is_empty() {
             return Err("a change needs a name, for the Edit menu".to_owned());
         }
-        let score = oxiguitar_model::wire::from_wire2(score)?;
+        let score = oxiguitar_model::wire::from_wire(score)?;
         score.check_structure()?;
         let Some(edits) = &s.edits else {
             return Err("the score can't be changed now".to_owned());
@@ -369,7 +363,7 @@ impl Document {
             .filter(|e| e.level != LogLevel::Info)
             .cloned()
             .collect();
-        let mut score = oxiguitar_model::wire::from_wire2(read.score).map_err(|e| {
+        let mut score = oxiguitar_model::wire::from_wire(read.score).map_err(|e| {
             format!("{name}: the {plugin} plugin gave a score this OxiGuitar can't hold ({e}).")
         })?;
         // Notes the file gave as pitches, on strings, get a string and fret
@@ -388,7 +382,7 @@ impl Document {
                 // file is still the one it was saved beside.
                 let kept_problem = match sidecar.kept_score(&data) {
                     Kept::None => None,
-                    Kept::Score(kept) => match oxiguitar_model::wire::from_wire2(*kept) {
+                    Kept::Score(kept) => match oxiguitar_model::wire::from_wire(*kept) {
                         Ok(whole) => {
                             score = whole;
                             keeps_whole = true;
@@ -406,7 +400,6 @@ impl Document {
                         "{name}.oxg keeps the whole score, but this OxiGuitar can't read it ({e}): {name} itself is shown."
                     )),
                 };
-                sidecar.adopt(&plugins.replaced_ids());
                 let names: Vec<String> = score.tracks.iter().map(|t| t.name.clone()).collect();
                 let str_names: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
                 let settled = sidecar.settle(&str_names);
@@ -811,7 +804,7 @@ impl Document {
         plugins: &Plugins,
         to: Option<(PathBuf, SaveFormat)>,
     ) -> Result<Prepared, String> {
-        let wire = oxiguitar_model::wire::to_wire2(&self.score);
+        let wire = oxiguitar_model::wire::to_wire(&self.score);
         let write = |format: &SaveFormat| -> Result<(Vec<u8>, Vec<LogEntry>), String> {
             let writers = plugins.writers();
             let Some(f) = writers.iter().find(|f| f.spec.id == format.id) else {

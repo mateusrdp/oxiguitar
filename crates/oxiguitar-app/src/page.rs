@@ -128,10 +128,7 @@ pub(crate) fn caret_moved(app: &Shared) {
     sync_caret(app, true);
     follow_voice(app);
     let s = app.borrow();
-    s.worker.send(Request::Selection(
-        s.editing.for_plugins(),
-        s.editing.for_plugins2(),
-    ));
+    s.worker.send(Request::Selection(s.editing.for_plugins()));
 }
 
 /// Multivoice on or off (Ctrl + M, the palette's button): every voice in

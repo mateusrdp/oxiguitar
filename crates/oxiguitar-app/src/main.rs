@@ -1451,10 +1451,7 @@ fn handle(app: &Shared, event: Event) {
                 s.editing.opened(score, first);
                 // Plugins hear where the caret starts, as they do when it
                 // moves.
-                s.worker.send(Request::Selection(
-                    s.editing.for_plugins(),
-                    s.editing.for_plugins2(),
-                ));
+                s.worker.send(Request::Selection(s.editing.for_plugins()));
                 ui.set_lyric_shown(false);
                 s.bad = bad;
                 s.settings.tracks = s.tracks.shown();

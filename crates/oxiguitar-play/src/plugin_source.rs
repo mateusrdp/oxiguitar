@@ -195,10 +195,9 @@ pub fn plan(plugins: &Plugins, score: &Score) -> Plan {
     out
 }
 
-/// Every beat of `track` that carries a mark (an extension of the score,
-/// version 2: the notation's marks and what plugins keep on beats), each
-/// time it is played, in time order: what an effect that follows the score
-/// is prepared with (interface 1.8).
+/// Every beat of `track` that carries a mark (the notation's beyond its
+/// notes, and what plugins keep on beats), each time it is played, in time
+/// order: what an effect that follows the score is prepared with.
 pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<PlayedBeat> {
     let index = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
     let mut out = Vec::new();
@@ -216,8 +215,7 @@ pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<Played
                     let Some(len) = b.duration.length() else {
                         continue;
                     };
-                    let ext = oxiguitar_model::wire::beat_marks(b);
-                    if !ext.is_empty() {
+                    if oxiguitar_model::wire::beat_is_marked(b) {
                         out.push(PlayedBeat {
                             start: map.time(visit, pos),
                             end: map.time(visit, pos + len),
@@ -225,7 +223,7 @@ pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<Played
                             bar: index(v.visit.bar),
                             voice: index(vi),
                             beat: index(bi),
-                            ext,
+                            content: Box::new(oxiguitar_model::wire::beat_to_wire(b)),
                         });
                     }
                     pos = pos + len;
@@ -437,13 +435,20 @@ pub fn prepare(
                     settings: pick.settings.clone(),
                     ..g.prepared[k].clone()
                 };
+                // Updates while the song plays need no beats: they change
+                // only the settings.
                 let prepare = PrepareEffect {
                     effect: pick.effect.clone(),
                     rate,
                     frames: capacity as u32,
                     track,
+                    beats: Vec::new(),
                 };
-                match plugins.prepare_effect_following(effect, prepare.clone(), &pick.beats) {
+                let following = PrepareEffect {
+                    beats: pick.beats.clone(),
+                    ..prepare.clone()
+                };
+                match plugins.prepare_effect(effect, following) {
                     Ok(i) => {
                         live.push(LiveEffect {
                             route: t,
