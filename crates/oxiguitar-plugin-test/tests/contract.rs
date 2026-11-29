@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use oxiguitar_host::api::class::InstrumentClass;
 
-use oxiguitar_host::api::event::{Event, EventKind, Playback, Position, Selection, Selection2};
+use oxiguitar_host::api::event::{Event, EventKind, Playback, Position, Selection};
 use oxiguitar_host::api::message::ErrorKind;
 use oxiguitar_host::api::score::{Score, ScoreInfo, Track};
 use oxiguitar_host::api::view::Value as ViewValue;
@@ -110,8 +110,8 @@ impl Core for Heard {
         self.1.lock().unwrap().push((view.view.clone(), properties));
     }
 
-    fn score(&self) -> Option<Score> {
-        self.2.clone()
+    fn score(&self) -> Option<(u64, Score)> {
+        self.2.clone().map(|s| (0, s))
     }
 
     fn withdrawn(&self, id: &str) {
@@ -129,11 +129,11 @@ fn discover(folders: &[PathBuf], settings: SharedSettings) -> (Plugins, Arc<Hear
 fn the_test_plugin_passes_the_contract() {
     let report = oxiguitar_plugin_test::check(test_oxp());
     assert!(report.ok(), "failed: {:#?}", report.failed);
-    // 12 for formats and services; its .slint file compiling and its 7
-    // views' components and showing them; 3 kinds of event, the selection
-    // in both its forms; 5 tools; 2 instruments, 4 real-time checks each,
-    // and an effect with those and its 3 checks of an update; the
-    // exporter's 3 checks; its drawing and its playing of a track.
+    // 12 for formats and services; its .slint file compiling and its 7 views'
+    // components and showing them; 3 kinds of event, the selection in both its
+    // forms; 5 tools; 2 instruments, 4 real-time checks each, and an effect
+    // with those and its 3 checks of an update; the exporter's 3 checks; its
+    // drawing and its playing of a track.
     assert_eq!(
         report.passed.len(),
         12 + 1 + 7 * 2 + 4 + 5 + 4 * 2 + 4 + 3 + 3 + 1 + 1,
@@ -185,14 +185,14 @@ fn the_manifest_is_read_without_loading_and_the_code_on_first_use() {
     assert_eq!(read.log[0].message, "lines after the title are ignored");
 
     // Writing, with what the format loses.
-    let score = oxiguitar_host::api::score2::Score2::from_v1(Score {
+    let score = Score {
         info: ScoreInfo {
             title: "Flor de Lis".into(),
             ..ScoreInfo::default()
         },
         tracks: vec![Track::default()],
-        ..read.score.to_v1()
-    });
+        ..read.score
+    };
     let written = plugins.write(format, &score).unwrap();
     assert_eq!(written.data, b"OXGTEST\nFlor de Lis\n");
     assert_eq!(
@@ -231,7 +231,7 @@ fn crashing_child() {
 #[test]
 fn a_plugin_draws_at_its_places_and_isnt_asked_twice_about_the_same() {
     use oxiguitar_host::api::message::{DrawPlace, DrawTimes, PlayedBar};
-    use oxiguitar_host::api::score2::{Beat2, BeatExt};
+    use oxiguitar_host::api::score::{Beat, BeatKind};
     let dir = folder("draws", &["test.oxp"]);
     let (plugins, heard) = discover(std::slice::from_ref(&dir), SharedSettings::default());
     assert_eq!(plugins.drawers(), ["oxiguitar.test"]);
@@ -242,24 +242,13 @@ fn a_plugin_draws_at_its_places_and_isnt_asked_twice_about_the_same() {
             .unwrap()
     };
     let beat = |stamped: bool| {
-        let mut b = Beat2::from_v1(oxiguitar_host::api::score::Beat {
-            kind: oxiguitar_host::api::score::BeatKind::Rest,
-            duration: oxiguitar_host::api::score::Duration {
-                value: oxiguitar_host::api::score::NoteValue::Quarter,
-                dots: 0,
-                tuplets: Vec::new(),
-            },
-            notes: Vec::new(),
-            grace: None,
-            effects: Default::default(),
-            chord: None,
-            text: String::new(),
-        });
+        let mut b = Beat {
+            kind: BeatKind::Rest,
+            ..Beat::default()
+        };
         if stamped {
-            b.ext.push(BeatExt::Plugin {
-                plugin: "oxiguitar.test".into(),
-                data: r#"{"stamped":true}"#.into(),
-            });
+            b.plugins
+                .insert("oxiguitar.test".into(), r#"{"stamped":true}"#.into());
         }
         DrawPlace::Beat {
             at: [0, 0, 0, 0, 0],
@@ -267,8 +256,8 @@ fn a_plugin_draws_at_its_places_and_isnt_asked_twice_about_the_same() {
         }
     };
     let before = asked();
-    // A stamped beat gets the stamp; one that isn't, nothing.
-    // Played once each, in a song of two bars (interface 1.13).
+    // A stamped beat gets the stamp; one that isn't, nothing. Played once
+    // each, in a song of two bars.
     let played = || DrawTimes {
         starts: vec![vec![0.0], vec![0.5]],
         bars: vec![
@@ -750,13 +739,8 @@ fn events_are_pushed_in_order_and_the_plugin_asks_for_the_score() {
         )))
     );
 
-    // A plugin hears the editor's selection, never interface 1.1's.
-    plugins.push(Event::Selection(Some(Selection {
-        track: 0,
-        from: Position { bar: 1, beat: 0 },
-        to: Position { bar: 2, beat: 3 },
-    })));
-    let selection = Event::Selection2(Some(Selection2::Beats {
+    // A plugin hears the editor's selection.
+    let selection = Event::Selection(Some(Selection::Beats {
         track: 0,
         staff: 0,
         voice: 1,
@@ -839,11 +823,11 @@ fn disabled_plugins_hear_no_events_and_add_no_views() {
     assert!(!plugins.found()[0].is_loaded());
 }
 
-/// The rest of the core for interface 1.2: a score at a revision, the
+/// The rest of the core for tools that edit: a score at a revision, the
 /// changes plugins hand back, and what they say.
 #[derive(Default)]
 struct Editor {
-    score: Mutex<Option<(u64, oxiguitar_host::api::score2::Score2)>>,
+    score: Mutex<Option<(u64, oxiguitar_host::api::score::Score)>>,
     applied: Mutex<Vec<(String, u64, String, String)>>,
     said: Mutex<Vec<String>>,
 }
@@ -853,7 +837,7 @@ impl Core for Editor {
         self.said.lock().unwrap().push(text);
     }
 
-    fn score2(&self) -> Option<(u64, oxiguitar_host::api::score2::Score2)> {
+    fn score(&self) -> Option<(u64, oxiguitar_host::api::score::Score)> {
         self.score.lock().unwrap().clone()
     }
 
@@ -862,7 +846,7 @@ impl Core for Editor {
         plugin: &str,
         revision: u64,
         name: String,
-        score: oxiguitar_host::api::score2::Score2,
+        score: oxiguitar_host::api::score::Score,
     ) -> Result<(), String> {
         let now = self.score.lock().unwrap().as_ref().map_or(0, |(r, _)| *r);
         if revision != now {
@@ -877,8 +861,8 @@ impl Core for Editor {
 }
 
 #[test]
-fn interface_1_2_tools_edits_the_score_v2_and_the_selection() {
-    use oxiguitar_host::api::score2::{MasterBarExt, Score2};
+fn tools_edit_the_score_and_plugins_hear_the_selection() {
+    use oxiguitar_host::api::score::Score;
     let dir = folder("one-two", &["test.oxp"]);
     std::fs::copy(second_oxp(), dir.join("second.oxp")).unwrap();
     let core = Arc::new(Editor::default());
@@ -889,20 +873,23 @@ fn interface_1_2_tools_edits_the_score_v2_and_the_selection() {
         core.clone(),
     );
 
-    // The test plugin's tool, from its manifest; the second plugin (1.1)
-    // has none.
+    // The test plugin's tool, from its manifest; the second plugin has
+    // none.
     let tools = plugins.tools();
     assert_eq!(tools.len(), 5);
     assert_eq!(tools[0].spec.name, "Mark the Title");
-    assert_eq!(plugins.run_tool(tools[0]).unwrap(), "No score is open.");
+    assert_eq!(
+        plugins.run_tool(tools[0], None).unwrap(),
+        "No score is open."
+    );
 
     // With a score open, the tool hands back the changed score, made from
     // the revision it was given.
-    let mut score = Score2::default();
+    let mut score = Score::default();
     score.info.title = "Song".into();
     *core.score.lock().unwrap() = Some((5, score.clone()));
     assert_eq!(
-        plugins.run_tool(tools[0]).unwrap(),
+        plugins.run_tool(tools[0], None).unwrap(),
         "The title is now Song!."
     );
     assert_eq!(
@@ -921,10 +908,10 @@ fn interface_1_2_tools_edits_the_score_v2_and_the_selection() {
         fn notify(&self, level: Level, text: String) {
             self.0.notify(level, text);
         }
-        fn score2(&self) -> Option<(u64, Score2)> {
-            self.0.score2()
+        fn score(&self) -> Option<(u64, Score)> {
+            self.0.score()
         }
-        fn apply(&self, plugin: &str, _: u64, name: String, score: Score2) -> Result<(), String> {
+        fn apply(&self, plugin: &str, _: u64, name: String, score: Score) -> Result<(), String> {
             self.0.apply(plugin, 999, name, score)
         }
     }
@@ -935,7 +922,7 @@ fn interface_1_2_tools_edits_the_score_v2_and_the_selection() {
         "x11",
         Arc::new(Stale(core.clone())),
     );
-    let e = stale.run_tool(stale.tools()[0]).unwrap_err();
+    let e = stale.run_tool(stale.tools()[0], None).unwrap_err();
     assert!(
         e.message
             .contains("the score has changed since revision 999"),
@@ -946,58 +933,27 @@ fn interface_1_2_tools_edits_the_score_v2_and_the_selection() {
         "an error, not a failure"
     );
 
-    // Writing: the score version 2 reaches a plugin built for 1.2. The test
-    // plugin writes with a version-1 writer, so the SDK names free time as
-    // lost.
+    // Writing: free time and every other mark reach the plugin.
     let format = plugins.writers()[0];
     let mut free = score.clone();
     free.master_bars
-        .push(oxiguitar_host::api::score2::MasterBar2 {
-            ext: vec![MasterBarExt::FreeTime],
-            ..Score2::from_v1(Score {
-                master_bars: vec![oxiguitar_host::api::score::MasterBar {
-                    time_signature: oxiguitar_host::api::score::TimeSignature {
-                        numerator: 4,
-                        denominator: 4,
-                    },
-                    key_signature: oxiguitar_host::api::score::KeySignature {
-                        fifths: 0,
-                        mode: oxiguitar_host::api::score::KeyMode::Major,
-                    },
-                    repeat_start: false,
-                    repeat_end: None,
-                    alternate_endings: 0,
-                    marker: None,
-                    double_bar: false,
-                    triplet_feel: oxiguitar_host::api::score::TripletFeel::None,
-                    tempo_changes: vec![],
-                    directions: vec![],
-                }],
-                ..Score::default()
-            })
-            .master_bars[0]
-                .clone()
+        .push(oxiguitar_host::api::score::MasterBar {
+            free_time: true,
+            ..Default::default()
         });
-    free.tracks
-        .push(oxiguitar_host::api::score2::Track2::default());
+    free.tracks.push(Track::default());
     let written = plugins.write(format, &free).unwrap();
     assert!(
         written
             .losses
             .iter()
-            .any(|l| l.message == "free time is left out by this plugin" && l.place == "bar 1"),
+            .all(|l| !l.message.contains("free time")),
         "{:?}",
         written.losses
     );
 
-    // The selection: every plugin hears the editor's, never interface
-    // 1.1's.
-    plugins.push(Event::Selection(Some(Selection {
-        track: 0,
-        from: Position { bar: 0, beat: 1 },
-        to: Position { bar: 0, beat: 1 },
-    })));
-    plugins.push(Event::Selection2(Some(Selection2::Caret {
+    // The selection: every plugin hears the editor's.
+    plugins.push(Event::Selection(Some(Selection::Caret {
         track: 0,
         staff: 0,
         voice: 2,
@@ -1008,22 +964,17 @@ fn interface_1_2_tools_edits_the_score_v2_and_the_selection() {
     plugins.wait_for_events();
     let events =
         String::from_utf8(plugins.call_service("test-echo", "events", b"").unwrap()).unwrap();
-    assert!(events.contains("Selection2(Some(Caret"), "{events}");
-    assert!(!events.contains("Selection(Some"), "{events}");
+    assert!(events.contains("Selection(Some(Caret"), "{events}");
     let said = core.said.lock().unwrap().clone();
     assert!(
         said.iter()
-            .any(|s| s.contains("heard Selection2(Some(Caret")),
-        "{said:?}"
-    );
-    assert!(
-        !said.iter().any(|s| s.contains("Selection(Some")),
+            .any(|s| s.contains("heard Selection(Some(Caret")),
         "{said:?}"
     );
 }
 
-/// The rest of the core for interface 1.3: footer messages with their
-/// links, the views' properties and the track settings views hand back.
+/// The rest of the core for footer messages with their links, the views'
+/// properties and the track settings views hand back.
 #[derive(Default)]
 struct Linked(Mutex<Vec<Said>>, Mutex<SetViews>, Mutex<Vec<String>>);
 
@@ -1058,7 +1009,7 @@ impl Core for Linked {
 }
 
 #[test]
-fn interface_1_3_track_sections_links_and_folders() {
+fn track_sections_footer_links_and_folders() {
     use oxiguitar_host::api::message::TrackInfo;
     use oxiguitar_host::{Folders, System};
 
@@ -1079,7 +1030,11 @@ fn interface_1_3_track_sections_links_and_folders() {
     // The track section: every class but drums, and the settings travel
     // with every request; the plugin keeps none.
     assert!(plugins.track_sections(InstrumentClass::Drums).is_empty());
-    let section = plugins.track_sections(InstrumentClass::Fretted)[0];
+    let section = plugins
+        .track_sections(InstrumentClass::Fretted)
+        .into_iter()
+        .find(|s| s.spec.id == "test")
+        .unwrap();
     assert_eq!(section.spec.title, "Test section");
     assert_eq!(section.plugin_id(), "oxiguitar.test");
     let track = TrackInfo {
@@ -1140,7 +1095,7 @@ fn interface_1_3_track_sections_links_and_folders() {
         .into_iter()
         .find(|t| t.spec.id == "link")
         .unwrap();
-    assert_eq!(plugins.run_tool(tool).unwrap(), "");
+    assert_eq!(plugins.run_tool(tool, None).unwrap(), "");
     assert_eq!(
         core.0.lock().unwrap().last().unwrap(),
         &(
@@ -1180,9 +1135,9 @@ fn interface_1_3_track_sections_links_and_folders() {
         None,
     )
     .unwrap();
-    // A folder of the plugin's own name (interface 1.8) is beside
-    // `plugins` wherever OxiGuitar has folders: here a system place holds
-    // one too, as a package's files would.
+    // A folder of the plugin's own name is beside `plugins` wherever OxiGuitar
+    // has folders: here a system place holds one too, as a package's files
+    // would.
     let mut folders = folders;
     let system = home.join("system");
     std::fs::create_dir_all(system.join("test-files")).unwrap();
@@ -1587,11 +1542,10 @@ fn the_player_puts_each_track_s_effects_after_its_instrument() {
     );
 }
 
-/// The window, for interface 1.8: a score plugins change, and what they ask
-/// the window to show.
+/// The window: a score plugins change, and what they ask it to show.
 #[derive(Default)]
 struct Window {
-    score: Mutex<Option<(u64, oxiguitar_host::api::score2::Score2)>>,
+    score: Mutex<Option<(u64, oxiguitar_host::api::score::Score)>>,
     said: Mutex<Vec<String>>,
     /// The views shown, in order.
     shown: Mutex<Vec<String>>,
@@ -1599,10 +1553,10 @@ struct Window {
     closed: Mutex<Vec<String>>,
     /// The views' properties as last set.
     properties: Mutex<Vec<(String, String, ViewValue)>>,
-    /// The plugins whose settings changed, in order (interface 1.9).
+    /// The plugins whose settings changed, in order.
     changed: Mutex<Vec<String>>,
     engraving: Mutex<Option<oxiguitar_host::api::message::Engraving>>,
-    selection: Mutex<Option<Selection2>>,
+    selection: Mutex<Option<Selection>>,
 }
 
 impl Core for Window {
@@ -1610,7 +1564,7 @@ impl Core for Window {
         self.said.lock().unwrap().push(text);
     }
 
-    fn score2(&self) -> Option<(u64, oxiguitar_host::api::score2::Score2)> {
+    fn score(&self) -> Option<(u64, oxiguitar_host::api::score::Score)> {
         self.score.lock().unwrap().clone()
     }
 
@@ -1619,7 +1573,7 @@ impl Core for Window {
         _plugin: &str,
         revision: u64,
         _name: String,
-        score: oxiguitar_host::api::score2::Score2,
+        score: oxiguitar_host::api::score::Score,
     ) -> Result<(), String> {
         *self.score.lock().unwrap() = Some((revision + 1, score));
         Ok(())
@@ -1650,7 +1604,7 @@ impl Core for Window {
         self.engraving.lock().unwrap().clone()
     }
 
-    fn selection(&self) -> Option<Selection2> {
+    fn selection(&self) -> Option<Selection> {
         *self.selection.lock().unwrap()
     }
 
@@ -1676,7 +1630,7 @@ impl Window {
 /// with OK and forgets them with Cancel, and the window hears when they
 /// changed (to prepare the sound again).
 #[test]
-fn interface_1_9_a_plugins_settings_window() {
+fn a_plugins_settings_window() {
     let dir = folder("one-nine", &["test.oxp"]);
     let core = Arc::new(Window::default());
     let plugins = Plugins::discover(
@@ -1700,7 +1654,7 @@ fn interface_1_9_a_plugins_settings_window() {
     };
     let saved = || plugins.settings().get("oxiguitar.test");
     let edit = || {
-        assert_eq!(plugins.run_tool(*tool).unwrap(), "");
+        assert_eq!(plugins.run_tool(*tool, None).unwrap(), "");
         assert_eq!(
             core.property("settings", "greet"),
             Some(ViewValue::Bool(false))
@@ -1731,7 +1685,7 @@ fn interface_1_9_a_plugins_settings_window() {
     assert_eq!(*core.shown.lock().unwrap(), ["settings", "settings"]);
     assert_eq!(*core.closed.lock().unwrap(), ["settings", "settings"]);
     // Closing the window keeps nothing either.
-    assert_eq!(plugins.run_tool(*tool).unwrap(), "");
+    assert_eq!(plugins.run_tool(*tool, None).unwrap(), "");
     plugins.view_callback(
         &window,
         "name-edited",
@@ -1740,7 +1694,7 @@ fn interface_1_9_a_plugins_settings_window() {
     plugins.view_closed(&window, false);
     assert_eq!(core.changed.lock().unwrap().len(), 1);
     // OK with the same settings again changes nothing.
-    assert_eq!(plugins.run_tool(*tool).unwrap(), "");
+    assert_eq!(plugins.run_tool(*tool, None).unwrap(), "");
     plugins.view_callback(&window, "greet-toggled", vec![ViewValue::Bool(true)]);
     plugins.view_callback(&window, "ok", vec![]);
     assert_eq!(core.changed.lock().unwrap().len(), 1);
@@ -1750,9 +1704,8 @@ fn interface_1_9_a_plugins_settings_window() {
 /// dialogs, a tab brought to the front, what a plugin keeps on a beat, and
 /// an effect that follows the score.
 #[test]
-fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
+fn palette_tools_menus_dialogs_beat_data_and_following_effects() {
     use oxiguitar_host::api::message::{PrepareEffect, PreparedTrack, TrackInfo};
-    use oxiguitar_host::api::score2::BeatExt;
     use oxiguitar_play::plugin_source::plan;
 
     let dir = folder("one-eight", &["test.oxp"]);
@@ -1863,7 +1816,7 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
         });
     }
     // And asks where the caret is.
-    *core.selection.lock().unwrap() = Some(Selection2::Caret {
+    *core.selection.lock().unwrap() = Some(Selection::Caret {
         track: 0,
         staff: 0,
         voice: 0,
@@ -1871,7 +1824,7 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
         beat: 1,
         string: 3,
     });
-    assert_eq!(plugins.run_tool(tool("stamp")).unwrap(), "");
+    assert_eq!(plugins.run_tool(tool("stamp"), None).unwrap(), "");
     for said in [
         "Engraved: 2 pages, 1 beats.",
         "The caret is at bar 3, beat 2.",
@@ -1884,7 +1837,9 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
     }
     let (revision, stamped) = core.score.lock().unwrap().clone().unwrap();
     assert_eq!(revision, 2);
-    let ours = |e: &BeatExt| matches!(e, BeatExt::Plugin { plugin, data } if plugin == "oxiguitar.test" && data == r#"{"stamped":true}"#);
+    let ours = |b: &oxiguitar_host::api::score::Beat| {
+        b.plugins.get("oxiguitar.test").map(String::as_str) == Some(r#"{"stamped":true}"#)
+    };
     // The core's score carries it with the beat.
     let score = oxiguitar_model::wire::from_wire(stamped.clone()).unwrap();
     let kept: Vec<_> = score.tracks[0].kept();
@@ -1924,7 +1879,7 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
     let beat = pick
         .beats
         .iter()
-        .find(|b| b.ext.iter().any(ours))
+        .find(|b| ours(&b.content))
         .expect("the stamped beat is among the track's played beats");
     assert!(beat.end > beat.start);
     assert!(pick.beats.windows(2).all(|w| w[0].start <= w[1].start));
@@ -1950,10 +1905,9 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
             capo: 0,
             settings: r#"{"level":1.0}"#.into(),
         },
+        beats: pick.beats.clone(),
     };
-    let mut instance = plugins
-        .prepare_effect_following(gain, prepare, &pick.beats)
-        .unwrap();
+    let mut instance = plugins.prepare_effect(gain, prepare).unwrap();
     let step = 1.0 / 48_000.0;
     let mut run = |time: f64, step: f64| {
         let (mut l, mut r) = (vec![1.0f32; 64], vec![1.0f32; 64]);
@@ -1975,7 +1929,7 @@ fn interface_1_8_palette_tools_menus_dialogs_beat_data_and_following_effects() {
 
     // The other tool brings a tab to the front and opens its dialog, a tab
     // in no area; the dialog is told how the user closed it.
-    assert_eq!(plugins.run_tool(tool("ask")).unwrap(), "");
+    assert_eq!(plugins.run_tool(tool("ask"), None).unwrap(), "");
     // The tool shows the panel and opens the window; the window closed
     // with OK says so in the footer.
     assert_eq!(*core.shown.lock().unwrap(), ["panel", "window"]);
@@ -2025,6 +1979,7 @@ fn an_effect_follows_new_settings_while_it_runs() {
             capo: 0,
             settings: format!(r#"{{"level":{level}}}"#),
         },
+        beats: Vec::new(),
     };
     let mut instance = plugins.prepare_effect(effect, prepare(0.5)).unwrap();
     let run = |instance: &mut oxiguitar_host::realtime::Instance| {
@@ -2158,8 +2113,8 @@ fn a_track_s_chords_play_on_a_voice_of_their_own() {
     assert_eq!(g.prepared[k].info.index as usize, t);
     assert!(g.prepared[k].info.name.ends_with("(chords)"));
     let own = g.tracks.iter().position(|&r| r == t).unwrap();
-    // The test plugin's gain says it isn't for chord voices (interface
-    // 1.13): the track has it, its chord voice doesn't.
+    // The test plugin's gain says it isn't for chord voices: the track has it,
+    // its chord voice doesn't.
     assert_eq!(g.effects[own].len(), 1);
     assert!(g.effects[k].is_empty());
     let ready = prepare(&plugins, &score, &with, 48_000, 512).unwrap();
@@ -2221,12 +2176,12 @@ fn an_audio_device_plays_the_engine_through_the_host() {
     control.collect();
 }
 
-/// An audio export (interface 1.4) through the test plugin's exporter
-/// `raw`: the core renders the test song at the rate the exporter asks
-/// for (44.1 kHz), hands it over, writes what it gets under a temporary
-/// name and the header it gets at the end over the start, and renames the
-/// file; the frames the header names are all in the file, and they sound.
-/// A cancelled export leaves nothing, and an existing file is kept.
+/// An audio export through the test plugin's exporter `raw`: the core renders
+/// the test song at the rate the exporter asks for (44.1 kHz), hands it over,
+/// writes what it gets under a temporary name and the header it gets at the
+/// end over the start, and renames the file; the frames the header names are
+/// all in the file, and they sound. A cancelled export leaves nothing, and an
+/// existing file is kept.
 #[test]
 fn an_audio_export_writes_the_song_through_the_exporter() {
     use oxiguitar_play::export::{self, Failure, Plan};
@@ -2307,7 +2262,7 @@ fn an_audio_export_writes_the_song_through_the_exporter() {
 /// What they show changes a draft; closed with OK before the export
 /// starts, they are what the export uses, and Cancel forgets them.
 #[test]
-fn interface_1_11_an_exports_options() {
+fn an_exports_options() {
     use oxiguitar_play::export::{self, Plan};
 
     let dir = folder("one-eleven", &["test.oxp"]);
@@ -2361,8 +2316,7 @@ fn interface_1_11_an_exports_options() {
     assert_eq!(picked(), 1.0);
 }
 
-/// The rest of the core for interface 1.4's advice: what was asked of the
-/// window.
+/// The rest of the core for advice: what was asked of the window.
 #[derive(Default)]
 struct Advised(Mutex<Vec<oxiguitar_host::advice::Asked>>);
 
@@ -2388,7 +2342,7 @@ fn advice_json(id: &str, links: &[&str]) -> Vec<u8> {
 }
 
 #[test]
-fn interface_1_4_advice_is_shown_once_and_can_be_silenced() {
+fn advice_is_shown_once_and_can_be_silenced() {
     use oxiguitar_host::advice;
 
     let dir = folder("advice", &["test.oxp"]);
@@ -2480,7 +2434,7 @@ fn interface_1_4_advice_is_shown_once_and_can_be_silenced() {
     assert_eq!(asked().len(), 3);
 }
 
-/// A core with a saved score, for interface 1.13.
+/// A core with a saved score.
 struct Saved;
 
 impl Core for Saved {
@@ -2494,7 +2448,7 @@ impl Core for Saved {
 /// Interface 1.13: a plugin asks for the open score's file, for paths kept
 /// relative to it; a core without one answers none.
 #[test]
-fn interface_1_13_the_score_s_file() {
+fn the_score_s_file() {
     let dir = folder("score-file", &["test.oxp"]);
     let plugins = Plugins::discover(
         std::slice::from_ref(&dir),
@@ -2521,7 +2475,7 @@ fn interface_1_13_the_score_s_file() {
 /// Interface 1.15: a plugin lists every plugin file found, with its
 /// folder's kind and whether it is used, and the user's plugin folder.
 #[test]
-fn interface_1_15_the_plugin_files() {
+fn the_plugin_files() {
     use oxiguitar_host::{Folders, System};
     let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join("contract-plugin-files");
     let _ = std::fs::remove_dir_all(&home);
@@ -2578,8 +2532,8 @@ fn interface_1_15_the_plugin_files() {
 /// and its `.slint` file is compiled from; a later start uses what is
 /// there.
 #[test]
-fn interface_1_16_a_plugin_file_is_unpacked_and_kept() {
-    use oxiguitar_host::{Folders, System, UiSource};
+fn a_plugin_file_is_unpacked_and_kept() {
+    use oxiguitar_host::{Folders, System};
     let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join("contract-unpacked");
     let _ = std::fs::remove_dir_all(&home);
     let folders = Folders::resolve(
@@ -2603,8 +2557,8 @@ fn interface_1_16_a_plugin_file_is_unpacked_and_kept() {
     assert_eq!(hello, "Packed with the test plugin.\n");
     assert!(unpacked.join("manifest.json").is_file());
     assert_eq!(
-        plugins.ui_source("oxiguitar.test").unwrap(),
-        UiSource::File(unpacked.join("ui").join("test.slint"))
+        plugins.ui_file("oxiguitar.test").unwrap(),
+        unpacked.join("ui").join("test.slint")
     );
     // Kept: the next start finds it and writes nothing (the plugin isn't
     // loaded again: one process loads one library once).
@@ -2612,13 +2566,13 @@ fn interface_1_16_a_plugin_file_is_unpacked_and_kept() {
     let (again, _) = discover(std::slice::from_ref(&dir), SharedSettings::default());
     again.use_folders(folders.clone());
     assert_eq!(
-        again.ui_source("oxiguitar.test").unwrap(),
-        UiSource::File(unpacked.join("ui").join("test.slint"))
+        again.ui_file("oxiguitar.test").unwrap(),
+        unpacked.join("ui").join("test.slint")
     );
     assert!(unpacked.join("mark").is_file());
 }
 
-/// A core that shows views, for interface 1.15: what it was asked.
+/// A core that shows views: what it was asked.
 #[derive(Default)]
 struct Viewing(Mutex<Vec<String>>);
 
@@ -2670,7 +2624,7 @@ impl Core for Viewing {
 /// their callbacks and their closing; a track section's view hands back
 /// the track's settings; and only its own views can be named.
 #[test]
-fn interface_1_15_views_in_slint() {
+fn views_in_slint() {
     use oxiguitar_host::api::view::{TrackView, Value};
     let dir = folder("views", &["test.oxp"]);
     let core = Arc::new(Viewing::default());
@@ -2680,8 +2634,8 @@ fn interface_1_15_views_in_slint() {
         "x11",
         core.clone(),
     );
-    let source = plugins.ui_source("oxiguitar.test").unwrap();
-    let compiled = oxiguitar_plugin_test::compile_ui_source(source).unwrap();
+    let file = plugins.ui_file("oxiguitar.test").unwrap();
+    let compiled = oxiguitar_plugin_test::compile_ui_file(&file).unwrap();
     for component in ["TestWindow", "TestPanel", "TestSection"] {
         assert!(compiled.component(component).is_some(), "{component}");
     }
@@ -2754,8 +2708,8 @@ fn interface_1_15_views_in_slint() {
     );
 }
 
-/// A core that measures, copies, selects and runs tools, for interface
-/// 1.14: what it was asked, and the plugins, to run their tools through.
+/// A core that measures, copies, selects and runs tools: what it was asked,
+/// and the plugins, to run their tools through.
 #[derive(Default)]
 struct Automated {
     plugins: OnceLock<Plugins>,
@@ -2771,8 +2725,8 @@ impl Automated {
 impl Core for Automated {
     fn notify(&self, _level: Level, _text: String) {}
 
-    fn score2(&self) -> Option<(u64, oxiguitar_host::api::score2::Score2)> {
-        let mut score = oxiguitar_host::api::score2::Score2::default();
+    fn score(&self) -> Option<(u64, oxiguitar_host::api::score::Score)> {
+        let mut score = oxiguitar_host::api::score::Score::default();
         score.info.title = "Song".into();
         Some((1, score))
     }
@@ -2782,7 +2736,7 @@ impl Core for Automated {
         _plugin: &str,
         _revision: u64,
         name: String,
-        score: oxiguitar_host::api::score2::Score2,
+        score: oxiguitar_host::api::score::Score,
     ) -> Result<(), String> {
         self.heard(format!("apply {name}: {}", score.info.title));
         Ok(())
@@ -2834,14 +2788,10 @@ impl Core for Automated {
             .iter()
             .find(|t| t.spec.id == tool)
             .ok_or("no such tool")?;
-        match options {
-            Some(o) => plugins.run_tool_with(*t, o),
-            None => plugins.run_tool(*t),
-        }
-        .map_err(|e| e.to_string())
+        plugins.run_tool(*t, options).map_err(|e| e.to_string())
     }
 
-    fn select(&self, selection: Selection2) -> Result<(), String> {
+    fn select(&self, selection: Selection) -> Result<(), String> {
         self.heard(format!("select {selection:?}"));
         Ok(())
     }
@@ -2851,7 +2801,7 @@ impl Core for Automated {
 /// other plugins' (with options as told), measures text, copies and
 /// selects.
 #[test]
-fn interface_1_14_tools_text_and_selecting() {
+fn tools_text_and_selecting() {
     let dir = folder("automation", &["test.oxp"]);
     let core = Arc::new(Automated::default());
     let plugins = Plugins::discover(

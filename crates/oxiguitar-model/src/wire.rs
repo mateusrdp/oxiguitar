@@ -722,12 +722,8 @@ fn beat_to(b: &Beat) -> w::Beat {
             }),
             marks: marks.clone(),
             arpeggio: arpeggio.map(stroke_direction_to),
-            rasgueado: rasgueado.and_then(|r| {
-                RASGUEADOS
-                    .iter()
-                    .find(|(m, _)| *m == r)
-                    .map(|(_, w)| *w)
-            }),
+            rasgueado: rasgueado
+                .and_then(|r| RASGUEADOS.iter().find(|(m, _)| *m == r).map(|(_, w)| *w)),
             golpe: golpe.map(|g| match g {
                 Golpe::Finger => w::Golpe::Finger,
                 Golpe::Thumb => w::Golpe::Thumb,
@@ -848,12 +844,8 @@ fn beat_from(b: w::Beat) -> Result<Beat, String> {
                 })
                 .collect(),
             arpeggio: arpeggio.map(stroke_direction_from),
-            rasgueado: rasgueado.and_then(|r| {
-                RASGUEADOS
-                    .iter()
-                    .find(|(_, w)| *w == r)
-                    .map(|(m, _)| *m)
-            }),
+            rasgueado: rasgueado
+                .and_then(|r| RASGUEADOS.iter().find(|(_, w)| *w == r).map(|(m, _)| *m)),
             golpe: golpe.map(|g| match g {
                 w::Golpe::Finger => Golpe::Finger,
                 w::Golpe::Thumb => Golpe::Thumb,
@@ -1285,13 +1277,15 @@ mod tests {
     fn marked() -> Score {
         let mut score = Score::new();
         score.layout = vec![4, 3];
-        let mut bar = MasterBar::default();
-        bar.free_time = true;
-        bar.fermatas.push(Fermata {
-            position: Ratio::new(1, 4).unwrap(),
-            kind: FermataKind::Long,
-            length: 0.5,
-        });
+        let bar = MasterBar {
+            free_time: true,
+            fermatas: vec![Fermata {
+                position: Ratio::new(1, 4).unwrap(),
+                kind: FermataKind::Long,
+                length: 0.5,
+            }],
+            ..MasterBar::default()
+        };
         score.master_bars.push(bar);
         let mut staff = Staff::default();
         let mut note = Note::fretted(1, 3);

@@ -21,13 +21,12 @@
 //! - every kind of event it subscribes to is delivered without an error;
 //! - every tool it adds runs with no score open;
 //!
-//! - every instrument and effect it offers (interface 1.3) prepares; an
-//!   instrument starts a note within its declared resolution of the frame
-//!   asked and is silent before; neither allocates while rendering (the
-//!   SDK's allocator counts), and on Linux neither makes a system call
-//!   while rendering: no lock that waits, no sleep, no file, no memory
-//!   mapped. A lock nobody else holds makes no system call, so that one
-//!   can't be seen.
+//! - every instrument and effect it offers prepares; an instrument starts a
+//!   note within its declared resolution of the frame asked and is silent
+//!   before; neither allocates while rendering (the SDK's allocator counts),
+//!   and on Linux neither makes a system call while rendering: no lock that
+//!   waits, no sleep, no file, no memory mapped. A lock nobody else holds
+//!   makes no system call, so that one can't be seen.
 //!
 //! The `oxiguitar-plugin-test` program runs the same checks from the
 //! command line, for plugin authors.
@@ -224,8 +223,7 @@ pub fn check(oxp: &Path) -> Report {
     check_with(oxp, &[])
 }
 
-/// A plugin's `.slint` file, compiled (interface 1.15): its exported
-/// components.
+/// A plugin's `.slint` file, compiled: its exported components.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CompiledUi {
     /// Every exported component, windows or not.
@@ -251,11 +249,10 @@ pub struct UiComponent {
     pub callbacks: Vec<String>,
 }
 
-/// Compiles a plugin's `.slint` file as OxiGuitar does (interface 1.15):
-/// Slint's compiler at the app's version, the window's Fluent style, every
-/// exported component kept. Only the compiler: the suite needs no UI
-/// runtime, so a plugin's tests need no system libraries for it. The errors
-/// by line.
+/// Compiles a plugin's `.slint` file as OxiGuitar does: Slint's compiler at
+/// the app's version, the window's Fluent style, every exported component
+/// kept. Only the compiler: the suite needs no UI runtime, so a plugin's tests
+/// need no system libraries for it. The errors by line.
 pub fn compile_ui(source: String) -> Result<CompiledUi, String> {
     compile_slint(source, Path::new("plugin.slint"))
 }
@@ -513,10 +510,10 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
     for exporter in plugins.exporters() {
         check_audio_export(&plugins, exporter, &mut report);
     }
-    // Its own UI in Slint (interface 1.15): its `.slint` file compiles with
-    // the window's style and has every view's component; each view is
-    // told it was made and, but for a panel, closed. Only its own views: a
-    // plugin it needs is checked by its own suite, against its own file.
+    // Its own UI in Slint: its `.slint` file compiles with the window's style
+    // and has every view's component; each view is told it was made and, but
+    // for a panel, closed. Only its own views: a plugin it needs is checked by
+    // its own suite, against its own file.
     let views: Vec<_> = plugins
         .views()
         .into_iter()
@@ -607,7 +604,7 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
             },
         );
     }
-    // Tools (interface 1.2), with no score open.
+    // Tools, with no score open.
     for tool in plugins.tools() {
         let answer = plugins.run_tool(tool, None);
         report.check(
@@ -618,9 +615,9 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
             },
         );
     }
-    // Drawing on the page (interface 1.8): a bar and a beat that carry the
-    // plugin's data (an empty object, since the suite can't know what it
-    // keeps) get drawings within the interface's limits, or none.
+    // Drawing on the page: a bar and a beat that carry the plugin's data (an
+    // empty object, since the suite can't know what it keeps) get drawings
+    // within the interface's limits, or none.
     for plugin in plugins.drawers() {
         use oxiguitar_host::api::message::DrawPlace;
         use oxiguitar_host::api::score::{Beat, BeatKind};
@@ -641,8 +638,8 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
         ];
         report.check(
             "it draws within the interface's limits",
-            // Played twice, as in a repeat, so a drawing's run can be
-            // checked too (interface 1.13).
+            // Played twice, as in a repeat, so a drawing's run can be checked
+            // too.
             match plugins.try_draw(
                 &plugin,
                 places,
@@ -670,9 +667,8 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
             },
         );
     }
-    // Playing the notes its own way (interface 1.8): a track of two notes,
-    // the second on a beat with the plugin's data, comes back within the
-    // interface's limits.
+    // Playing the notes its own way: a track of two notes, the second on a
+    // beat with the plugin's data, comes back within the interface's limits.
     for plugin in plugins.performers() {
         use oxiguitar_host::api::message::{Perform, PerformStaff, PlayedBeat, PlayedNote};
         use oxiguitar_host::api::score::Beat;
@@ -935,8 +931,8 @@ fn notes(instance: &mut Instance, pieces: &mut Pieces, resolution: usize) -> Res
     Ok(())
 }
 
-/// The real-time checks of every instrument and effect (interface 1.3), or
-/// only those of the plugin file `own`.
+/// The real-time checks of every instrument and effect, or only those of the
+/// plugin file `own`.
 fn realtime_checks(plugins: &Plugins, report: &mut Report, settings: &str, own: Option<&Path>) {
     let ours = |i: &oxiguitar_host::InstrumentRef<'_>| own.is_none_or(|p| i.plugin.path == p);
     for class in InstrumentClass::ALL {
@@ -1017,17 +1013,16 @@ fn realtime_checks(plugins: &Plugins, report: &mut Report, settings: &str, own: 
                 track: checked_track(0, class, settings),
                 beats: marked_beats(FRAMES as f64 / f64::from(RATE)),
             };
-            let mut instance =
-                match plugins.prepare_effect(effect, prepare.clone()) {
-                    Ok(i) => {
-                        report.check(format!("effect {id}: it prepares"), Ok(()));
-                        i
-                    }
-                    Err(e) => {
-                        report.check(format!("effect {id}: it prepares"), Err(e.message));
-                        continue;
-                    }
-                };
+            let mut instance = match plugins.prepare_effect(effect, prepare.clone()) {
+                Ok(i) => {
+                    report.check(format!("effect {id}: it prepares"), Ok(()));
+                    i
+                }
+                Err(e) => {
+                    report.check(format!("effect {id}: it prepares"), Err(e.message));
+                    continue;
+                }
+            };
             let (mut l, mut r) = (vec![0.5f32; FRAMES], vec![-0.5f32; FRAMES]);
             let _ = instance.process(&mut l, &mut r, 0.0, 1.0 / f64::from(RATE));
             let before = instance.allocations();
@@ -1131,11 +1126,11 @@ fn not_a_crash(e: &Error) -> Result<(), String> {
     }
 }
 
-/// An audio exporter (interface 1.4) through a short export: it starts at
-/// a rate the player can render at, takes a second of sound in pieces of
-/// uneven sizes and finishes with what to write over the start no longer
-/// than the file; a cancelled export finishes too; and a finish with no
-/// export started answers (an error is fine), without crashing.
+/// An audio exporter through a short export: it starts at a rate the player
+/// can render at, takes a second of sound in pieces of uneven sizes and
+/// finishes with what to write over the start no longer than the file; a
+/// cancelled export finishes too; and a finish with no export started answers
+/// (an error is fine), without crashing.
 fn check_audio_export(plugins: &Plugins, exporter: ExporterRef<'_>, report: &mut Report) {
     let id = exporter.spec.id.clone();
     let run = |cancel: bool| -> Result<(), String> {

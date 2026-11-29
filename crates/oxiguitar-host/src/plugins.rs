@@ -66,8 +66,8 @@ use oxiguitar_plugin_api::manifest::{
 };
 use oxiguitar_plugin_api::message::{
     Answer, Availability, Clicked, DrawPlace, DrawTimes, Drawn, Engraving, Error, ErrorKind,
-    FolderPlaces, HostAnswer, HostRequest, Link, LogEntry, PERFORMED_MAX, Perform,
-    PlayedNote, PluginFile, PluginFileState, PluginFiles, PluginFolderKind, PluginFolders, Prepare,
+    FolderPlaces, HostAnswer, HostRequest, Link, LogEntry, PERFORMED_MAX, Perform, PlayedNote,
+    PluginFile, PluginFileState, PluginFiles, PluginFolderKind, PluginFolders, Prepare,
     PrepareEffect, Request, decode, encode, outcome,
 };
 use oxiguitar_plugin_api::score::Score;
@@ -133,13 +133,7 @@ pub trait Core: Send + Sync {
     /// as one undoable change named `name`, unless the score has changed since
     /// `revision`. The error is a sentence for the plugin. The default has no
     /// score to change.
-    fn apply(
-        &self,
-        plugin: &str,
-        revision: u64,
-        name: String,
-        score: Score,
-    ) -> Result<(), String> {
+    fn apply(&self, plugin: &str, revision: u64, name: String, score: Score) -> Result<(), String> {
         let _ = (plugin, revision, name, score);
         Err("no score is open".to_owned())
     }

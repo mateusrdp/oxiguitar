@@ -45,7 +45,7 @@ fn bash() -> PathBuf {
 }
 
 /// A folder holding the `.oxp` files of the latest release of each plugin
-/// repository in `names` (`"guitarpro"`, `"midi"`, `"export"`, ...), or
+/// repository in `names` (`"guitarpro"`, `"midi"`, `"export"`,...), or
 /// `$OXIGUITAR_PLUGINS_DIR`. Panics, saying why, when the release can't be
 /// had: a test that needs a plugin can't go on without it.
 pub fn folder(names: &[&str]) -> PathBuf {
@@ -131,8 +131,8 @@ pub mod guitar_pro {
         })
     }
 
-    /// Reads a Guitar Pro file (any of .gp3, .gp4, .gp5, .gpx and .gp, told
-    /// by its contents) with the plugin that recognises it.
+    /// Reads a Guitar Pro file (any of .gp3, .gp4, .gp5, .gpx and .gp, told by its
+    /// contents) with the plugin that recognises it.
     pub fn read(data: &[u8]) -> Result<Imported, String> {
         let plugins = plugins();
         let format = plugins.recognise(data, None).map_err(|e| e.to_string())?;

@@ -969,7 +969,10 @@ mod tests {
             slash: false,
             beaming: Beaming::Break,
             tuplet_group: false,
-            barre: Some(Barre { fret: 5, half: true }),
+            barre: Some(Barre {
+                fret: 5,
+                half: true,
+            }),
             plugins: BTreeMap::from([("a.b".into(), "{}".into())]),
         };
         Score {

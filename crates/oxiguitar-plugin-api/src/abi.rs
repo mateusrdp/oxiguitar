@@ -131,8 +131,7 @@ pub type Entry = unsafe extern "C" fn() -> *const PluginTable;
 pub const PLUGIN_TABLE_SIZE: u32 = std::mem::size_of::<PluginTable>() as u32;
 
 /// `size_of::<RealtimeTable>()` as a `u32`.
-pub const REALTIME_TABLE_SIZE: u32 =
-    std::mem::size_of::<crate::realtime::RealtimeTable>() as u32;
+pub const REALTIME_TABLE_SIZE: u32 = std::mem::size_of::<crate::realtime::RealtimeTable>() as u32;
 
 /// `size_of::<HostTable>()` as a `u32`, for the table's `size` field.
 pub const HOST_TABLE_SIZE: u32 = std::mem::size_of::<HostTable>() as u32;

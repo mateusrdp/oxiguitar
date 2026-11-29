@@ -150,10 +150,9 @@ pub(crate) fn level_word(level: PluginLevel) -> &'static str {
 /// on the score, its bars, beats and notes (interface 1.8), as the window
 /// reads them. The error is a sentence.
 pub(crate) fn apply_sidecar(path: &str, score: &mut Score) -> Result<(), String> {
-    let Some(mut sidecar) = oxiguitar_host::sidecar::Sidecar::read_for(Path::new(path))? else {
+    let Some(sidecar) = oxiguitar_host::sidecar::Sidecar::read_for(Path::new(path))? else {
         return Ok(());
     };
-    sidecar.adopt(&plugins().replaced_ids());
     let names: Vec<String> = score.tracks.iter().map(|t| t.name.clone()).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     for (track, entry) in score.tracks.iter_mut().zip(sidecar.settle(&names)) {

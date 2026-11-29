@@ -755,7 +755,7 @@ pub struct InstrumentSpec {
     pub does_not_play: Vec<InstrumentClass>,
     /// For an effect: it follows the score, so it is prepared with its
     /// track's marked beats as they will be played
-    /// ([`crate::message::PrepareFollowing`]) and prepared again when they
+    /// ([`crate::message::PrepareEffect::beats`]) and prepared again when they
     /// change.
     #[serde(default)]
     pub follows_score: bool,

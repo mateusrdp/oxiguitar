@@ -1416,7 +1416,7 @@ mod tests {
     }
 
     fn played_beat() -> PlayedBeat {
-        use crate::score::{Beat, BeatEffects, BeatKind, Beaming, Duration, NoteValue};
+        use crate::score::{Beaming, Beat, BeatEffects, BeatKind, Duration, NoteValue};
         PlayedBeat {
             start: 0.0,
             end: 0.0,

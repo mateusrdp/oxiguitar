@@ -70,8 +70,8 @@ pub use oxiguitar_plugin_api::display;
 pub use oxiguitar_plugin_api::event::{Event, Playback, Position, Selection};
 pub use oxiguitar_plugin_api::message::{
     Advice, Availability, CORE_TOOLS, Clicked, DrawPlace, DrawTimes, Drawn, DrawnRun, Error,
-    ErrorKind, Level, LogEntry, Perform, PerformStaff, PlayedBar, PlayedBeat, PlayedNote, PluginFile,
-    PluginFileState, PluginFiles, PluginFolderKind, TextMeasure, ToolEntry, TrackInfo,
+    ErrorKind, Level, LogEntry, Perform, PerformStaff, PlayedBar, PlayedBeat, PlayedNote,
+    PluginFile, PluginFileState, PluginFiles, PluginFolderKind, TextMeasure, ToolEntry, TrackInfo,
 };
 pub use oxiguitar_plugin_api::score;
 pub use oxiguitar_plugin_api::view::{Place, TrackView, Value};

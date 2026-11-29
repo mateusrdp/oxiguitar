@@ -224,10 +224,7 @@ fn when_compiled(plugin: &str, then: impl FnOnce() + 'static) {
 }
 
 /// `plugin`'s `.slint` file came: compiled, then what waited runs.
-fn compiled(
-    plugin: &str,
-    source: Result<PathBuf, oxiguitar_host::api::message::Error>,
-) {
+fn compiled(plugin: &str, source: Result<PathBuf, oxiguitar_host::api::message::Error>) {
     let result = source.map_err(|e| e.message).and_then(compile).map(Rc::new);
     if let Err(why) = &result {
         say(

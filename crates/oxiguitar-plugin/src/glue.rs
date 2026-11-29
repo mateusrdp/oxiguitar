@@ -43,8 +43,8 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use oxiguitar_plugin_api::abi::{
-    HOST_TABLE_SIZE, HostTable, PLUGIN_TABLE_SIZE, PluginTable,
-    REALTIME_TABLE_SIZE, RawBytes, RawSink, Status,
+    HOST_TABLE_SIZE, HostTable, PLUGIN_TABLE_SIZE, PluginTable, REALTIME_TABLE_SIZE, RawBytes,
+    RawSink, Status,
 };
 use oxiguitar_plugin_api::message::{
     Error, ErrorKind, HostAnswer, HostRequest, Request, decode, encode, outcome,
