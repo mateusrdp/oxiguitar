@@ -313,7 +313,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-display"
-version = "0.11.0"
+version = "0.25.0"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde",
@@ -334,14 +334,14 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-model"
-version = "0.11.0"
+version = "0.25.0"
 dependencies = [
  "oxiguitar-plugin-api",
 ]
 
 [[package]]
 name = "oxiguitar-plugin"
-version = "1.4.0"
+version = "3.0.0"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde_json",
@@ -349,8 +349,9 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-api"
-version = "1.4.0"
+version = "3.0.0"
 dependencies = [
+ "miniz_oxide 0.8.9",
  "postcard",
  "serde",
  "serde_json",
@@ -358,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-render"
-version = "0.11.0"
+version = "0.25.0"
 dependencies = [
  "krilla",
  "oxiguitar-display",
@@ -402,9 +403,9 @@ dependencies = [
 
 [[package]]
 name = "postcard"
-version = "1.1.3"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6764c3b5dd454e283a30e6dfe78e9b31096d9e32036b5d1eaac7a6119ccb9a24"
+checksum = "5431b3dcfdf6d1985c87d11f267a171c0dec0a8cd544c6727b747d36365f1fca"
 dependencies = [
  "cobs",
  "embedded-io 0.4.0",

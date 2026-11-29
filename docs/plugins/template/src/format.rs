@@ -23,7 +23,7 @@
 use oxiguitar_plugin::score::{
     Bar, Beat, BeatEffects, BeatKind, Clef, Duration, Dynamic, Instrument, KeyMode, KeySignature,
     MasterBar, Mix, Note, NoteEffects, NotePlace, NoteValue, Score, ScoreInfo, Staff,
-    TimeSignature, Track, TripletFeel, Voice,
+    TimeSignature, Track, Voice,
 };
 use oxiguitar_plugin::{
     Error, ErrorKind, FormatReader, FormatWriter, Level, LogEntry, Read, Written,
@@ -176,6 +176,8 @@ fn beat(token: &str) -> Result<Beat, String> {
             tie: false,
             dynamic: Dynamic::MF,
             effects: NoteEffects::default(),
+            spelling: None,
+            plugins: Default::default(),
         });
     }
     Ok(Beat {
@@ -197,11 +199,7 @@ fn rest() -> Beat {
     Beat {
         kind: BeatKind::Rest,
         duration: eighth(),
-        notes: Vec::new(),
-        grace: None,
-        effects: BeatEffects::default(),
-        chord: None,
-        text: String::new(),
+        ..Beat::default()
     }
 }
 
@@ -217,14 +215,7 @@ fn score(info: ScoreInfo, tempo: f64, bars: Vec<Vec<Beat>>) -> Score {
             fifths: 0,
             mode: KeyMode::Major,
         },
-        repeat_start: false,
-        repeat_end: None,
-        alternate_endings: 0,
-        marker: None,
-        double_bar: false,
-        triplet_feel: TripletFeel::None,
-        tempo_changes: Vec::new(),
-        directions: Vec::new(),
+        ..MasterBar::default()
     };
     let staff = Staff {
         tuning: STANDARD.to_vec(),
@@ -240,6 +231,7 @@ fn score(info: ScoreInfo, tempo: f64, bars: Vec<Vec<Beat>>) -> Score {
                 voices: vec![Voice {
                     beats: beats.clone(),
                 }],
+                ..Bar::default()
             })
             .collect(),
         ..Staff::default()
@@ -266,6 +258,7 @@ fn score(info: ScoreInfo, tempo: f64, bars: Vec<Vec<Beat>>) -> Score {
             staves: vec![staff],
             ..Track::default()
         }],
+        ..Score::default()
     }
 }
 // ANCHOR_END: score

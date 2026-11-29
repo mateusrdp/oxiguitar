@@ -64,8 +64,8 @@ pub struct Folders {
     pub data: PathBuf,
     /// The user's plugin folder, `plugins` inside the data folder.
     pub user_plugins: PathBuf,
-    /// Where the plugins' caches live (interface 1.3): what a plugin can
-    /// make again, which the system or the user may delete at any time.
+    /// Where the plugins' caches live: what a plugin can make again, which the
+    /// system or the user may delete at any time.
     pub cache: PathBuf,
     /// System plugin folders, which packages install into. OxiGuitar only
     /// reads them; it never creates or writes them.
@@ -201,18 +201,17 @@ impl Folders {
         })
     }
 
-    /// The plugin `id`'s own data folder (interface 1.3).
+    /// The plugin `id`'s own data folder.
     pub fn plugin_data(&self, id: &str) -> PathBuf {
         self.data.join("data").join(id)
     }
 
-    /// The plugin `id`'s own cache folder (interface 1.3).
+    /// The plugin `id`'s own cache folder.
     pub fn plugin_cache(&self, id: &str) -> PathBuf {
         self.cache.join(id)
     }
 
-    /// A plugin's shared folder by name, beside `plugins` in the data
-    /// folder (interface 1.8).
+    /// A plugin's shared folder by name, beside `plugins` in the data folder.
     pub fn named(&self, name: &str) -> PathBuf {
         self.data.join(name)
     }

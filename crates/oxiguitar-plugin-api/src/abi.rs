@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The C tables between a plugin and the host (version 1).
+//! The C tables between a plugin and the host.
 //!
 //! ```text
 //!  host                                      plugin (.oxp)
 //!  ────                                      ─────────────
-//!  oxiguitar_plugin_v1()  ─────────────────▶ &PluginTableV1
-//!  table.start(&HostTableV1, sink) ────────▶ builds the plugin
+//!  oxiguitar_plugin_v3()  ─────────────────▶ &PluginTable
+//!  table.start(&HostTable, sink) ──────────▶ builds the plugin
 //!  table.call(request, sink)  ─────────────▶ answers through sink.write
 //!                    ◀─────────────────────  host.call(ctx, request, sink)
 //! ```
@@ -18,9 +18,9 @@
 //! allocated on one side is ever freed on the other, so the two sides may
 //! use different allocators.
 //!
-//! Both tables start with their own size. A later minor version adds
-//! fields at the end only; a reader uses a field only when the table's size
-//! covers it.
+//! Both tables start with their own size, which must be the reader's: the
+//! tables' layout changes only with the interface's major version, and a
+//! table of another size is refused.
 //!
 //! Plugins are called from any thread, and from several threads at once.
 //! The host's table may be called from any thread too, and for as long as
@@ -81,13 +81,13 @@ impl Status {
 }
 
 /// What a plugin exports, through the symbol [`crate::ENTRY_SYMBOL`]:
-/// `extern "C" fn oxiguitar_plugin_v1() -> *const PluginTableV1`. The
+/// `extern "C" fn oxiguitar_plugin_v3() -> *const PluginTable`. The
 /// table and everything it points to live as long as the library is
 /// loaded, which is until the process ends.
 #[repr(C)]
 #[derive(Debug)]
-pub struct PluginTableV1 {
-    /// `size_of::<PluginTableV1>()` in the plugin's build.
+pub struct PluginTable {
+    /// `size_of::<PluginTable>()` in the plugin's build.
     pub size: u32,
     /// The interface's minor version the plugin was built for.
     pub interface_minor: u32,
@@ -97,39 +97,20 @@ pub struct PluginTableV1 {
     /// its own table, which stays valid until the process ends. On failure
     /// the plugin writes an encoded [`crate::message::Error`] to `answer`
     /// and returns [`Status::FAILED`]; the host then never calls it again.
-    pub start: unsafe extern "C" fn(host: *const HostTableV1, answer: *mut RawSink) -> Status,
+    pub start: unsafe extern "C" fn(host: *const HostTable, answer: *mut RawSink) -> Status,
     /// Answers one encoded [`crate::message::Request`].
     pub call: unsafe extern "C" fn(request: RawBytes, answer: *mut RawSink) -> Status,
-    /// The functions the audio thread calls (interface 1.3): null for a
-    /// plugin with no instrument or effect. Read only when `size` covers
-    /// it.
-    pub realtime: *const crate::realtime::RealtimeTableV1,
-}
-
-/// Interface 1.0's plugin table: [`PluginTableV1`] up to `call`, which a
-/// host reads from a plugin built before interface 1.3 (whose table ends
-/// there).
-#[repr(C)]
-#[derive(Debug)]
-pub struct PluginTableV1_0 {
-    /// As [`PluginTableV1::size`].
-    pub size: u32,
-    /// As [`PluginTableV1::interface_minor`].
-    pub interface_minor: u32,
-    /// As [`PluginTableV1::manifest`].
-    pub manifest: RawBytes,
-    /// As [`PluginTableV1::start`].
-    pub start: unsafe extern "C" fn(host: *const HostTableV1, answer: *mut RawSink) -> Status,
-    /// As [`PluginTableV1::call`].
-    pub call: unsafe extern "C" fn(request: RawBytes, answer: *mut RawSink) -> Status,
+    /// The functions the audio thread calls: null for a plugin with no
+    /// instrument or effect.
+    pub realtime: *const crate::realtime::RealtimeTable,
 }
 
 /// What the host hands a plugin at start: the host's services, which the
 /// plugin calls with encoded [`crate::message::HostRequest`]s.
 #[repr(C)]
 #[derive(Debug)]
-pub struct HostTableV1 {
-    /// `size_of::<HostTableV1>()` in the host's build.
+pub struct HostTable {
+    /// `size_of::<HostTable>()` in the host's build.
     pub size: u32,
     /// The interface's minor version the host was built for.
     pub interface_minor: u32,
@@ -138,29 +119,19 @@ pub struct HostTableV1 {
     /// Answers one encoded [`crate::message::HostRequest`].
     pub call:
         unsafe extern "C" fn(ctx: *const c_void, request: RawBytes, answer: *mut RawSink) -> Status,
-    /// The audio device's request from its callback (interface 1.3): fill a
-    /// stream's buffer ([`crate::realtime::HostRender`]). Read only when
-    /// `size` covers it.
+    /// The audio device's request from its callback: fill a stream's
+    /// buffer ([`crate::realtime::HostRender`]).
     pub render: crate::realtime::HostRender,
 }
 
 /// The type of the entry symbol.
-pub type EntryV1 = unsafe extern "C" fn() -> *const PluginTableV1;
+pub type Entry = unsafe extern "C" fn() -> *const PluginTable;
 
-/// `size_of::<PluginTableV1>()` as a `u32`, for the table's `size` field.
-pub const PLUGIN_TABLE_V1_SIZE: u32 = std::mem::size_of::<PluginTableV1>() as u32;
+/// `size_of::<PluginTable>()` as a `u32`, for the table's `size` field.
+pub const PLUGIN_TABLE_SIZE: u32 = std::mem::size_of::<PluginTable>() as u32;
 
-/// The size of interface 1.0's plugin table, the smallest a host takes:
-/// everything before `realtime`.
-pub const PLUGIN_TABLE_V1_0_SIZE: u32 = std::mem::offset_of!(PluginTableV1, realtime) as u32;
+/// `size_of::<RealtimeTable>()` as a `u32`.
+pub const REALTIME_TABLE_SIZE: u32 = std::mem::size_of::<crate::realtime::RealtimeTable>() as u32;
 
-/// `size_of::<RealtimeTableV1>()` as a `u32`.
-pub const REALTIME_TABLE_V1_SIZE: u32 =
-    std::mem::size_of::<crate::realtime::RealtimeTableV1>() as u32;
-
-/// `size_of::<HostTableV1>()` as a `u32`, for the table's `size` field.
-pub const HOST_TABLE_V1_SIZE: u32 = std::mem::size_of::<HostTableV1>() as u32;
-
-/// The size of interface 1.0's host table, the smallest a plugin takes:
-/// everything before `render`.
-pub const HOST_TABLE_V1_0_SIZE: u32 = std::mem::offset_of!(HostTableV1, render) as u32;
+/// `size_of::<HostTable>()` as a `u32`, for the table's `size` field.
+pub const HOST_TABLE_SIZE: u32 = std::mem::size_of::<HostTable>() as u32;

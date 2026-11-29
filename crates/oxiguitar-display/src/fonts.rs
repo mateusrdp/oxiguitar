@@ -198,10 +198,9 @@ impl FontSet {
     }
 
     /// Where each character of `text` starts when placed on one line by
-    /// [`FontSet::place_text`], then where the text ends (one more edge
-    /// than characters, the first 0), with the font's ascent and descent
-    /// (positive) at `size`: what a plugin lays text out with (interface
-    /// 1.14).
+    /// [`FontSet::place_text`], then where the text ends (one more edge than
+    /// characters, the first 0), with the font's ascent and descent (positive)
+    /// at `size`: what a plugin lays text out with.
     pub fn measure(&self, font: FontId, size: f32, text: &str) -> (Vec<f32>, f32, f32) {
         let glyphs = self.place_text(font, size, text);
         let mut edges: Vec<f32> = glyphs.iter().map(|g| g.x).collect();

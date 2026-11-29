@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The `audio-device` service interface (1.3): a plugin that sends the
+//! The `audio-device` service interface: a plugin that sends the
 //! core's sound to the system (PipeWire, ALSA, WASAPI, CoreAudio).
 //!
 //! The host chooses one service of this interface (the one settings.json

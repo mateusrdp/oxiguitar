@@ -36,7 +36,7 @@ pub mod time;
 
 use oxiguitar_model::Score;
 
-/// The notes as they cross to instrument plugins (plugin interface 1.3).
+/// The notes as they cross to instrument plugins.
 pub use oxiguitar_plugin_api::realtime;
 
 pub use click::Click;

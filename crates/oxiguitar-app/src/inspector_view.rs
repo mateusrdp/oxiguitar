@@ -413,9 +413,9 @@ pub(crate) fn track_changed(app: &Shared, id: &str, value: i32, text: &str) {
     }
 }
 
-/// A plugin's own track-section view changed the track's settings for it
-/// (interface 1.15): as a section's widget would, they go into the track
-/// as one change. The error is a sentence for the plugin.
+/// A plugin's own track-section view changed the track's settings for it: as a
+/// section's widget would, they go into the track as one change. The error is
+/// a sentence for the plugin.
 pub(crate) fn view_set_track_settings(
     app: &Shared,
     id: &oxiguitar_host::ViewId,

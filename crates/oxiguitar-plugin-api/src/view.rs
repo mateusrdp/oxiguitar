@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! A plugin's own UI, in Slint (interface 1.15; #346).
+//! A plugin's own UI, in Slint (#346).
 //!
-//! A plugin ships one `.slint` file ([`crate::message::Request::Ui`]); the
+//! A plugin ships a `.slint` file in its plugin file (the manifest's `ui`); the
 //! core compiles it with Slint's interpreter and creates its components
 //! where the manifest's [`ViewSpec`]s say: a window of its own, a panel in
 //! one of the window's areas, a section of the track dialog, or an export's
@@ -31,8 +31,11 @@ pub enum Place {
     Left,
     /// A tab of the area right of the page.
     Right,
-    /// A section of the track dialog, for each track its plugin has a track
-    /// section for (the manifest's `track_sections` with the same id).
+    /// A section of the Track tab, for the tracks of the classes the view
+    /// names (`plays`, `does_not_play`). What the plugin sets for a track
+    /// through it ([`crate::message::HostRequest::SetTrackSettings`]) is
+    /// kept per track, saved beside the score (`song.gp.oxg`), and handed to
+    /// the plugin with every request about that track.
     Track,
     /// The options of one of the plugin's exporters, in the export dialog
     /// (an exporter's `options` names the view).
@@ -62,6 +65,23 @@ pub struct ViewSpec {
     /// title from its component.
     #[serde(default)]
     pub title: String,
+    /// For a section of the Track tab: the classes of track it shows for;
+    /// absent means every class.
+    #[serde(default)]
+    pub plays: Option<Vec<crate::class::InstrumentClass>>,
+    /// For a section of the Track tab: classes taken out of `plays`.
+    #[serde(default)]
+    pub does_not_play: Vec<crate::class::InstrumentClass>,
+}
+
+impl ViewSpec {
+    /// Whether this view, a section of the Track tab, shows for tracks of
+    /// class `class`.
+    pub fn shows_for(&self, class: crate::class::InstrumentClass) -> bool {
+        self.place == Place::Track
+            && self.plays.as_ref().is_none_or(|p| p.contains(&class))
+            && !self.does_not_play.contains(&class)
+    }
 }
 
 /// A value of a property or a callback's argument. A callback's

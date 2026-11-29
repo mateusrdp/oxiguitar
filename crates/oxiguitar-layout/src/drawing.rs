@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
 //! What others draw over the music: plugins' drawings at the bars and
-//! beats that carry their data (plugin interface 1.8, Mateus, 16 Nov 2026).
+//! beats that carry their data (Mateus, 16 Nov 2026).
 //!
 //! The engraver knows nothing of plugins. It is given [`Drawings`]: boxes
 //! of shapes, measured in staff spaces, each at a staff's bar or at a beat.
@@ -13,9 +13,9 @@
 //! them. So a drawing is printed, exported and scrolled as the rest of the
 //! page is, and clicking it finds its beat.
 //!
-//! A drawing may also have a [`Run`] (interface 1.13): a line from its box
-//! onwards to a point in a later beat or bar, drawn across systems as an
-//! ottava's line is. Its caller says where it ends; the engraver only draws.
+//! A drawing may also have a [`Run`]: a line from its box onwards to a point
+//! in a later beat or bar, drawn across systems as an ottava's line is. Its
+//! caller says where it ends; the engraver only draws.
 
 use std::collections::BTreeMap;
 

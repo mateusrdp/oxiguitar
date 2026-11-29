@@ -2,19 +2,16 @@
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
 //! Converting between the model and the score as it crosses the plugin
-//! interface: version 1 (`oxiguitar_plugin_api::score`) and version 2
-//! (`score2`, interface 1.2), which is version 1 with lists of extensions.
-//!
-//! Version 2 has room for the whole model, so nothing is lost either way
-//! (`tests/wire.rs` in oxiguitar-guitarpro checks this on every fixture);
-//! version 1 lacks what the model gained since (free time).
-//! Every model struct is taken apart field by field (and every wire struct
-//! built field by field), so a field added to either doesn't compile here until someone decides how it crosses the
-//! interface: in a new version of the wire score, never by changing
-//! version 1.
+//! interface (`oxiguitar_plugin_api::score`), which holds the whole model
+//! but what stays in the core: nothing is lost either way
+//! (`tests/wire.rs` in oxiguitar-guitarpro checks this on every fixture).
+//! Every struct is taken apart field by field (and every wire struct built
+//! field by field), so a field added to either doesn't compile here until
+//! someone decides how it crosses the interface.
+
+use std::collections::BTreeMap;
 
 use oxiguitar_plugin_api::score as w;
-use oxiguitar_plugin_api::score2 as w2;
 
 use crate::*;
 
@@ -28,10 +25,10 @@ pub fn to_wire(score: &Score) -> w::Score {
         tempo_label,
         master_bars,
         tracks,
-        // Version 2's extension (to_wire2).
-        layout: _,
+        layout,
+        // The colours Guitar Pro gives bars of each track stay in the core.
         track_bar_colors: _,
-        plugins: _,
+        plugins,
     } = score;
     w::Score {
         info: info_to(info),
@@ -39,6 +36,8 @@ pub fn to_wire(score: &Score) -> w::Score {
         tempo_label: tempo_label.clone(),
         master_bars: master_bars.iter().map(master_bar_to).collect(),
         tracks: tracks.iter().map(track_to).collect(),
+        layout: layout.clone(),
+        plugins: plugins.clone(),
     }
 }
 
@@ -52,6 +51,8 @@ pub fn from_wire(score: w::Score) -> Result<Score, String> {
         tempo_label,
         master_bars,
         tracks,
+        layout,
+        plugins,
     } = score;
     Ok(Score {
         info: info_from(info),
@@ -67,465 +68,43 @@ pub fn from_wire(score: w::Score) -> Result<Score, String> {
             .enumerate()
             .map(|(i, t)| track_from(t).map_err(|e| format!("track {}: {e}", i + 1)))
             .collect::<Result<_, _>>()?,
-        layout: Vec::new(),
-        track_bar_colors: std::collections::BTreeMap::new(),
-        plugins: std::collections::BTreeMap::new(),
+        layout,
+        track_bar_colors: BTreeMap::new(),
+        plugins,
     })
 }
 
-/// The wire form of `score`, version 2 (interface 1.2): version 1, with
-/// what the model holds beyond it as extensions.
-pub fn to_wire2(score: &Score) -> w2::Score2 {
-    let mut out = w2::Score2::from_v1(to_wire(score));
-    if !score.layout.is_empty() {
-        out.ext.push(w2::ScoreExt::Layout(score.layout.clone()));
-    }
-    for (plugin, data) in &score.plugins {
-        out.ext.push(w2::ScoreExt::Plugin {
-            plugin: plugin.clone(),
-            data: data.clone(),
-        });
-    }
-    for (m, w) in score.master_bars.iter().zip(&mut out.master_bars) {
-        if m.free_time {
-            w.ext.push(w2::MasterBarExt::FreeTime);
-        }
-        for f in &m.fermatas {
-            w.ext.push(w2::MasterBarExt::Fermata(fermata_to(f)));
-        }
-        for (plugin, data) in &m.plugins {
-            w.ext.push(w2::MasterBarExt::Plugin {
-                plugin: plugin.clone(),
-                data: data.clone(),
-            });
-        }
-    }
-    for (t, wt) in score.tracks.iter().zip(&mut out.tracks) {
-        if !t.layout.is_empty() {
-            wt.ext.push(w2::TrackExt::Layout(t.layout.clone()));
-        }
-        if t.chords_from != usize::MAX {
-            wt.ext
-                .push(w2::TrackExt::ChordsFrom(index_to(t.chords_from)));
-        }
-        if t.chords_voice_index != usize::MAX {
-            wt.ext.push(w2::TrackExt::ChordsVoiceIndex(index_to(
-                t.chords_voice_index,
-            )));
-        }
-        for (s, ws) in t.staves.iter().zip(&mut wt.staves) {
-            for (b, wb) in s.bars.iter().zip(&mut ws.bars) {
-                if let Some(simile) = b.simile {
-                    wb.ext.push(w2::BarExt::Simile(simile_to(simile)));
-                }
-                for (plugin, data) in &b.plugins {
-                    wb.ext.push(w2::BarExt::Plugin {
-                        plugin: plugin.clone(),
-                        data: data.clone(),
-                    });
-                }
-                for (v, wv) in b.voices.iter().zip(&mut wb.voices) {
-                    for (beat, wbeat) in v.beats.iter().zip(&mut wv.beats) {
-                        wbeat.ext = beat_ext_to(beat);
-                        for (n, wn) in beat.notes.iter().zip(&mut wbeat.notes) {
-                            wn.ext = note_ext_to(n);
-                        }
-                    }
-                }
-            }
-        }
-    }
-    out
+/// One beat, its notes included: what a plugin that draws at it, or an
+/// effect that follows it, is given without the whole score.
+pub fn beat_to_wire(beat: &Beat) -> w::Beat {
+    beat_to(beat)
 }
 
-/// One beat in the score version 2, with every extension: what a plugin
-/// that draws at it is given (interface 1.8), without the whole score.
-pub fn beat_to_wire2(beat: &Beat) -> w2::Beat2 {
-    let mut out = w2::Beat2::from_v1(beat_to(beat));
-    out.ext = beat_ext_to(beat);
-    for (n, wn) in beat.notes.iter().zip(&mut out.notes) {
-        wn.ext = note_ext_to(n);
-    }
-    out
-}
-
-/// The model form of a score, version 2, a plugin sent: as [`from_wire`],
-/// with the extensions.
-pub fn from_wire2(score: w2::Score2) -> Result<Score, String> {
-    let mut out = from_wire(score.to_v1())?;
-    for e in &score.ext {
-        match e {
-            w2::ScoreExt::Layout(l) => out.layout.clone_from(l),
-            w2::ScoreExt::Plugin { plugin, data } => {
-                out.plugins.insert(plugin.clone(), data.clone());
-            }
-        }
-    }
-    for (m, w) in out.master_bars.iter_mut().zip(&score.master_bars) {
-        for e in &w.ext {
-            match e {
-                w2::MasterBarExt::FreeTime => m.free_time = true,
-                w2::MasterBarExt::Fermata(f) => m.fermatas.push(fermata_from(f)?),
-                w2::MasterBarExt::Plugin { plugin, data } => {
-                    m.plugins.insert(plugin.clone(), data.clone());
-                }
-            }
-        }
-    }
-    for (t, wt) in out.tracks.iter_mut().zip(&score.tracks) {
-        for e in &wt.ext {
-            match e {
-                w2::TrackExt::Layout(l) => t.layout.clone_from(l),
-                w2::TrackExt::ChordsFrom(i) => t.chords_from = index_from(*i),
-                w2::TrackExt::ChordsVoiceIndex(i) => {
-                    t.chords_voice_index = index_from(*i);
-                }
-            }
-        }
-        for (s, ws) in t.staves.iter_mut().zip(&wt.staves) {
-            for (b, wb) in s.bars.iter_mut().zip(&ws.bars) {
-                for e in &wb.ext {
-                    match e {
-                        w2::BarExt::Simile(simile) => b.simile = Some(simile_from(*simile)),
-                        w2::BarExt::Plugin { plugin, data } => {
-                            b.plugins.insert(plugin.clone(), data.clone());
-                        }
-                    }
-                }
-                for (v, wv) in b.voices.iter_mut().zip(&wb.voices) {
-                    for (beat, wbeat) in v.beats.iter_mut().zip(&wv.beats) {
-                        beat_ext_from(beat, &wbeat.ext);
-                        for (n, wn) in beat.notes.iter_mut().zip(&wbeat.notes) {
-                            note_ext_from(n, &wn.ext);
-                        }
-                    }
-                }
-            }
-        }
-    }
-    Ok(out)
-}
-
-fn fermata_to(f: &Fermata) -> w2::Fermata {
-    // Guitar Pro's length, to a thousandth.
-    let thousandths = (f64::from(f.length) * 1000.0).round();
-    w2::Fermata {
-        position: ratio_to(f.position),
-        kind: match f.kind {
-            FermataKind::Short => w2::FermataKind::Short,
-            FermataKind::Medium => w2::FermataKind::Medium,
-            FermataKind::Long => w2::FermataKind::Long,
+/// Whether a beat carries a mark an effect that follows the score is told
+/// of: notation beyond its notes or rest, or plugins' data or marks.
+pub fn beat_is_marked(b: &Beat) -> bool {
+    let plain = Beat {
+        kind: b.kind,
+        duration: b.duration.clone(),
+        notes: Vec::new(),
+        grace: b.grace,
+        chord: b.chord,
+        text: b.text.clone(),
+        effects: BeatEffects {
+            stroke: b.effects.stroke,
+            pick_stroke: b.effects.pick_stroke,
+            whammy: b.effects.whammy.clone(),
+            technique: b.effects.technique,
+            tremolo_picking: b.effects.tremolo_picking,
+            dynamic: b.effects.dynamic,
+            let_ring: b.effects.let_ring,
+            ..BeatEffects::default()
         },
-        length: w::Ratio {
-            num: thousandths as i64,
-            den: 1000,
-        },
-    }
-}
-
-fn fermata_from(f: &w2::Fermata) -> Result<Fermata, String> {
-    let length = ratio_from(f.length)?;
-    Ok(Fermata {
-        position: ratio_from(f.position)?,
-        kind: match f.kind {
-            w2::FermataKind::Short => FermataKind::Short,
-            w2::FermataKind::Medium => FermataKind::Medium,
-            w2::FermataKind::Long => FermataKind::Long,
-        },
-        length: length.to_f64() as f32,
-    })
-}
-
-fn simile_to(s: Simile) -> w2::Simile {
-    match s {
-        Simile::Simple => w2::Simile::Simple,
-        Simile::FirstOfDouble => w2::Simile::FirstOfDouble,
-        Simile::SecondOfDouble => w2::Simile::SecondOfDouble,
-    }
-}
-
-fn simile_from(s: w2::Simile) -> Simile {
-    match s {
-        w2::Simile::Simple => Simile::Simple,
-        w2::Simile::FirstOfDouble => Simile::FirstOfDouble,
-        w2::Simile::SecondOfDouble => Simile::SecondOfDouble,
-    }
-}
-
-/// The two pairs of Rasgueado, model and wire, in the same order.
-const RASGUEADOS: [(Rasgueado, w2::Rasgueado); 18] = [
-    (Rasgueado::Ii, w2::Rasgueado::Ii),
-    (Rasgueado::Mi, w2::Rasgueado::Mi),
-    (Rasgueado::MiiTriplet, w2::Rasgueado::MiiTriplet),
-    (Rasgueado::MiiAnapaest, w2::Rasgueado::MiiAnapaest),
-    (Rasgueado::PmpTriplet, w2::Rasgueado::PmpTriplet),
-    (Rasgueado::PmpAnapaest, w2::Rasgueado::PmpAnapaest),
-    (Rasgueado::PeiTriplet, w2::Rasgueado::PeiTriplet),
-    (Rasgueado::PeiAnapaest, w2::Rasgueado::PeiAnapaest),
-    (Rasgueado::PaiTriplet, w2::Rasgueado::PaiTriplet),
-    (Rasgueado::PaiAnapaest, w2::Rasgueado::PaiAnapaest),
-    (Rasgueado::AmiTriplet, w2::Rasgueado::AmiTriplet),
-    (Rasgueado::AmiAnapaest, w2::Rasgueado::AmiAnapaest),
-    (Rasgueado::Ppp, w2::Rasgueado::Ppp),
-    (Rasgueado::Amii, w2::Rasgueado::Amii),
-    (Rasgueado::Amip, w2::Rasgueado::Amip),
-    (Rasgueado::Eami, w2::Rasgueado::Eami),
-    (Rasgueado::Eamii, w2::Rasgueado::Eamii),
-    (Rasgueado::Peami, w2::Rasgueado::Peami),
-];
-
-/// What a beat holds beyond version 1, as extensions.
-fn beat_ext_to(b: &Beat) -> Vec<w2::BeatExt> {
-    use w2::BeatExt as E;
-    let mut out = Vec::new();
-    if b.slur {
-        out.push(E::Slur);
-    }
-    if let Some(h) = b.hairpin {
-        out.push(E::Hairpin(match h {
-            Hairpin::Crescendo => w2::Hairpin::Crescendo,
-            Hairpin::Decrescendo => w2::Hairpin::Decrescendo,
-        }));
-    }
-    if let Some(o) = b.ottava {
-        out.push(E::Ottava(match o {
-            Ottava::Alta8 => w2::Ottava::Alta8,
-            Ottava::Bassa8 => w2::Ottava::Bassa8,
-            Ottava::Alta15 => w2::Ottava::Alta15,
-            Ottava::Bassa15 => w2::Ottava::Bassa15,
-        }));
-    }
-    if b.slash {
-        out.push(E::Slash);
-    }
-    match b.beaming {
-        Beaming::Automatic => {}
-        Beaming::Force => out.push(E::Beaming(w2::Beaming::Force)),
-        Beaming::Break => out.push(E::Beaming(w2::Beaming::Break)),
-        Beaming::BreakSecondary => out.push(E::Beaming(w2::Beaming::BreakSecondary)),
-    }
-    if b.tuplet_group {
-        out.push(E::TupletGroup);
-    }
-    if let Some(Barre { fret, half }) = b.barre {
-        out.push(E::Barre { fret, half });
-    }
-    let fx = &b.effects;
-    match fx.fade {
-        Some(Fade::Out) => out.push(E::FadeOut),
-        Some(Fade::Swell) => out.push(E::VolumeSwell),
-        // A fade in is version 1's.
-        Some(Fade::In) | None => {}
-    }
-    if fx.bridge_vibrato == Some(Vibrato::Slight) {
-        out.push(E::SlightBridgeVibrato);
-    }
-    if let Some(p) = fx.pedal {
-        out.push(E::Pedal(match p {
-            Pedal::Down => w2::Pedal::Down,
-            Pedal::Up => w2::Pedal::Up,
-        }));
-    }
-    if let Some(wah) = fx.wah {
-        out.push(E::Wah(match wah {
-            Wah::Open => w2::Wah::Open,
-            Wah::Closed => w2::Wah::Closed,
-        }));
-    }
-    if let Some(d) = fx.arpeggio {
-        out.push(E::Arpeggio(stroke_direction_to(d)));
-    }
-    if let Some(r) = fx.rasgueado
-        && let Some((_, w)) = RASGUEADOS.iter().find(|(m, _)| *m == r)
-    {
-        out.push(E::Rasgueado(*w));
-    }
-    if let Some(g) = fx.golpe {
-        out.push(E::Golpe(match g {
-            Golpe::Finger => w2::Golpe::Finger,
-            Golpe::Thumb => w2::Golpe::Thumb,
-        }));
-    }
-    if let Some(d) = fx.pick_scrape {
-        out.push(E::PickScrape(stroke_direction_to(d)));
-    }
-    if fx.dead_slap {
-        out.push(E::DeadSlap);
-    }
-    for (plugin, data) in &b.plugins {
-        out.push(E::Plugin {
-            plugin: plugin.clone(),
-            data: data.clone(),
-        });
-    }
-    for (plugin, text) in &fx.marks {
-        out.push(E::Mark {
-            plugin: plugin.clone(),
-            text: text.clone(),
-        });
-    }
-    out
-}
-
-/// A beat's marks as plugins see them: its extensions in the score,
-/// version 2. What the player tells an effect that follows the score.
-pub fn beat_marks(b: &Beat) -> Vec<w2::BeatExt> {
-    beat_ext_to(b)
-}
-
-/// Sets what a beat's extensions hold.
-fn beat_ext_from(b: &mut Beat, ext: &[w2::BeatExt]) {
-    use w2::BeatExt as E;
-    for e in ext {
-        match *e {
-            E::Slur => b.slur = true,
-            E::Hairpin(h) => {
-                b.hairpin = Some(match h {
-                    w2::Hairpin::Crescendo => Hairpin::Crescendo,
-                    w2::Hairpin::Decrescendo => Hairpin::Decrescendo,
-                });
-            }
-            E::Ottava(o) => {
-                b.ottava = Some(match o {
-                    w2::Ottava::Alta8 => Ottava::Alta8,
-                    w2::Ottava::Bassa8 => Ottava::Bassa8,
-                    w2::Ottava::Alta15 => Ottava::Alta15,
-                    w2::Ottava::Bassa15 => Ottava::Bassa15,
-                });
-            }
-            E::Slash => b.slash = true,
-            E::Beaming(m) => {
-                b.beaming = match m {
-                    w2::Beaming::Force => Beaming::Force,
-                    w2::Beaming::Break => Beaming::Break,
-                    w2::Beaming::BreakSecondary => Beaming::BreakSecondary,
-                };
-            }
-            E::TupletGroup => b.tuplet_group = true,
-            E::Barre { fret, half } => b.barre = Some(Barre { fret, half }),
-            E::FadeOut => b.effects.fade = Some(Fade::Out),
-            E::VolumeSwell => b.effects.fade = Some(Fade::Swell),
-            E::SlightBridgeVibrato => b.effects.bridge_vibrato = Some(Vibrato::Slight),
-            E::Pedal(p) => {
-                b.effects.pedal = Some(match p {
-                    w2::Pedal::Down => Pedal::Down,
-                    w2::Pedal::Up => Pedal::Up,
-                });
-            }
-            E::Wah(wah) => {
-                b.effects.wah = Some(match wah {
-                    w2::Wah::Open => Wah::Open,
-                    w2::Wah::Closed => Wah::Closed,
-                });
-            }
-            E::Arpeggio(d) => b.effects.arpeggio = Some(stroke_direction_from(d)),
-            E::Rasgueado(r) => {
-                b.effects.rasgueado = RASGUEADOS.iter().find(|(_, w)| *w == r).map(|(m, _)| *m);
-            }
-            E::Golpe(g) => {
-                b.effects.golpe = Some(match g {
-                    w2::Golpe::Finger => Golpe::Finger,
-                    w2::Golpe::Thumb => Golpe::Thumb,
-                });
-            }
-            E::PickScrape(d) => b.effects.pick_scrape = Some(stroke_direction_from(d)),
-            E::DeadSlap => b.effects.dead_slap = true,
-            E::Plugin {
-                ref plugin,
-                ref data,
-            } => {
-                b.plugins.insert(plugin.clone(), data.clone());
-            }
-            E::Mark {
-                ref plugin,
-                ref text,
-            } => {
-                // No more than the engraver draws.
-                let text: String = text.chars().take(w2::MARK_MAX).collect();
-                if !text.trim().is_empty() {
-                    b.effects.marks.insert(plugin.clone(), text);
-                }
-            }
-        }
-    }
-}
-
-/// What a note holds beyond version 1, as extensions.
-fn note_ext_to(n: &Note) -> Vec<w2::NoteExt> {
-    use w2::NoteExt as E;
-    let mut out = Vec::new();
-    if n.effects.vibrato == Some(Vibrato::Wide) {
-        out.push(E::WideVibrato);
-    }
-    if let Some(o) = n.effects.ornament {
-        out.push(E::Ornament(match o {
-            Ornament::UpperMordent => w2::Ornament::UpperMordent,
-            Ornament::LowerMordent => w2::Ornament::LowerMordent,
-            Ornament::Turn => w2::Ornament::Turn,
-            Ornament::InvertedTurn => w2::Ornament::InvertedTurn,
-        }));
-    }
-    if n.effects.string_number {
-        out.push(E::StringNumber);
-    }
-    if let Some(Spelling { step, alter }) = n.spelling {
-        out.push(E::Spelling { step, alter });
-    }
-    for (plugin, data) in &n.plugins {
-        out.push(E::Plugin {
-            plugin: plugin.clone(),
-            data: data.clone(),
-        });
-    }
-    out
-}
-
-/// Sets what a note's extensions hold.
-fn note_ext_from(n: &mut Note, ext: &[w2::NoteExt]) {
-    use w2::NoteExt as E;
-    for e in ext {
-        match *e {
-            E::Plugin {
-                ref plugin,
-                ref data,
-            } => {
-                n.plugins.insert(plugin.clone(), data.clone());
-            }
-            E::WideVibrato => n.effects.vibrato = Some(Vibrato::Wide),
-            E::Ornament(o) => {
-                n.effects.ornament = Some(match o {
-                    w2::Ornament::UpperMordent => Ornament::UpperMordent,
-                    w2::Ornament::LowerMordent => Ornament::LowerMordent,
-                    w2::Ornament::Turn => Ornament::Turn,
-                    w2::Ornament::InvertedTurn => Ornament::InvertedTurn,
-                });
-            }
-            E::StringNumber => n.effects.string_number = true,
-            E::Spelling { step, alter } => {
-                let s = Spelling { step, alter };
-                n.spelling = (step < 7 && (-2..=2).contains(&alter)).then_some(s);
-            }
-        }
-    }
-}
-
-fn index_to(i: usize) -> u32 {
-    u32::try_from(i).unwrap_or(u32::MAX)
-}
-
-fn index_from(i: u32) -> usize {
-    usize::try_from(i).unwrap_or(usize::MAX)
-}
-
-fn ratio_to(r: Ratio) -> w::Ratio {
-    w::Ratio {
-        num: r.numer(),
-        den: r.denom(),
-    }
-}
-
-fn ratio_from(r: w::Ratio) -> Result<Ratio, String> {
-    Ratio::new(r.num, r.den).ok_or_else(|| format!("{}/{} is not a valid fraction", r.num, r.den))
+        ..Beat::default()
+    };
+    let mut b = b.clone();
+    b.notes.clear();
+    b != plain
 }
 
 fn info_to(i: &ScoreInfo) -> w::ScoreInfo {
@@ -594,14 +173,12 @@ fn master_bar_to(b: &MasterBar) -> w::MasterBar {
         triplet_feel,
         tempo_changes,
         directions,
-        // Not in version 1: extensions of version 2 (to_wire2).
-        free_time: _,
-        fermatas: _,
-        // Not yet in the wire format.
+        free_time,
+        fermatas,
+        // Guitar Pro's bar colours stay in the core.
         bar_color: _,
         track_bar_color: _,
-        // Version 2's extension (to_wire2).
-        plugins: _,
+        plugins,
     } = b;
     w::MasterBar {
         time_signature: w::TimeSignature {
@@ -656,6 +233,26 @@ fn master_bar_to(b: &MasterBar) -> w::MasterBar {
             )
             .collect(),
         directions: directions.iter().map(|&d| direction_to(d)).collect(),
+        free_time: *free_time,
+        fermatas: fermatas
+            .iter()
+            .map(
+                |Fermata {
+                     position,
+                     kind,
+                     length,
+                 }| w::Fermata {
+                    position: ratio_to(*position),
+                    kind: match kind {
+                        FermataKind::Short => w::FermataKind::Short,
+                        FermataKind::Medium => w::FermataKind::Medium,
+                        FermataKind::Long => w::FermataKind::Long,
+                    },
+                    length: *length,
+                },
+            )
+            .collect(),
+        plugins: plugins.clone(),
     }
 }
 
@@ -671,6 +268,9 @@ fn master_bar_from(b: w::MasterBar) -> Result<MasterBar, String> {
         triplet_feel,
         tempo_changes,
         directions,
+        free_time,
+        fermatas,
+        plugins,
     } = b;
     Ok(MasterBar {
         time_signature: TimeSignature {
@@ -714,12 +314,24 @@ fn master_bar_from(b: w::MasterBar) -> Result<MasterBar, String> {
             })
             .collect::<Result<_, String>>()?,
         directions: directions.into_iter().map(direction_from).collect(),
-        // Version 2's extensions (from_wire2).
-        free_time: false,
-        fermatas: Vec::new(),
+        free_time,
+        fermatas: fermatas
+            .into_iter()
+            .map(|f| {
+                Ok(Fermata {
+                    position: ratio_from(f.position)?,
+                    kind: match f.kind {
+                        w::FermataKind::Short => FermataKind::Short,
+                        w::FermataKind::Medium => FermataKind::Medium,
+                        w::FermataKind::Long => FermataKind::Long,
+                    },
+                    length: f.length,
+                })
+            })
+            .collect::<Result<_, String>>()?,
         bar_color: None,
         track_bar_color: None,
-        plugins: std::collections::BTreeMap::new(),
+        plugins,
     })
 }
 
@@ -790,16 +402,13 @@ fn track_to(t: &Track) -> w::Track {
         lyrics,
         // Plugins' settings for the track stay in the core: saved beside
         // the score (FILE.oxg), handed to a plugin only with its own
-        // requests (interface 1.3); the order of the track's effects too.
+        // requests; the order of the track's effects too.
         plugins: _,
         effects: _,
         play_chords: _,
-        // Version 2's extension (to_wire2).
-        layout: _,
-        // Cross-referenced chords from another track.
-        chords_from: _,
-        // Synthetic chord voice index.
-        chords_voice_index: _,
+        layout,
+        chords_from,
+        chords_voice_index,
     } = t;
     let Instrument {
         midi_program,
@@ -847,6 +456,9 @@ fn track_to(t: &Track) -> w::Track {
                 text: text.clone(),
             })
             .collect(),
+        layout: layout.clone(),
+        chords_from: (*chords_from != usize::MAX).then(|| index_to(*chords_from)),
+        chords_voice: (*chords_voice_index != usize::MAX).then(|| index_to(*chords_voice_index)),
     }
 }
 
@@ -860,6 +472,9 @@ fn track_from(t: w::Track) -> Result<Track, String> {
         staves,
         chords,
         lyrics,
+        layout,
+        chords_from,
+        chords_voice,
     } = t;
     Ok(Track {
         name,
@@ -897,9 +512,9 @@ fn track_from(t: w::Track) -> Result<Track, String> {
         plugins: Default::default(),
         effects: Vec::new(),
         play_chords: false,
-        layout: Vec::new(),
-        chords_from: usize::MAX,
-        chords_voice_index: usize::MAX,
+        layout,
+        chords_from: chords_from.map_or(usize::MAX, index_from),
+        chords_voice_index: chords_voice.map_or(usize::MAX, index_from),
     })
 }
 
@@ -920,18 +535,7 @@ fn staff_to(s: &Staff) -> w::Staff {
         transposition: *transposition,
         show_standard: *show_standard,
         show_tablature: *show_tablature,
-        bars: bars
-            .iter()
-            .map(|Bar { clef, voices, .. }| w::Bar {
-                clef: clef_to(*clef),
-                voices: voices
-                    .iter()
-                    .map(|Voice { beats }| w::Voice {
-                        beats: beats.iter().map(beat_to).collect(),
-                    })
-                    .collect(),
-            })
-            .collect(),
+        bars: bars.iter().map(bar_to).collect(),
     }
 }
 
@@ -955,28 +559,62 @@ fn staff_from(s: w::Staff) -> Result<Staff, String> {
         bars: bars
             .into_iter()
             .enumerate()
-            .map(|(i, b)| {
-                Ok(Bar {
-                    simile: None,
-                    plugins: std::collections::BTreeMap::new(),
-                    clef: clef_from(b.clef),
-                    voices: b
-                        .voices
+            .map(|(i, b)| bar_from(b).map_err(|e| format!("bar {}: {e}", i + 1)))
+            .collect::<Result<_, String>>()?,
+    })
+}
+
+fn bar_to(b: &Bar) -> w::Bar {
+    let Bar {
+        clef,
+        voices,
+        simile,
+        plugins,
+    } = b;
+    w::Bar {
+        clef: clef_to(*clef),
+        voices: voices
+            .iter()
+            .map(|Voice { beats }| w::Voice {
+                beats: beats.iter().map(beat_to).collect(),
+            })
+            .collect(),
+        simile: simile.map(|s| match s {
+            Simile::Simple => w::Simile::Simple,
+            Simile::FirstOfDouble => w::Simile::FirstOfDouble,
+            Simile::SecondOfDouble => w::Simile::SecondOfDouble,
+        }),
+        plugins: plugins.clone(),
+    }
+}
+
+fn bar_from(b: w::Bar) -> Result<Bar, String> {
+    let w::Bar {
+        clef,
+        voices,
+        simile,
+        plugins,
+    } = b;
+    Ok(Bar {
+        clef: clef_from(clef),
+        voices: voices
+            .into_iter()
+            .map(|v| {
+                Ok(Voice {
+                    beats: v
+                        .beats
                         .into_iter()
-                        .map(|v| {
-                            Ok(Voice {
-                                beats: v
-                                    .beats
-                                    .into_iter()
-                                    .map(beat_from)
-                                    .collect::<Result<_, String>>()?,
-                            })
-                        })
-                        .collect::<Result<_, String>>()
-                        .map_err(|e| format!("bar {}: {e}", i + 1))?,
+                        .map(beat_from)
+                        .collect::<Result<_, String>>()?,
                 })
             })
             .collect::<Result<_, String>>()?,
+        simile: simile.map(|s| match s {
+            w::Simile::Simple => Simile::Simple,
+            w::Simile::FirstOfDouble => Simile::FirstOfDouble,
+            w::Simile::SecondOfDouble => Simile::SecondOfDouble,
+        }),
+        plugins,
     })
 }
 
@@ -1013,15 +651,14 @@ fn beat_to(b: &Beat) -> w::Beat {
         effects,
         chord,
         text,
-        // Version 2's extensions (to_wire2).
-        slur: _,
-        hairpin: _,
-        ottava: _,
-        slash: _,
-        beaming: _,
-        tuplet_group: _,
-        barre: _,
-        plugins: _,
+        slur,
+        hairpin,
+        ottava,
+        slash,
+        beaming,
+        tuplet_group,
+        barre,
+        plugins,
     } = b;
     let BeatEffects {
         stroke,
@@ -1033,14 +670,14 @@ fn beat_to(b: &Beat) -> w::Beat {
         tremolo_picking,
         dynamic,
         let_ring,
-        pedal: _,
-        wah: _,
-        arpeggio: _,
-        rasgueado: _,
-        golpe: _,
-        pick_scrape: _,
-        dead_slap: _,
-        marks: _,
+        pedal,
+        wah,
+        marks,
+        arpeggio,
+        rasgueado,
+        golpe,
+        pick_scrape,
+        dead_slap,
     } = effects;
     w::Beat {
         kind: match kind {
@@ -1066,14 +703,57 @@ fn beat_to(b: &Beat) -> w::Beat {
                 BeatTechnique::Slap => w::BeatTechnique::Slap,
                 BeatTechnique::Pop => w::BeatTechnique::Pop,
             }),
-            fade_in: *fade == Some(Fade::In),
-            vibrato_wide: *bridge_vibrato == Some(Vibrato::Wide),
+            fade: fade.map(|f| match f {
+                Fade::In => w::Fade::In,
+                Fade::Out => w::Fade::Out,
+                Fade::Swell => w::Fade::Swell,
+            }),
+            bridge_vibrato: bridge_vibrato.map(vibrato_to),
             tremolo_picking: tremolo_picking.map(value_to),
             dynamic: dynamic.map(dynamic_to),
             let_ring: *let_ring,
+            pedal: pedal.map(|p| match p {
+                Pedal::Down => w::Pedal::Down,
+                Pedal::Up => w::Pedal::Up,
+            }),
+            wah: wah.map(|x| match x {
+                Wah::Open => w::Wah::Open,
+                Wah::Closed => w::Wah::Closed,
+            }),
+            marks: marks.clone(),
+            arpeggio: arpeggio.map(stroke_direction_to),
+            rasgueado: rasgueado
+                .and_then(|r| RASGUEADOS.iter().find(|(m, _)| *m == r).map(|(_, w)| *w)),
+            golpe: golpe.map(|g| match g {
+                Golpe::Finger => w::Golpe::Finger,
+                Golpe::Thumb => w::Golpe::Thumb,
+            }),
+            pick_scrape: pick_scrape.map(stroke_direction_to),
+            dead_slap: *dead_slap,
         },
         chord: chord.map(index_to),
         text: text.clone(),
+        slur: *slur,
+        hairpin: hairpin.map(|h| match h {
+            Hairpin::Crescendo => w::Hairpin::Crescendo,
+            Hairpin::Decrescendo => w::Hairpin::Decrescendo,
+        }),
+        ottava: ottava.map(|o| match o {
+            Ottava::Alta8 => w::Ottava::Alta8,
+            Ottava::Bassa8 => w::Ottava::Bassa8,
+            Ottava::Alta15 => w::Ottava::Alta15,
+            Ottava::Bassa15 => w::Ottava::Bassa15,
+        }),
+        slash: *slash,
+        beaming: match beaming {
+            Beaming::Automatic => w::Beaming::Automatic,
+            Beaming::Force => w::Beaming::Force,
+            Beaming::Break => w::Beaming::Break,
+            Beaming::BreakSecondary => w::Beaming::BreakSecondary,
+        },
+        tuplet_group: *tuplet_group,
+        barre: barre.map(|Barre { fret, half }| w::Barre { fret, half }),
+        plugins: plugins.clone(),
     }
 }
 
@@ -1086,17 +766,33 @@ fn beat_from(b: w::Beat) -> Result<Beat, String> {
         effects,
         chord,
         text,
+        slur,
+        hairpin,
+        ottava,
+        slash,
+        beaming,
+        tuplet_group,
+        barre,
+        plugins,
     } = b;
     let w::BeatEffects {
         stroke,
         pick_stroke,
         whammy,
         technique,
-        fade_in,
-        vibrato_wide,
+        fade,
+        bridge_vibrato,
         tremolo_picking,
         dynamic,
         let_ring,
+        pedal,
+        wah,
+        marks,
+        arpeggio,
+        rasgueado,
+        golpe,
+        pick_scrape,
+        dead_slap,
     } = effects;
     Ok(Beat {
         kind: match kind {
@@ -1122,17 +818,79 @@ fn beat_from(b: w::Beat) -> Result<Beat, String> {
                 w::BeatTechnique::Slap => BeatTechnique::Slap,
                 w::BeatTechnique::Pop => BeatTechnique::Pop,
             }),
-            fade: fade_in.then_some(Fade::In),
-            bridge_vibrato: vibrato_wide.then_some(Vibrato::Wide),
+            fade: fade.map(|f| match f {
+                w::Fade::In => Fade::In,
+                w::Fade::Out => Fade::Out,
+                w::Fade::Swell => Fade::Swell,
+            }),
+            bridge_vibrato: bridge_vibrato.map(vibrato_from),
             tremolo_picking: tremolo_picking.map(value_from),
             dynamic: dynamic.map(dynamic_from),
             let_ring,
-            ..BeatEffects::default()
+            pedal: pedal.map(|p| match p {
+                w::Pedal::Down => Pedal::Down,
+                w::Pedal::Up => Pedal::Up,
+            }),
+            wah: wah.map(|x| match x {
+                w::Wah::Open => Wah::Open,
+                w::Wah::Closed => Wah::Closed,
+            }),
+            // No more than the engraver draws; an empty mark is none.
+            marks: marks
+                .into_iter()
+                .filter_map(|(plugin, text)| {
+                    let text: String = text.chars().take(w::MARK_MAX).collect();
+                    (!text.trim().is_empty()).then_some((plugin, text))
+                })
+                .collect(),
+            arpeggio: arpeggio.map(stroke_direction_from),
+            rasgueado: rasgueado
+                .and_then(|r| RASGUEADOS.iter().find(|(_, w)| *w == r).map(|(m, _)| *m)),
+            golpe: golpe.map(|g| match g {
+                w::Golpe::Finger => Golpe::Finger,
+                w::Golpe::Thumb => Golpe::Thumb,
+            }),
+            pick_scrape: pick_scrape.map(stroke_direction_from),
+            dead_slap,
         },
         chord: chord.map(index_from),
         text,
-        ..Beat::default()
+        slur,
+        hairpin: hairpin.map(|h| match h {
+            w::Hairpin::Crescendo => Hairpin::Crescendo,
+            w::Hairpin::Decrescendo => Hairpin::Decrescendo,
+        }),
+        ottava: ottava.map(|o| match o {
+            w::Ottava::Alta8 => Ottava::Alta8,
+            w::Ottava::Bassa8 => Ottava::Bassa8,
+            w::Ottava::Alta15 => Ottava::Alta15,
+            w::Ottava::Bassa15 => Ottava::Bassa15,
+        }),
+        slash,
+        beaming: match beaming {
+            w::Beaming::Automatic => Beaming::Automatic,
+            w::Beaming::Force => Beaming::Force,
+            w::Beaming::Break => Beaming::Break,
+            w::Beaming::BreakSecondary => Beaming::BreakSecondary,
+        },
+        tuplet_group,
+        barre: barre.map(|w::Barre { fret, half }| Barre { fret, half }),
+        plugins,
     })
+}
+
+fn vibrato_to(v: Vibrato) -> w::Vibrato {
+    match v {
+        Vibrato::Slight => w::Vibrato::Slight,
+        Vibrato::Wide => w::Vibrato::Wide,
+    }
+}
+
+fn vibrato_from(v: w::Vibrato) -> Vibrato {
+    match v {
+        w::Vibrato::Slight => Vibrato::Slight,
+        w::Vibrato::Wide => Vibrato::Wide,
+    }
 }
 
 fn stroke_direction_to(d: StrokeDirection) -> w::StrokeDirection {
@@ -1269,9 +1027,8 @@ fn note_to(n: &Note) -> w::Note {
         tie,
         dynamic,
         effects,
-        // Version 2's extensions (to_wire2).
-        spelling: _,
-        plugins: _,
+        spelling,
+        plugins,
     } = n;
     let NoteEffects {
         hammer_pull,
@@ -1290,9 +1047,8 @@ fn note_to(n: &Note) -> w::Note {
         left_finger,
         right_finger,
         left_hand_tap,
-        // Version 2's extensions (to_wire2).
-        ornament: _,
-        string_number: _,
+        ornament,
+        string_number,
     } = effects;
     w::Note {
         place: match *place {
@@ -1323,7 +1079,7 @@ fn note_to(n: &Note) -> w::Note {
                 Harmonic::Semi => w::Harmonic::Semi,
                 Harmonic::Feedback => w::Harmonic::Feedback,
             }),
-            vibrato: vibrato.is_some(),
+            vibrato: vibrato.map(vibrato_to),
             palm_mute: *palm_mute,
             let_ring: *let_ring,
             dead: *dead,
@@ -1341,7 +1097,16 @@ fn note_to(n: &Note) -> w::Note {
             left_finger: *left_finger,
             right_finger: *right_finger,
             left_hand_tap: *left_hand_tap,
+            ornament: ornament.map(|o| match o {
+                Ornament::UpperMordent => w::Ornament::UpperMordent,
+                Ornament::LowerMordent => w::Ornament::LowerMordent,
+                Ornament::Turn => w::Ornament::Turn,
+                Ornament::InvertedTurn => w::Ornament::InvertedTurn,
+            }),
+            string_number: *string_number,
         },
+        spelling: spelling.map(|Spelling { step, alter }| w::Spelling { step, alter }),
+        plugins: plugins.clone(),
     }
 }
 
@@ -1351,6 +1116,8 @@ fn note_from(n: w::Note) -> Result<Note, String> {
         tie,
         dynamic,
         effects,
+        spelling,
+        plugins,
     } = n;
     let w::NoteEffects {
         hammer_pull,
@@ -1369,6 +1136,8 @@ fn note_from(n: w::Note) -> Result<Note, String> {
         left_finger,
         right_finger,
         left_hand_tap,
+        ornament,
+        string_number,
     } = effects;
     Ok(Note {
         place: match place {
@@ -1399,7 +1168,7 @@ fn note_from(n: w::Note) -> Result<Note, String> {
                 w::Harmonic::Semi => Harmonic::Semi,
                 w::Harmonic::Feedback => Harmonic::Feedback,
             }),
-            vibrato: vibrato.then_some(Vibrato::Slight),
+            vibrato: vibrato.map(vibrato_from),
             palm_mute,
             let_ring,
             dead,
@@ -1417,11 +1186,61 @@ fn note_from(n: w::Note) -> Result<Note, String> {
             left_finger,
             right_finger,
             left_hand_tap,
-            ..NoteEffects::default()
+            ornament: ornament.map(|o| match o {
+                w::Ornament::UpperMordent => Ornament::UpperMordent,
+                w::Ornament::LowerMordent => Ornament::LowerMordent,
+                w::Ornament::Turn => Ornament::Turn,
+                w::Ornament::InvertedTurn => Ornament::InvertedTurn,
+            }),
+            string_number,
         },
-        spelling: None,
-        plugins: std::collections::BTreeMap::new(),
+        // A spelling the staff can't show is none.
+        spelling: spelling
+            .filter(|s| s.step < 7 && (-2..=2).contains(&s.alter))
+            .map(|w::Spelling { step, alter }| Spelling { step, alter }),
+        plugins,
     })
+}
+
+/// The two pairs of Rasgueado, model and wire, in the same order.
+const RASGUEADOS: [(Rasgueado, w::Rasgueado); 18] = [
+    (Rasgueado::Ii, w::Rasgueado::Ii),
+    (Rasgueado::Mi, w::Rasgueado::Mi),
+    (Rasgueado::MiiTriplet, w::Rasgueado::MiiTriplet),
+    (Rasgueado::MiiAnapaest, w::Rasgueado::MiiAnapaest),
+    (Rasgueado::PmpTriplet, w::Rasgueado::PmpTriplet),
+    (Rasgueado::PmpAnapaest, w::Rasgueado::PmpAnapaest),
+    (Rasgueado::PeiTriplet, w::Rasgueado::PeiTriplet),
+    (Rasgueado::PeiAnapaest, w::Rasgueado::PeiAnapaest),
+    (Rasgueado::PaiTriplet, w::Rasgueado::PaiTriplet),
+    (Rasgueado::PaiAnapaest, w::Rasgueado::PaiAnapaest),
+    (Rasgueado::AmiTriplet, w::Rasgueado::AmiTriplet),
+    (Rasgueado::AmiAnapaest, w::Rasgueado::AmiAnapaest),
+    (Rasgueado::Ppp, w::Rasgueado::Ppp),
+    (Rasgueado::Amii, w::Rasgueado::Amii),
+    (Rasgueado::Amip, w::Rasgueado::Amip),
+    (Rasgueado::Eami, w::Rasgueado::Eami),
+    (Rasgueado::Eamii, w::Rasgueado::Eamii),
+    (Rasgueado::Peami, w::Rasgueado::Peami),
+];
+
+fn index_to(i: usize) -> u32 {
+    u32::try_from(i).unwrap_or(u32::MAX)
+}
+
+fn index_from(i: u32) -> usize {
+    usize::try_from(i).unwrap_or(usize::MAX)
+}
+
+fn ratio_to(r: Ratio) -> w::Ratio {
+    w::Ratio {
+        num: r.numer(),
+        den: r.denom(),
+    }
+}
+
+fn ratio_from(r: w::Ratio) -> Result<Ratio, String> {
+    Ratio::new(r.num, r.den).ok_or_else(|| format!("{}/{} is not a valid fraction", r.num, r.den))
 }
 
 #[cfg(test)]
@@ -1454,16 +1273,19 @@ mod tests {
         );
     }
 
-    /// A score with every mark of interface 1.6 on it.
+    /// A score with every mark on it.
     fn marked() -> Score {
         let mut score = Score::new();
         score.layout = vec![4, 3];
-        let mut bar = MasterBar::default();
-        bar.fermatas.push(Fermata {
-            position: Ratio::new(1, 4).unwrap(),
-            kind: FermataKind::Long,
-            length: 0.5,
-        });
+        let bar = MasterBar {
+            free_time: true,
+            fermatas: vec![Fermata {
+                position: Ratio::new(1, 4).unwrap(),
+                kind: FermataKind::Long,
+                length: 0.5,
+            }],
+            ..MasterBar::default()
+        };
         score.master_bars.push(bar);
         let mut staff = Staff::default();
         let mut note = Note::fretted(1, 3);
@@ -1503,24 +1325,25 @@ mod tests {
         score.tracks.push(Track {
             staves: vec![staff],
             layout: vec![2],
+            chords_from: 0,
             ..Track::default()
         });
         score
     }
 
     #[test]
-    fn every_mark_of_interface_1_6_goes_through_version_2() {
+    fn every_mark_goes_through() {
         let score = marked();
-        let wire = to_wire2(&score);
-        assert_eq!(from_wire2(wire.clone()).unwrap(), score);
+        let wire = to_wire(&score);
+        assert_eq!(from_wire(wire.clone()).unwrap(), score);
         // Through the wire encoding too.
         let bytes = oxiguitar_plugin_api::encode(&wire).unwrap();
-        let back: w2::Score2 = oxiguitar_plugin_api::decode(&bytes).unwrap();
-        assert_eq!(from_wire2(back).unwrap(), score);
+        let back: w::Score = oxiguitar_plugin_api::decode(&bytes).unwrap();
+        assert_eq!(from_wire(back).unwrap(), score);
     }
 
     #[test]
-    fn what_plugins_keep_anywhere_goes_through_version_2_and_back_to_its_place() {
+    fn what_plugins_keep_anywhere_goes_through_and_back_to_its_place() {
         let mut score = marked();
         let data = |n: u8| format!(r#"{{"n":{n}}}"#);
         score.plugins.insert("me.song".into(), data(1));
@@ -1531,40 +1354,22 @@ mod tests {
         bar.plugins.insert("me.bar".into(), data(3));
         let note = &mut bar.voices[0].beats[0].notes[0];
         note.plugins.insert("me.note".into(), data(4));
-        let wire = to_wire2(&score);
-        assert!(wire.ext.contains(&w2::ScoreExt::Plugin {
-            plugin: "me.song".into(),
-            data: data(1),
-        }));
-        assert!(wire.master_bars[0].ext.contains(&w2::MasterBarExt::Plugin {
-            plugin: "me.bars".into(),
-            data: data(2),
-        }));
+        let wire = to_wire(&score);
+        assert_eq!(wire.plugins["me.song"], data(1));
+        assert_eq!(wire.master_bars[0].plugins["me.bars"], data(2));
         let wbar = &wire.tracks[0].staves[0].bars[0];
-        assert!(wbar.ext.contains(&w2::BarExt::Plugin {
-            plugin: "me.bar".into(),
-            data: data(3),
-        }));
-        assert!(
-            wbar.voices[0].beats[0].notes[0]
-                .ext
-                .contains(&w2::NoteExt::Plugin {
-                    plugin: "me.note".into(),
-                    data: data(4),
-                })
-        );
-        assert_eq!(from_wire2(wire.clone()).unwrap(), score);
+        assert_eq!(wbar.plugins["me.bar"], data(3));
+        assert_eq!(wbar.voices[0].beats[0].notes[0].plugins["me.note"], data(4));
+        assert_eq!(from_wire(wire.clone()).unwrap(), score);
         // Format plugins never get it.
-        {
-            let mut w = wire.clone();
-            w.drop_plugin_data();
-            let back = from_wire2(w).unwrap();
-            assert!(back.plugins.is_empty());
-            assert!(back.master_bars[0].plugins.is_empty());
-            let bar = &back.tracks[0].staves[0].bars[0];
-            assert!(bar.plugins.is_empty());
-            assert!(bar.voices[0].beats[0].notes[0].plugins.is_empty());
-        }
+        let mut w = wire.clone();
+        w.drop_plugin_data();
+        let back = from_wire(w).unwrap();
+        assert!(back.plugins.is_empty());
+        assert!(back.master_bars[0].plugins.is_empty());
+        let bar = &back.tracks[0].staves[0].bars[0];
+        assert!(bar.plugins.is_empty());
+        assert!(bar.voices[0].beats[0].notes[0].plugins.is_empty());
         // A track lists every place, and each goes back where it was.
         let kept = score.tracks[0].kept();
         let places: Vec<&[usize]> = kept.iter().map(|(at, _)| at.as_slice()).collect();
@@ -1588,80 +1393,51 @@ mod tests {
     }
 
     #[test]
-    fn what_plugins_keep_on_a_beat_goes_through_version_2() {
+    fn what_plugins_keep_on_a_beat_goes_through() {
         let mut score = marked();
         let beat = &mut score.tracks[0].staves[0].bars[0].voices[0].beats[0];
         beat.plugins.insert("me.pedal".into(), r#"{"q":6}"#.into());
         beat.effects.marks.insert("me.pedal".into(), "wah".into());
-        let wire = to_wire2(&score);
-        let ext = &wire.tracks[0].staves[0].bars[0].voices[0].beats[0].ext;
-        assert!(ext.contains(&w2::BeatExt::Plugin {
-            plugin: "me.pedal".into(),
-            data: r#"{"q":6}"#.into(),
-        }));
-        assert!(ext.contains(&w2::BeatExt::Mark {
-            plugin: "me.pedal".into(),
-            text: "wah".into(),
-        }));
-        assert_eq!(from_wire2(wire.clone()).unwrap(), score);
+        let wire = to_wire(&score);
+        let wbeat = &wire.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        assert_eq!(wbeat.plugins["me.pedal"], r#"{"q":6}"#);
+        assert_eq!(wbeat.effects.marks["me.pedal"], "wah");
+        assert_eq!(from_wire(wire.clone()).unwrap(), score);
         // A mark longer than the engraver draws is cut; an empty one is
         // none.
         let mut long = wire.clone();
-        let ext = &mut long.tracks[0].staves[0].bars[0].voices[0].beats[0].ext;
-        ext.retain(|e| !matches!(e, w2::BeatExt::Mark { .. }));
-        ext.push(w2::BeatExt::Mark {
-            plugin: "me.pedal".into(),
-            text: "x".repeat(w2::MARK_MAX + 5),
-        });
-        ext.push(w2::BeatExt::Mark {
-            plugin: "me.other".into(),
-            text: "  ".into(),
-        });
-        let read = from_wire2(long).unwrap();
+        let marks = &mut long.tracks[0].staves[0].bars[0].voices[0].beats[0]
+            .effects
+            .marks;
+        marks.insert("me.pedal".into(), "x".repeat(w::MARK_MAX + 5));
+        marks.insert("me.other".into(), "  ".into());
+        let read = from_wire(long).unwrap();
         let marks = &read.tracks[0].staves[0].bars[0].voices[0].beats[0]
             .effects
             .marks;
         assert_eq!(marks.len(), 1);
-        assert_eq!(marks["me.pedal"].chars().count(), w2::MARK_MAX);
-        // Formats are sent neither.
-        let mut sent = wire;
-        sent.drop_plugin_data();
-        assert!(
-            sent.tracks[0].staves[0].bars[0].voices[0].beats[0]
-                .ext
-                .iter()
-                .all(|e| !matches!(e, w2::BeatExt::Plugin { .. } | w2::BeatExt::Mark { .. }))
-        );
+        assert_eq!(marks["me.pedal"].chars().count(), w::MARK_MAX);
     }
 
     #[test]
-    fn a_version_1_writer_sees_version_1_s_part_of_each_mark_and_its_losses_are_named() {
-        let mut score = marked();
-        // A fade in and a wide bridge vibrato are version 1's own fields.
-        score.tracks[0].staves[0].bars[0].voices[0].beats[0]
-            .effects
-            .fade = Some(Fade::In);
-        score.tracks[0].staves[0].bars[0].voices[0].beats[0]
-            .effects
-            .bridge_vibrato = Some(Vibrato::Wide);
-        let wire = to_wire2(&score);
-        // Interface 2.0 knows every extension; a writer of version 1 loses
-        // these, and the SDK names them.
-        assert!(wire.extensions_newer_than(0).is_empty());
-        let lost = wire.extensions_used();
-        let names: Vec<&str> = lost.iter().map(|l| l.0).collect();
-        assert!(names.contains(&"fermatas"));
-        assert!(names.contains(&"hairpins"));
-        assert!(names.contains(&"chosen spellings"));
-        assert!(!names.contains(&"fade-outs"));
-        let old = from_wire(wire.to_v1()).unwrap();
-        let beat = &old.tracks[0].staves[0].bars[0].voices[0].beats[0];
-        assert_eq!(beat.effects.fade, Some(Fade::In));
-        assert_eq!(beat.effects.bridge_vibrato, Some(Vibrato::Wide));
-        assert!(!beat.slur);
-        // A wide left-hand vibrato is a plain one to an older plugin.
-        assert_eq!(beat.notes[0].effects.vibrato, Some(Vibrato::Slight));
-        assert_eq!(beat.notes[0].spelling, None);
-        assert!(old.master_bars[0].fermatas.is_empty());
+    fn a_beat_with_marks_is_told_apart_from_a_plain_one() {
+        let mut beat = Beat::default();
+        beat.notes.push(Note::fretted(1, 0));
+        beat.effects.let_ring = true;
+        assert!(!beat_is_marked(&beat));
+        for mark in [
+            |b: &mut Beat| b.effects.wah = Some(Wah::Open),
+            |b: &mut Beat| b.slur = true,
+            |b: &mut Beat| {
+                b.plugins.insert("me.x".into(), "{}".into());
+            },
+            |b: &mut Beat| {
+                b.effects.marks.insert("me.x".into(), "x".into());
+            },
+        ] {
+            let mut marked = beat.clone();
+            mark(&mut marked);
+            assert!(beat_is_marked(&marked));
+        }
     }
 }

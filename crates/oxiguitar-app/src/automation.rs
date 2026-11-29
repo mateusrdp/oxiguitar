@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The core's tools as plugins see and run them (interface 1.14,
-//! `HostRequest::Tools` and `RunTool`): the Tools menu's entries, each with
-//! the JSON Schema of the options that run it as told, without its dialog.
-//! No window code here, so it is unit-tested; main.rs runs what [`parse`]
-//! gives on the window's thread, as the menu would.
+//! The core's tools as plugins see and run them (`HostRequest::Tools` and
+//! `RunTool`): the Tools menu's entries, each with the JSON Schema of the
+//! options that run it as told, without its dialog. No window code here, so it
+//! is unit-tested; main.rs runs what [`parse`] gives on the window's thread,
+//! as the menu would.
 
 use oxiguitar_edit::{Fit, FitHow, Harmonize, Scope, Transposition};
 use oxiguitar_host::api::message::{CORE_TOOLS, ToolEntry};

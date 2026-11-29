@@ -1,8 +1,8 @@
 {
-  "interface": "2.0",
+  "interface": "3.0",
   "id": "oxiguitar.test",
   "name": "Test plugin",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Tests the plugin interface. Never shipped.",
   "authors": ["The OxiGuitar contributors"],
   "license": "GPL-3.0-or-later",
@@ -45,10 +45,6 @@
   ],
   "draws": true,
   "performs": true,
-  "track_sections": [
-    { "id": "test", "title": "Test section", "does_not_play": ["drums"] },
-    { "id": "slint-section", "title": "Test Slint section", "does_not_play": ["drums"] }
-  ],
   "folders": ["soundfonts", "test-files"],
   "exporters": [
     { "id": "raw", "name": "Raw Test Audio", "extension": "oxgraw", "kind": "audio", "options": "raw-options" }
@@ -56,8 +52,8 @@
   "views": [
     { "id": "window", "component": "TestWindow", "place": "window" },
     { "id": "slint-panel", "component": "TestPanel", "place": "left", "title": "Test Slint" },
-    { "id": "slint-section", "component": "TestSection", "place": "track", "title": "Test Slint section" },
-    { "id": "test", "component": "TestSection", "place": "track", "title": "Test section" },
+    { "id": "slint-section", "component": "TestSection", "place": "track", "title": "Test Slint section", "does_not_play": ["drums"] },
+    { "id": "test", "component": "TestSection", "place": "track", "title": "Test section", "does_not_play": ["drums"] },
     { "id": "panel", "component": "TestEvents", "place": "bottom", "title": "Test" },
     { "id": "settings", "component": "TestSettings", "place": "window" },
     { "id": "raw-options", "component": "RawOptions", "place": "export" }

@@ -300,7 +300,8 @@ mod tests {
             "x11",
             Arc::new(Unheard),
         );
-        assert!(plugins.load_all().is_empty());
+        let failed = plugins.load_all();
+        assert!(failed.is_empty(), "{failed:?}");
         let now = || rows(&plugins, &disabled(&shared));
         assert_eq!(now()[0].state, "Loaded.");
         assert!(!restart_needed(&now()));

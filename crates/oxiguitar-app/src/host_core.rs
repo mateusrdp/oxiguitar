@@ -14,13 +14,13 @@ use super::*;
 /// so the first two are handed to the event loop.
 pub(crate) struct WindowCore {
     pub(crate) open: OpenScore,
-    /// The fonts plugins measure their surfaces' text with (interface
-    /// 1.14): the ones their text is drawn in.
+    /// The fonts plugins measure their surfaces' text with: the ones their
+    /// text is drawn in.
     pub(crate) fonts: Arc<oxiguitar_display::FontSet>,
 }
 
-/// The window's thread: a plugin asking from it to run a tool or select
-/// would wait on itself (interface 1.14).
+/// The window's thread: a plugin asking from it to run a tool or select would
+/// wait on itself.
 pub(crate) static UI_THREAD: std::sync::OnceLock<std::thread::ThreadId> =
     std::sync::OnceLock::new();
 
@@ -75,7 +75,7 @@ impl oxiguitar_host::Core for WindowCore {
         self.open.engraving()
     }
 
-    fn selection(&self) -> Option<oxiguitar_host::api::event::Selection2> {
+    fn selection(&self) -> Option<oxiguitar_host::api::event::Selection> {
         self.open.selection()
     }
 
@@ -140,12 +140,8 @@ impl oxiguitar_host::Core for WindowCore {
         .map_err(|_| "the window is closing".to_owned())
     }
 
-    fn score(&self) -> Option<oxiguitar_host::api::score::Score> {
+    fn score(&self) -> Option<(u64, oxiguitar_host::api::score::Score)> {
         self.open.wire()
-    }
-
-    fn score2(&self) -> Option<(u64, oxiguitar_host::api::score2::Score2)> {
-        self.open.wire2()
     }
 
     fn apply(
@@ -153,10 +149,10 @@ impl oxiguitar_host::Core for WindowCore {
         plugin: &str,
         revision: u64,
         name: String,
-        score: oxiguitar_host::api::score2::Score2,
+        score: oxiguitar_host::api::score::Score,
     ) -> Result<(), String> {
         // Answered once the change is made, so the plugin reads the score
-        // as changed (interface 1.14's plugins drive the editor), except
+        // as changed (plugins drive the editor), except
         // where waiting would wait on itself: inside a tool's run on the
         // worker, or on the window's thread.
         if cannot_wait().is_some() {
@@ -266,7 +262,7 @@ impl oxiguitar_host::Core for WindowCore {
             .map_err(|_| "the tool didn't run: OxiGuitar is closing".to_owned())?
     }
 
-    fn select(&self, selection: oxiguitar_host::api::event::Selection2) -> Result<(), String> {
+    fn select(&self, selection: oxiguitar_host::api::event::Selection) -> Result<(), String> {
         if let Some(why) = cannot_wait() {
             return Err(why);
         }
@@ -291,10 +287,10 @@ impl oxiguitar_host::Core for WindowCore {
     }
 }
 
-/// Runs one of the core's tools as a plugin asked (interface 1.14), as its
-/// menu entry would: with options at once, as one change the user can
-/// undo; without, its dialog opens for the user. `reply` hears the report
-/// once the worker has made the change.
+/// Runs one of the core's tools as a plugin asked, as its menu entry would:
+/// with options at once, as one change the user can undo; without, its dialog
+/// opens for the user. `reply` hears the report once the worker has made the
+/// change.
 pub(crate) fn run_core_tool(
     app: &Shared,
     run: automation::CoreRun,

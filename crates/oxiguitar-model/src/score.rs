@@ -7,8 +7,8 @@
 //! must keep it (the layout, the player and the writers index by it).
 //!
 //! A field added here doesn't compile in `wire.rs` until someone decides how
-//! it crosses the plugin interface (a variant at the end of the matching
-//! `score2` extension list, never a change to version 1), and every format
+//! it crosses the plugin interface (a field of the matching type in the
+//! plugin API's `score` module, which is a new major interface), and every format
 //! plugin's writer then decides whether its format can hold it; what one
 //! can't is kept in the `.oxg` file beside the score if the user says so.
 //! Edits to it go through `oxiguitar-edit`'s commands, so undo works.
@@ -43,9 +43,9 @@ pub struct Score {
     /// Populated from the sidecar; not in the wire format.
     pub track_bar_colors: std::collections::BTreeMap<usize, Vec<Option<Color>>>,
     /// What plugins keep on it, by plugin id: a JSON object as text each,
-    /// opaque to the core (plugin interface 1.8). It goes where the score goes
-    /// (edits, copies, undo) and is saved beside the score (`FILE.oxg`),
-    /// since no score format holds it.
+    /// opaque to the core. It goes where the score goes (edits, copies, undo)
+    /// and is saved beside the score (`FILE.oxg`), since no score format holds
+    /// it.
     pub plugins: std::collections::BTreeMap<String, String>,
 }
 
@@ -156,9 +156,9 @@ pub struct MasterBar {
     /// Custom colour for this bar on the selected track only. `None` for no custom colour.
     pub track_bar_color: Option<Color>,
     /// What plugins keep on it, by plugin id: a JSON object as text each,
-    /// opaque to the core (plugin interface 1.8). It goes where the bar goes
-    /// (edits, copies, undo) and is saved beside the score (`FILE.oxg`),
-    /// since no score format holds it.
+    /// opaque to the core. It goes where the bar goes (edits, copies, undo)
+    /// and is saved beside the score (`FILE.oxg`), since no score format holds
+    /// it.
     pub plugins: std::collections::BTreeMap<String, String>,
 }
 

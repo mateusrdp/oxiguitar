@@ -43,8 +43,8 @@ fn show_plugin_panel(app: &Shared, side: Side) {
     plugin_ui::panel(side.index(), &id, set);
 }
 
-/// A plugin asked for its panel (a view in an area, interface 1.15) to be
-/// brought to the front.
+/// A plugin asked for its panel (a view in an area) to be brought to the
+/// front.
 pub(crate) fn plugin_panel_wanted(app: &Shared, view: &oxiguitar_host::ViewId) {
     bring_forward(app, &plugin_ui::shell_id(view));
 }

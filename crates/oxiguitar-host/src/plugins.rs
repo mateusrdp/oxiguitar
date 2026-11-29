@@ -62,16 +62,15 @@ use oxiguitar_plugin_api::class::InstrumentClass;
 use oxiguitar_plugin_api::event::{Event, EventKind};
 use oxiguitar_plugin_api::manifest::{
     Environment, ExportKind, ExporterSpec, FormatSpec, InstrumentSpec, Manifest, ServiceSpec,
-    Shortcut, ToolSpec, TrackSectionSpec,
+    Shortcut, ToolSpec,
 };
 use oxiguitar_plugin_api::message::{
     Answer, Availability, Clicked, DrawPlace, DrawTimes, Drawn, Engraving, Error, ErrorKind,
-    FolderPlaces, HostAnswer, HostRequest, Link, LogEntry, PERFORMED_MAX, Perform, PlayedBeat,
-    PlayedNote, PluginFile, PluginFileState, PluginFiles, PluginFolderKind, PluginFolders, Prepare,
-    PrepareEffect, PrepareFollowing, Request, decode, encode, outcome,
+    FolderPlaces, HostAnswer, HostRequest, Link, LogEntry, PERFORMED_MAX, Perform, PlayedNote,
+    PluginFile, PluginFileState, PluginFiles, PluginFolderKind, PluginFolders, Prepare,
+    PrepareEffect, Request, decode, encode, outcome,
 };
 use oxiguitar_plugin_api::score::Score;
-use oxiguitar_plugin_api::score2::{Score2, Since};
 use oxiguitar_plugin_api::signature::Sniff;
 use oxiguitar_plugin_api::view::{Place, Value as ViewValue, ViewSpec};
 use serde_json::Value;
@@ -80,7 +79,7 @@ use crate::advice;
 use crate::events::Queue;
 use crate::folders::Folders;
 
-use crate::inventory::{ISSUES_URL, Level, Notice, PLUGINS_URL, plugin_files};
+use crate::inventory::{ISSUES_URL, Level, PLUGINS_URL, plugin_files};
 use crate::loader::{self, Loaded};
 use crate::oxp;
 use crate::settings::SharedSettings;
@@ -99,66 +98,51 @@ pub trait Core: Send + Sync {
     fn notify(&self, level: Level, text: String);
 
     /// Shows `text` in the footer with `link`, which opens in the system's
-    /// browser when clicked (interface 1.3; the host has checked that it is
-    /// an `https:` address). The default, for programs without a window,
-    /// writes the address after the text.
+    /// browser when clicked (the host has checked that it is an `https:`
+    /// address). The default, for programs without a window, writes the
+    /// address after the text.
     fn notify_with_link(&self, level: Level, text: String, link: Link) {
         self.notify(level, format!("{text} {}: {}", link.text, link.url));
     }
 
-    /// The open score as engraved in the window (interface 1.8), or `None`
-    /// when none is. The default, for programs without a window, has none.
+    /// The open score as engraved in the window, or `None` when none is. The
+    /// default, for programs without a window, has none.
     fn engraving(&self) -> Option<Engraving> {
         None
     }
 
-    /// The caret or the selection in the open score (interface 1.8), or
-    /// `None` when there is none. The default, for programs without a
-    /// window, has none.
-    fn selection(&self) -> Option<crate::api::event::Selection2> {
+    /// The caret or the selection in the open score, or `None` when there is
+    /// none. The default, for programs without a window, has none.
+    fn selection(&self) -> Option<crate::api::event::Selection> {
         None
     }
 
     /// The open score's file, or `None` when none is open or it was never
-    /// saved (interface 1.13). The default has none.
+    /// saved. The default has none.
     fn score_file(&self) -> Option<std::path::PathBuf> {
         None
     }
 
-    /// The open score, as plugins see it, or `None` when none is open. The
-    /// default has none.
-    fn score(&self) -> Option<Score> {
+    /// The open score, as plugins see it, and its revision (as score events
+    /// give it), or `None` when none is open. The default has none.
+    fn score(&self) -> Option<(u64, Score)> {
         None
     }
 
-    /// The open score, version 2, and its revision (as score events give
-    /// it), or `None` when none is open (interface 1.2). The default has
-    /// none.
-    fn score2(&self) -> Option<(u64, Score2)> {
-        None
-    }
-
-    /// The plugin named `plugin` hands back the open score changed
-    /// (interface 1.2): record it as one undoable change named `name`,
-    /// unless the score has changed since `revision`. The error is a
-    /// sentence for the plugin. The default has no score to change.
-    fn apply(
-        &self,
-        plugin: &str,
-        revision: u64,
-        name: String,
-        score: Score2,
-    ) -> Result<(), String> {
+    /// The plugin named `plugin` hands back the open score changed: record it
+    /// as one undoable change named `name`, unless the score has changed since
+    /// `revision`. The error is a sentence for the plugin. The default has no
+    /// score to change.
+    fn apply(&self, plugin: &str, revision: u64, name: String, score: Score) -> Result<(), String> {
         let _ = (plugin, revision, name, score);
         Err("no score is open".to_owned())
     }
 
-    /// A plugin asks to show advice (interface 1.4): a dialog once the
-    /// window is up, one at a time, with a "Don't show this again" box that
-    /// the window answers with [`advice::hide`]. The host has checked the
-    /// advice, left out what the user already silenced, and passes each
-    /// advice on once per session. The default, for programs without a
-    /// window, shows nothing.
+    /// A plugin asks to show advice: a dialog once the window is up, one at a
+    /// time, with a "Don't show this again" box that the window answers with
+    /// [`advice::hide`]. The host has checked the advice, left out what the
+    /// user already silenced, and passes each advice on once per session. The
+    /// default, for programs without a window, shows nothing.
     fn advise(&self, asked: advice::Asked) {
         let _ = asked;
     }
@@ -178,9 +162,9 @@ pub trait Core: Send + Sync {
         let _ = id;
     }
 
-    /// Where each character of `text` would be drawn in `font` at `size`
-    /// (interface 1.14), for a plugin laying out a surface; `None` for a
-    /// program without fonts, the default.
+    /// Where each character of `text` would be drawn in `font` at `size`, for
+    /// a plugin laying out a surface; `None` for a program without fonts, the
+    /// default.
     fn measure_text(
         &self,
         text: &str,
@@ -191,25 +175,24 @@ pub trait Core: Send + Sync {
         None
     }
 
-    /// A plugin puts `text` on the clipboard (interface 1.14). The default,
-    /// for programs without a window, does nothing.
+    /// A plugin puts `text` on the clipboard. The default, for programs
+    /// without a window, does nothing.
     fn copy(&self, text: String) {
         let _ = text;
     }
 
-    /// The core's own tools, as plugins may run them (interface 1.14):
-    /// each with [`crate::api::message::CORE_TOOLS`] as its owner. The
-    /// default has none.
+    /// The core's own tools, as plugins may run them: each with
+    /// [`crate::api::message::CORE_TOOLS`] as its owner. The default has none.
     fn core_tools(&self) -> Vec<crate::api::message::ToolEntry> {
         Vec::new()
     }
 
-    /// The plugin `caller` runs a tool (interface 1.14): `owner`'s tool
-    /// `tool`, which the host has found among [`Core::core_tools`] or the
-    /// usable plugins' tools, with `options` (JSON text) only for a tool
-    /// that has an options schema. Runs it as the user's pick would, and
-    /// returns its report once it has run; the error is a sentence for the
-    /// plugin. The default, for programs without a window, runs nothing.
+    /// The plugin `caller` runs a tool: `owner`'s tool `tool`, which the host
+    /// has found among [`Core::core_tools`] or the usable plugins' tools, with
+    /// `options` (JSON text) only for a tool that has an options schema. Runs
+    /// it as the user's pick would, and returns its report once it has run;
+    /// the error is a sentence for the plugin. The default, for programs
+    /// without a window, runs nothing.
     fn run_tool(
         &self,
         caller: &str,
@@ -221,36 +204,35 @@ pub trait Core: Send + Sync {
         Err("this program runs no tools for plugins".to_owned())
     }
 
-    /// A plugin moves the caret or the selection (interface 1.14). The
-    /// error is a sentence for the plugin. The default has no score.
-    fn select(&self, selection: crate::api::event::Selection2) -> Result<(), String> {
+    /// A plugin moves the caret or the selection. The error is a sentence for
+    /// the plugin. The default has no score.
+    fn select(&self, selection: crate::api::event::Selection) -> Result<(), String> {
         let _ = selection;
         Err("no score is open".to_owned())
     }
 
-    /// A plugin shows its view (interface 1.15): opens its window, or
-    /// brings its panel's tab to the front. The error is a sentence for
-    /// the plugin. The default has no window.
+    /// A plugin shows its view: opens its window, or brings its panel's tab to
+    /// the front. The error is a sentence for the plugin. The default has no
+    /// window.
     fn show_view(&self, view: &ViewId, place: Place) -> Result<(), String> {
         let _ = (view, place);
         Err("this program has no window to show a plugin's view in".to_owned())
     }
 
-    /// A plugin closes its view's window (interface 1.15).
+    /// A plugin closes its view's window.
     fn close_view(&self, view: &ViewId) {
         let _ = view;
     }
 
-    /// A plugin sets properties of its view (interface 1.15): kept, and
-    /// given to the view whenever it is made. A property the component
-    /// doesn't have, or a value of the wrong type, is the app's to report.
+    /// A plugin sets properties of its view: kept, and given to the view
+    /// whenever it is made. A property the component doesn't have, or a value
+    /// of the wrong type, is the app's to report.
     fn set_view(&self, view: &ViewId, properties: Vec<(String, ViewValue)>) {
         let _ = (view, properties);
     }
 
-    /// A plugin's track-dialog view changed the track's settings for it
-    /// (interface 1.15). The error is a sentence for the plugin. The
-    /// default has no track dialog.
+    /// A plugin's track-dialog view changed the track's settings for it. The
+    /// error is a sentence for the plugin. The default has no track dialog.
     fn set_track_settings(&self, view: &ViewId, settings: String) -> Result<(), String> {
         let _ = (view, settings);
         Err("no track dialog shows this view".to_owned())
@@ -289,17 +271,16 @@ struct Inner {
     /// and advice id: a plugin may ask again whenever its reason holds,
     /// and the user sees each once.
     advised: Mutex<HashSet<(String, String)>>,
-    /// OxiGuitar's folders, for the plugins' own folders and the shared
-    /// ones (interface 1.3); unset for programs that keep none.
+    /// OxiGuitar's folders, for the plugins' own folders and the shared ones;
+    /// unset for programs that keep none.
     folders: OnceLock<Folders>,
     /// The folders are only read (`oxiguitar-cli`): a plugin's own folders
     /// are named but not created.
     read_only: std::sync::atomic::AtomicBool,
-    /// Each drawing plugin's last request (encoded) and what it drew then
-    /// (interface 1.8): the same places aren't asked about twice.
+    /// Each drawing plugin's last request (encoded) and what it drew then: the
+    /// same places aren't asked about twice.
     drawn: Mutex<HashMap<usize, LastDrawn>>,
-    /// Each performing plugin's last request and answer by track
-    /// (interface 1.8).
+    /// Each performing plugin's last request and answer by track.
     performed: Mutex<HashMap<(usize, u32), LastPerformed>>,
 }
 
@@ -319,17 +300,6 @@ impl Drop for Inner {
 /// A chosen service (the plugin's index and the service's id), or why
 /// there is none.
 type Choice = Result<(usize, String), String>;
-
-/// Where a plugin's `.slint` file is (interface 1.15).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiSource {
-    /// Its text, which the plugin handed over (interface 1.15).
-    Text(String),
-    /// The file, in the folder its plugin file was unpacked in, so it can
-    /// import the plugin's other `.slint` files and use its pictures
-    /// (manifest `ui`, interface 1.16).
-    File(PathBuf),
-}
 
 /// One plugin file and what became of it.
 pub struct Found {
@@ -359,14 +329,12 @@ pub enum State {
     Disabled,
     /// Another file holds the same plugin at a higher version, or the same
     /// version built for more of this processor's features, or the same
-    /// version and build in a later folder (or earlier in this one), or a
-    /// plugin that replaces this one's id (interface 1.4); that file is
-    /// used.
+    /// version and build in a later folder (or earlier in this one); that
+    /// file is used.
     Replaced(PathBuf),
-    /// A plugin it needs (interface 1.4) is missing, too old, or can't be
-    /// used itself; the text says which. Unlike [`State::Unusable`], this is
-    /// something the user can put right, so the footer shows it as an
-    /// error.
+    /// A plugin it needs is missing, too old, or can't be used itself; the
+    /// text says which. Unlike [`State::Unusable`], this is something the user
+    /// can put right, so the footer shows it as an error.
     Unmet(String),
 }
 
@@ -463,7 +431,7 @@ impl ServiceRef<'_> {
     }
 }
 
-/// A plugin's view (interface 1.15), by the plugin's id and the view's.
+/// A plugin's view, by the plugin's id and the view's.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ViewId {
     /// The plugin's id.
@@ -472,7 +440,7 @@ pub struct ViewId {
     pub view: String,
 }
 
-/// A view a plugin declares (interface 1.15).
+/// A view a plugin declares.
 #[derive(Clone, Copy, Debug)]
 pub struct ViewRef<'a> {
     /// The plugin.
@@ -497,7 +465,7 @@ impl ViewRef<'_> {
     }
 }
 
-/// A tool a plugin adds to the Tools menu (interface 1.2).
+/// A tool a plugin adds to the Tools menu.
 #[derive(Clone, Copy, Debug)]
 pub struct ToolRef<'a> {
     /// The plugin.
@@ -507,7 +475,7 @@ pub struct ToolRef<'a> {
     index: usize,
 }
 
-/// An export a plugin adds to File → Export (interface 1.4).
+/// An export a plugin adds to File → Export.
 #[derive(Clone, Copy, Debug)]
 pub struct ExporterRef<'a> {
     /// The plugin.
@@ -614,13 +582,13 @@ impl Drop for AudioExport {
     }
 }
 
-/// A section a plugin adds to the track dialog (interface 1.3).
+/// A section a plugin adds to the Track tab: one of its views.
 #[derive(Clone, Copy, Debug)]
 pub struct SectionRef<'a> {
     /// The plugin.
     pub plugin: &'a Found,
-    /// The section, as its manifest declares it.
-    pub spec: &'a TrackSectionSpec,
+    /// The section's view, as its manifest declares it.
+    pub spec: &'a ViewSpec,
 }
 
 impl SectionRef<'_> {
@@ -703,10 +671,8 @@ impl std::error::Error for Unrecognised {}
 /// What a format plugin read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReadScore {
-    /// The score, as plugins see it, version 2 (the app converts it to its
-    /// model). A plugin built for an interface before 1.2 reads version 1,
-    /// given here as version 2 with no extensions.
-    pub score: Score2,
+    /// The score, as plugins see it (the app converts it to its model).
+    pub score: Score,
     /// What the reader couldn't carry over faithfully (FMT-2).
     pub log: Vec<LogEntry>,
 }
@@ -864,63 +830,10 @@ impl Plugins {
         }))
     }
 
-    /// The ids that ready plugins replace (interface 1.4), each with the id
-    /// of the plugin that replaces it: `(old, new)`.
-    pub fn replaced_ids(&self) -> Vec<(String, String)> {
-        self.0
-            .found
-            .iter()
-            .filter_map(Found::ready)
-            .flat_map(|m| m.replaces.iter().map(|old| (old.clone(), m.id.clone())))
-            .collect()
-    }
-
-    /// Carries what OxiGuitar keeps under a replaced plugin's id over to
-    /// the plugin that replaces it (interface 1.4), once: its object in
-    /// settings.json and its data folder, each only where the new id has
-    /// nothing yet. Nothing old is changed or deleted, so an older OxiGuitar
-    /// still finds it. The caches aren't carried: they are made again. The
-    /// answer is a line for the footer per thing carried or failed.
-    pub fn carry_over(&self, folders: &Folders) -> Vec<Notice> {
-        let mut out = Vec::new();
-        for (old, new) in self.replaced_ids() {
-            let settings = &self.0.settings;
-            if settings.get(&new).is_none()
-                && let Some(value) = settings.get(&old)
-            {
-                out.push(match settings.set(&new, value) {
-                    Ok(()) => Notice::new(
-                        Level::Info,
-                        format!("The settings of {old} now belong to {new}, which replaces it."),
-                    ),
-                    Err(e) => Notice::new(Level::Warning, e),
-                });
-            }
-            let (from, to) = (folders.plugin_data(&old), folders.plugin_data(&new));
-            if from.is_dir() && !to.exists() {
-                out.push(match copy_folder(&from, &to) {
-                    Ok(()) => Notice::new(
-                        Level::Info,
-                        format!("Copied {} to {}.", from.display(), to.display()),
-                    ),
-                    Err(e) => {
-                        // Half a copy would stop the next start from trying.
-                        let _ = std::fs::remove_dir_all(&to);
-                        Notice::new(
-                            Level::Warning,
-                            format!("Cannot copy {} to {}: {e}.", from.display(), to.display()),
-                        )
-                    }
-                });
-            }
-        }
-        out
-    }
-
     /// Gives the plugins OxiGuitar's folders, for their own data and cache
-    /// folders and the shared folders their manifests list (interface 1.3).
-    /// Without it, plugins asking for their folders get an error. Set once;
-    /// later calls change nothing.
+    /// folders and the shared folders their manifests list. Without it,
+    /// plugins asking for their folders get an error. Set once; later calls
+    /// change nothing.
     pub fn use_folders(&self, folders: Folders) {
         let _ = self.0.folders.set(folders);
     }
@@ -938,7 +851,7 @@ impl Plugins {
     }
 
     /// The shared folders the ready plugins list in their manifests, each
-    /// once, so the host can create them at start (interface 1.3).
+    /// once, so the host can create them at start.
     pub fn shared_folders(&self) -> Vec<String> {
         let mut out: Vec<String> = self
             .ready()
@@ -1111,55 +1024,26 @@ impl Plugins {
                 data: Blob::borrowed(data),
             },
         )? {
-            Answer::Read { score, log } => Ok(ReadScore {
-                score: Score2::from_v1(*score),
-                log,
-            }),
-            Answer::Read2 { score, log } => Ok(ReadScore { score: *score, log }),
+            Answer::Read { score, log } => Ok(ReadScore { score: *score, log }),
             other => Err(self.unexpected(format.index, &other)),
         }
     }
 
-    /// Writes `score` with the plugin that owns `format`. A plugin built
-    /// for interface 1.2 or later gets the score version 2, without what
-    /// its version doesn't know; an older one gets version 1. What the
-    /// plugin's version can't hold is added to the losses.
-    pub fn write(&self, format: FormatRef<'_>, score: &Score2) -> Result<WrittenFile, Error> {
-        // What plugins keep on beats (interface 1.8) is saved beside the
-        // score: no format is sent it, and it is no loss.
+    /// Writes `score` with the plugin that owns `format`, without what
+    /// plugins keep on it: that is saved beside the score, so no format is
+    /// sent it, and it is no loss.
+    pub fn write(&self, format: FormatRef<'_>, score: &Score) -> Result<WrittenFile, Error> {
         let mut score = score.clone();
         score.drop_plugin_data();
-        let score = &score;
-        let minor = format
-            .plugin
-            .manifest
-            .as_ref()
-            .map_or(0, |m| m.interface.minor);
-        let name = format.plugin.name();
-        let lost: Vec<LogEntry> = score
-            .extensions_newer_than(minor)
-            .into_iter()
-            .map(|(what, bar, count)| LogEntry {
-                level: oxiguitar_plugin_api::message::Level::Warning,
-                message: format!("{what} can't be passed to {name}, made for an older OxiGuitar"),
-                place: format!("bar {bar}"),
-                count: u32::try_from(count).unwrap_or(u32::MAX),
-            })
-            .collect();
-        let mut score = score.clone();
-        score.keep_known(minor);
-        let request = Request::Write2 {
+        let request = Request::Write {
             format: format.spec.id.clone(),
             score: Box::new(score),
         };
         match self.request(format.index, &request)? {
-            Answer::Written { data, mut losses } => {
-                losses.extend(lost);
-                Ok(WrittenFile {
-                    data: data.into_vec(),
-                    losses,
-                })
-            }
+            Answer::Written { data, losses } => Ok(WrittenFile {
+                data: data.into_vec(),
+                losses,
+            }),
             other => Err(self.unexpected(format.index, &other)),
         }
     }
@@ -1175,19 +1059,7 @@ impl Plugins {
             .collect()
     }
 
-    /// The instruments the player can use for tracks of `class`: those of
-    /// plugins built for interface 1.3 or later (Mateus, 19 Oct 2026: the
-    /// player ignores instruments declared before the instrument
-    /// interface), in plugin order.
-    pub fn playable(&self, class: InstrumentClass) -> Vec<InstrumentRef<'_>> {
-        self.instruments_for(class)
-            .into_iter()
-            .filter(|i| i.plugin.manifest.as_ref().is_some())
-            .collect()
-    }
-
-    /// The effects the ready plugins offer tracks of `class` (interface
-    /// 1.3), in plugin order.
+    /// The effects the ready plugins offer tracks of `class`, in plugin order.
     pub fn effects_for(&self, class: InstrumentClass) -> Vec<InstrumentRef<'_>> {
         self.ready()
             .flat_map(|(_, plugin, m)| {
@@ -1215,7 +1087,7 @@ impl Plugins {
         )
     }
 
-    /// Prepares `instrument` (one of [`Plugins::playable`]) for
+    /// Prepares `instrument` (one of [`Plugins::instruments_for`]) for
     /// `prepare.tracks`, loading its plugin if needed: off the audio
     /// thread, since the plugin loads its sounds now.
     pub fn prepare(
@@ -1236,57 +1108,24 @@ impl Plugins {
     }
 
     /// Prepares `effect` (one of [`Plugins::effects_for`]) for one track.
+    /// `prepare.beats` are the track's marked beats as played: an effect
+    /// that follows the score is told them, any other isn't.
     pub fn prepare_effect(
         &self,
         effect: InstrumentRef<'_>,
-        prepare: PrepareEffect,
+        mut prepare: PrepareEffect,
     ) -> Result<crate::realtime::Instance, Error> {
-        self.prepare_effect_following(effect, prepare, &[])
+        prepare.effect.clone_from(&effect.spec.id);
+        if !self.follows_score(effect) {
+            prepare.beats.clear();
+        }
+        self.prepared(effect.plugin, &Request::PrepareEffect(Box::new(prepare)), 2)
     }
 
-    /// Whether `effect` follows the score (interface 1.8): it is prepared
-    /// with its track's marked beats ([`Plugins::prepare_effect_following`]).
+    /// Whether `effect` follows the score: it is prepared with its track's
+    /// marked beats ([`PrepareEffect::beats`]).
     pub fn follows_score(&self, effect: InstrumentRef<'_>) -> bool {
         effect.spec.follows_score && effect.plugin.manifest.as_ref().is_some()
-    }
-
-    /// Prepares `effect` for one track whose marked beats are played as
-    /// `beats`. An effect that follows the score is told them, with the
-    /// marks its interface version knows; any other is prepared as by
-    /// [`Plugins::prepare_effect`].
-    pub fn prepare_effect_following(
-        &self,
-        effect: InstrumentRef<'_>,
-        prepare: PrepareEffect,
-        beats: &[PlayedBeat],
-    ) -> Result<crate::realtime::Instance, Error> {
-        let prepare = PrepareEffect {
-            effect: effect.spec.id.clone(),
-            ..prepare
-        };
-        let request = if self.follows_score(effect) {
-            let minor = effect
-                .plugin
-                .manifest
-                .as_ref()
-                .map_or(0, |m| m.interface.minor);
-            let beats = beats
-                .iter()
-                .filter_map(|b| {
-                    let ext: Vec<_> = b
-                        .ext
-                        .iter()
-                        .filter(|e| Since::since(*e) <= minor)
-                        .cloned()
-                        .collect();
-                    (!ext.is_empty()).then(|| PlayedBeat { ext, ..b.clone() })
-                })
-                .collect();
-            Request::PrepareFollowing(Box::new(PrepareFollowing { prepare, beats }))
-        } else {
-            Request::PrepareEffect(Box::new(prepare))
-        };
-        self.prepared(effect.plugin, &request, 2)
     }
 
     fn prepared(
@@ -1437,28 +1276,21 @@ impl Plugins {
     }
 
     /// The tools the ready plugins add to menus, in plugin order, each with
-    /// its menu ([`ToolSpec::menu_key`]: the Plugins menu unless its
-    /// manifest names another, interface 1.8). Palette and toolbar buttons
-    /// without a menu are left out ([`Plugins::palette_tools`]).
+    /// its menu ([`ToolSpec::menu_key`]: the Plugins menu unless its manifest
+    /// names another). Palette and toolbar buttons without a menu are left out
+    /// ([`Plugins::palette_tools`]).
     pub fn menu_tools(&self) -> Vec<(String, ToolRef<'_>)> {
         self.tools()
             .into_iter()
             .filter_map(|t| {
-                let newer = t.plugin.manifest.as_ref().is_some();
-                let menu = if newer {
-                    t.spec.menu_key()?
-                } else {
-                    // A plugin built before interface 1.8 names no place.
-                    crate::api::manifest::PLUGINS_PLACE.to_lowercase()
-                };
+                let menu = t.spec.menu_key()?;
                 Some((menu, t))
             })
             .collect()
     }
 
-    /// The tools the ready plugins add to the editing palette (interface
-    /// 1.8), in plugin order: buttons that run their tool
-    /// ([`Plugins::run_tool`]).
+    /// The tools the ready plugins add to the editing palette, in plugin
+    /// order: buttons that run their tool ([`Plugins::run_tool`]).
     pub fn palette_tools(&self) -> Vec<ToolRef<'_>> {
         self.tools()
             .into_iter()
@@ -1466,9 +1298,8 @@ impl Plugins {
             .collect()
     }
 
-    /// The tools the ready plugins add to the toolbar's Plugins section
-    /// (interface 1.8), in plugin order: buttons that run their tool
-    /// ([`Plugins::run_tool`]).
+    /// The tools the ready plugins add to the toolbar's Plugins section, in
+    /// plugin order: buttons that run their tool ([`Plugins::run_tool`]).
     pub fn toolbar_tools(&self) -> Vec<ToolRef<'_>> {
         self.tools()
             .into_iter()
@@ -1476,8 +1307,7 @@ impl Plugins {
             .collect()
     }
 
-    /// Every tool the ready plugins add, in plugin order. Only plugins
-    /// built for interface 1.2 or later have tools.
+    /// Every tool the ready plugins add, in plugin order.
     pub fn tools(&self) -> Vec<ToolRef<'_>> {
         self.ready()
             .flat_map(|(index, plugin, m)| {
@@ -1490,9 +1320,9 @@ impl Plugins {
             .collect()
     }
 
-    /// The tools of the ready plugins that have keys (interface 1.8), each
-    /// with its keys, the first in plugin order for each; and, for each
-    /// tool whose keys an earlier tool has, a sentence for the footer.
+    /// The tools of the ready plugins that have keys, each with its keys, the
+    /// first in plugin order for each; and, for each tool whose keys an
+    /// earlier tool has, a sentence for the footer.
     pub fn shortcut_tools(&self) -> (Vec<(Shortcut, ToolRef<'_>)>, Vec<String>) {
         let mut out: Vec<(Shortcut, ToolRef<'_>)> = Vec::new();
         let mut clashes = Vec::new();
@@ -1518,8 +1348,8 @@ impl Plugins {
         (out, clashes)
     }
 
-    /// The ids of the ready plugins that play the notes their own way
-    /// (interface 1.8), in plugin order: the order they take turns in.
+    /// The ids of the ready plugins that play the notes their own way, in
+    /// plugin order: the order they take turns in.
     pub fn performers(&self) -> Vec<String> {
         self.ready()
             .filter(|(_, _, m)| m.performs)
@@ -1527,11 +1357,11 @@ impl Plugins {
             .collect()
     }
 
-    /// How the plugin `plugin` plays a track (interface 1.8): its answer to
-    /// [`Request::Perform`], or the last one when it is given the same as
-    /// last time. `None` leaves the notes as they are: a plugin that
-    /// doesn't perform, can't, or answers notes outside the interface's
-    /// limits (the footer says why).
+    /// How the plugin `plugin` plays a track: its answer to
+    /// [`Request::Perform`], or the last one when it is given the same as last
+    /// time. `None` leaves the notes as they are: a plugin that doesn't
+    /// perform, can't, or answers notes outside the interface's limits (the
+    /// footer says why).
     pub fn perform(&self, plugin: &str, track: Perform) -> Option<Vec<PlayedNote>> {
         let (_, found, _) = self
             .ready()
@@ -1595,9 +1425,9 @@ impl Plugins {
         Ok(notes)
     }
 
-    /// Tells the plugin `plugin` the user clicked what it drew (interface
-    /// 1.8), loading it if needed; returns what it says it did, a sentence
-    /// for the footer (or nothing), as a tool does.
+    /// Tells the plugin `plugin` the user clicked what it drew, loading it if
+    /// needed; returns what it says it did, a sentence for the footer (or
+    /// nothing), as a tool does.
     pub fn drawing_clicked(&self, plugin: &str, click: Clicked) -> Result<String, Error> {
         let (index, _, _) = self
             .ready()
@@ -1609,9 +1439,8 @@ impl Plugins {
         }
     }
 
-    /// The ids of the ready plugins that draw on the page (interface 1.8;
-    /// since 1.13 only those built for it, as `Request::Draw` grew then),
-    /// in plugin order.
+    /// The ids of the ready plugins that draw on the page (since 1.13 only
+    /// those built for it, as `Request::Draw` grew then), in plugin order.
     pub fn drawers(&self) -> Vec<String> {
         self.ready()
             .filter(|(_, _, m)| m.draws)
@@ -1619,11 +1448,11 @@ impl Plugins {
             .collect()
     }
 
-    /// What the plugin `plugin` draws at `places` (interface 1.8): its
-    /// answer to [`Request::Draw`], or the last one when the places are the
-    /// same as last time. No places, no request: nothing is drawn. A
-    /// plugin that can't draw, or answers with a drawing that breaks the
-    /// interface's limits, draws nothing, and the footer says why.
+    /// What the plugin `plugin` draws at `places`: its answer to
+    /// [`Request::Draw`], or the last one when the places are the same as last
+    /// time. No places, no request: nothing is drawn. A plugin that can't
+    /// draw, or answers with a drawing that breaks the interface's limits,
+    /// draws nothing, and the footer says why.
     pub fn draw(&self, plugin: &str, places: Vec<DrawPlace>, times: DrawTimes) -> Vec<Drawn> {
         let Some((index, found, _)) = self.ready().find(|(_, _, m)| m.id == plugin && m.draws)
         else {
@@ -1672,10 +1501,10 @@ impl Plugins {
         drawn
     }
 
-    /// Asks the plugin `plugin` to draw at `places` (interface 1.8), as
-    /// [`Plugins::draw`] does but each time, with what goes wrong as an
-    /// error: a drawing that breaks the interface's limits, or one at a
-    /// place it wasn't given. For the contract suite.
+    /// Asks the plugin `plugin` to draw at `places`, as [`Plugins::draw`] does
+    /// but each time, with what goes wrong as an error: a drawing that breaks
+    /// the interface's limits, or one at a place it wasn't given. For the
+    /// contract suite.
     pub fn try_draw(
         &self,
         plugin: &str,
@@ -1717,25 +1546,11 @@ impl Plugins {
     }
 
     /// Runs a plugin's tool, loading the plugin if needed; returns what it
-    /// says it did, a sentence for the footer (or nothing).
-    pub fn run_tool(&self, tool: ToolRef<'_>) -> Result<String, Error> {
-        match self.request(
-            tool.index,
-            &Request::Tool {
-                tool: tool.spec.id.clone(),
-            },
-        )? {
-            Answer::Report(report) => Ok(report),
-            other => Err(self.unexpected(tool.index, &other)),
-        }
-    }
-
-    /// Runs `tool` as told by `options`, JSON text (interface 1.14): for a
-    /// tool whose manifest has an options schema, in a plugin built for
-    /// 1.14 or later, which another plugin runs. Returns its report.
-    pub fn run_tool_with(&self, tool: ToolRef<'_>, options: String) -> Result<String, Error> {
-        let knows = tool.plugin.manifest.as_ref().is_some();
-        if !knows || tool.spec.options.is_none() {
+    /// says it did, a sentence for the footer (or nothing). Without
+    /// `options` (JSON text) the user picked it; with them another plugin
+    /// runs it as told, which only a tool with an options schema allows.
+    pub fn run_tool(&self, tool: ToolRef<'_>, options: Option<String>) -> Result<String, Error> {
+        if options.is_some() && tool.spec.options.is_none() {
             return Err(Error::new(
                 ErrorKind::Unsupported,
                 format!(
@@ -1746,7 +1561,7 @@ impl Plugins {
         }
         match self.request(
             tool.index,
-            &Request::Tool2 {
+            &Request::Tool {
                 tool: tool.spec.id.clone(),
                 options,
             },
@@ -1756,10 +1571,8 @@ impl Plugins {
         }
     }
 
-    /// Every tool there is, as plugins see it (interface 1.14): the core's
-    /// own ([`Core::core_tools`]), then the usable plugins' in plugin
-    /// order. A tool's options schema is listed only for a plugin built
-    /// for 1.14 or later, the only ones that can run as told.
+    /// Every tool there is, as plugins see it: the core's own
+    /// ([`Core::core_tools`]), then the usable plugins' in plugin order.
     pub fn tool_entries(&self) -> Vec<crate::api::message::ToolEntry> {
         let mut out = self.0.core.core_tools();
         out.extend(self.tools().into_iter().filter_map(|t| {
@@ -1777,7 +1590,7 @@ impl Plugins {
     }
 
     /// Every export the ready plugins add to File → Export, in plugin
-    /// order. Only plugins built for interface 1.4 or later have them.
+    /// order.
     pub fn exporters(&self) -> Vec<ExporterRef<'_>> {
         self.ready()
             .flat_map(|(index, plugin, m)| {
@@ -1824,8 +1637,7 @@ impl Plugins {
         }
     }
 
-    /// Every view the usable plugins declare (interface 1.15), in plugin
-    /// order.
+    /// Every view the usable plugins declare, in plugin order.
     pub fn views(&self) -> Vec<ViewRef<'_>> {
         self.ready()
             .flat_map(|(index, plugin, m)| {
@@ -1858,9 +1670,10 @@ impl Plugins {
         })
     }
 
-    /// The `.slint` file of the plugin `plugin` (interface 1.15), from the
-    /// plugin (loaded first if needed).
-    pub fn ui_source(&self, plugin: &str) -> Result<UiSource, Error> {
+    /// The `.slint` file of the plugin `plugin` (its manifest's `ui`), in the
+    /// folder its plugin file was unpacked in, so it can import the plugin's
+    /// other `.slint` files and use its pictures.
+    pub fn ui_file(&self, plugin: &str) -> Result<PathBuf, Error> {
         let Some(view) = self
             .views()
             .into_iter()
@@ -1870,21 +1683,18 @@ impl Plugins {
                 "no usable plugin {plugin:?} has views"
             )));
         };
-        // Since interface 1.16, a file in the plugin file (#347).
-        if let Some(ui) = view.plugin.manifest.as_ref().and_then(|m| m.ui.as_ref()) {
-            let dir = self.unpacked(view.index).map_err(|why| {
-                Error::new(
-                    ErrorKind::Failed,
-                    format!("{}: {why}", view.plugin.path.display()),
-                )
-            })?;
-            let file = ui.split('/').fold(dir, |p, part| p.join(part));
-            return Ok(UiSource::File(file));
-        }
-        match self.request(view.index, &Request::Ui)? {
-            Answer::Ui(source) => Ok(UiSource::Text(source)),
-            other => Err(self.unexpected(view.index, &other)),
-        }
+        let Some(ui) = view.plugin.manifest.as_ref().and_then(|m| m.ui.as_ref()) else {
+            return Err(Error::not_found(format!(
+                "the plugin {plugin:?} names no .slint file"
+            )));
+        };
+        let dir = self.unpacked(view.index).map_err(|why| {
+            Error::new(
+                ErrorKind::Failed,
+                format!("{}: {why}", view.plugin.path.display()),
+            )
+        })?;
+        Ok(ui.split('/').fold(dir, |p, part| p.join(part)))
     }
 
     /// The folder the plugin file at `index` is unpacked in (#347),
@@ -1915,9 +1725,8 @@ impl Plugins {
         Ok(found.unpacked.get_or_init(|| dir).clone())
     }
 
-    /// Tells a view's plugin it was made (interface 1.15); `track` for a
-    /// section of the track dialog. An error the plugin answers is said in
-    /// the footer.
+    /// Tells a view's plugin it was made; `track` for a section of the track
+    /// dialog. An error the plugin answers is said in the footer.
     pub fn view_shown(&self, id: &ViewId, track: Option<crate::api::view::TrackView>) {
         self.view_told(
             id,
@@ -1969,12 +1778,13 @@ impl Plugins {
         }
     }
 
-    /// The sections the ready plugins add to the track dialog for a track
-    /// of class `class` (interface 1.3), in plugin order.
+    /// The sections the ready plugins add to the Track tab for a track of
+    /// class `class`, in plugin order: their views whose place is `track`
+    /// and that show for the class.
     pub fn track_sections(&self, class: InstrumentClass) -> Vec<SectionRef<'_>> {
         self.ready()
             .flat_map(|(_, plugin, m)| {
-                m.track_sections
+                m.views
                     .iter()
                     .filter(move |spec| spec.shows_for(class))
                     .map(move |spec| SectionRef { plugin, spec })
@@ -2030,12 +1840,9 @@ impl Plugins {
 
     fn deliver(&self, event: &Event) {
         let kind = event.kind();
-        // The selection comes in two forms: plugins built for interface 2
-        // get the editor's, never the one interface 1.1 knew.
-        let for_version = |_: &Manifest| !matches!(event, Event::Selection(_));
         let subscribers: Vec<usize> = self
             .ready()
-            .filter(|(_, _, m)| m.wants(kind) && for_version(m))
+            .filter(|(_, _, m)| m.wants(kind))
             .map(|(index, _, _)| index)
             .collect();
         for index in subscribers {
@@ -2305,7 +2112,6 @@ impl Plugins {
             Answer::Probe(_) => "a probe",
             Answer::Service(_) => "a service's output",
             Answer::Done => "\"done\"",
-            Answer::Read2 { .. } => "a score",
             Answer::Report(_) => "a report",
             Answer::Prepared { .. } => "a prepared instrument",
             Answer::ExportStarted { .. } | Answer::Exported(_) | Answer::ExportFinished { .. } => {
@@ -2314,7 +2120,6 @@ impl Plugins {
             Answer::Updated(_) => "an update's answer",
             Answer::Drawn(_) => "drawings",
             Answer::Performed(_) => "notes",
-            Answer::Ui(_) => "a .slint file",
         };
         self.fail(
             index,
@@ -2360,9 +2165,8 @@ impl Plugins {
         }
     }
 
-    /// Answers one request from the plugin at `index`.
-    /// A plugin asks where the characters of `text` would be drawn
-    /// (interface 1.14).
+    /// Answers one request from the plugin at `index`. A plugin asks where the
+    /// characters of `text` would be drawn.
     fn measure(
         &self,
         text: &str,
@@ -2387,8 +2191,8 @@ impl Plugins {
             })
     }
 
-    /// The plugin `caller` runs `owner`'s tool `tool` (interface 1.14):
-    /// checked here, run by the core.
+    /// The plugin `caller` runs `owner`'s tool `tool`: checked here, run by
+    /// the core.
     fn run_for(
         &self,
         caller: &str,
@@ -2432,7 +2236,11 @@ impl Plugins {
             Err(e) => return (Status::MALFORMED, e.to_string().into_bytes()),
         };
         let answered: Result<HostAnswer<'_>, Error> = match request {
-            HostRequest::Notify { level, text } => {
+            HostRequest::Notify {
+                level,
+                text,
+                link: None,
+            } => {
                 self.0
                     .core
                     .notify(level.into(), format!("{}: {text}", manifest.name));
@@ -2520,16 +2328,12 @@ impl Plugins {
                     .score_file()
                     .and_then(|p| p.to_str().map(str::to_owned)),
             )),
-            HostRequest::Score => Ok(HostAnswer::Score(self.0.core.score().map(Box::new))),
-            HostRequest::Score2 => {
-                let (revision, score) = match self.0.core.score2() {
-                    Some((revision, mut score)) => {
-                        score.keep_known(manifest.interface.minor);
-                        (revision, Some(Box::new(score)))
-                    }
+            HostRequest::Score => {
+                let (revision, score) = match self.0.core.score() {
+                    Some((revision, score)) => (revision, Some(Box::new(score))),
                     None => (0, None),
                 };
-                Ok(HostAnswer::Score2 { revision, score })
+                Ok(HostAnswer::Score { revision, score })
             }
             HostRequest::Apply {
                 revision,
@@ -2570,7 +2374,11 @@ impl Plugins {
                     "a plugin's settings must be a JSON object",
                 )),
             },
-            HostRequest::Notify2 { level, text, link } => {
+            HostRequest::Notify {
+                level,
+                text,
+                link: Some(link),
+            } => {
                 if is_https(&link.url) {
                     self.0.core.notify_with_link(
                         level.into(),
@@ -2633,11 +2441,9 @@ impl Plugins {
 }
 
 impl Plugins {
-    /// Where the shared folder `name` of the plugin with `manifest` is
-    /// (interface 1.8): the user's, created on the way, and the ones that
-    /// exist beside the system's plugin folders.
-    /// The plugin's own view `view` and where it is shown (interface
-    /// 1.15).
+    /// Where the shared folder `name` of the plugin with `manifest` is: the
+    /// user's, created on the way, and the ones that exist beside the system's
+    /// plugin folders. The plugin's own view `view` and where it is shown.
     fn own_view(&self, manifest: &Manifest, view: &str) -> Result<(ViewId, Place), Error> {
         match manifest.views.iter().find(|v| v.id == view) {
             Some(spec) => Ok((
@@ -2654,8 +2460,8 @@ impl Plugins {
         }
     }
 
-    /// Every plugin file found and the user's plugin folder (interface
-    /// 1.15), for a plugin that manages the others.
+    /// Every plugin file found and the user's plugin folder, for a plugin that
+    /// manages the others.
     fn plugin_files(&self) -> Result<PluginFiles, Error> {
         let Some(folders) = self.0.folders.get() else {
             return Err(Error::not_found(
@@ -2776,7 +2582,7 @@ impl Plugins {
             })?;
         }
         // The shared folders are asked for by name (`HostRequest::Folder`):
-        // the core knows none (interface 1.10, ADR 0012).
+        // the core knows none (ADR 0012).
         Ok(PluginFolders {
             data: text(&data)?,
             cache: text(&cache)?,
@@ -2860,17 +2666,12 @@ fn examine(path: PathBuf, env: &Environment, disabled: &[String]) -> Found {
     }
 }
 
-/// What `replaces` and `needs` (interface 1.4) make of the plugins left
-/// ready once each id has its file: a plugin whose id another one replaces
-/// is that plugin's older self, whatever its version; then a plugin whose
-/// needs aren't met is set aside.
-/// `items` (a track's effects, in plugin order) in the order they run on
-/// a track whose effects the user ordered as `order`, by plugin id
-/// (`plugin` gives an item's): first the plugins `order` names, as it
-/// names them; then the effects whose manifest gives them a place
-/// (`stage`, interface 1.8: lower first, a pedal before the amp before the
-/// equalizer); then the rest as found. A plugin's own effects keep their
-/// order.
+/// `items` (a track's effects, in plugin order) in the order they run on a
+/// track whose effects the user ordered as `order`, by plugin id (`plugin`
+/// gives an item's): first the plugins `order` names, as it names them; then
+/// the effects whose manifest gives them a place (`stage`: lower first, a
+/// pedal before the amp before the equalizer); then the rest as found. A
+/// plugin's own effects keep their order.
 pub fn in_effect_order<T>(
     mut items: Vec<T>,
     order: &[String],
@@ -2892,26 +2693,10 @@ pub fn in_effect_order<T>(
     items
 }
 
+/// What `needs` make of the plugins left ready once each id has its file: a
+/// plugin whose needs aren't met is set aside, again and again, since a
+/// plugin set aside can leave another one's need unmet.
 fn settle(found: &mut [Found]) {
-    // A plugin whose id another one replaces (interface 1.4) is that
-    // plugin's older self, whatever its version.
-    for i in 0..found.len() {
-        let Some(id) = found[i].ready().map(|m| m.id.clone()) else {
-            continue;
-        };
-        let successor = (0..found.len()).find(|&j| {
-            j != i
-                && found[j]
-                    .ready()
-                    .is_some_and(|m| m.replaces.contains(&id) && m.id != id)
-        });
-        if let Some(j) = successor {
-            found[i].state = State::Replaced(found[j].path.clone());
-        }
-    }
-    // Then the plugins whose needs aren't met (interface 1.4), again
-    // and again, since a plugin set aside can leave another one's need
-    // unmet.
     loop {
         let unmet: Vec<(usize, String)> = (0..found.len())
             .filter_map(|i| Some((i, unmet_need(found[i].ready()?, found)?)))
@@ -2925,27 +2710,11 @@ fn settle(found: &mut [Found]) {
     }
 }
 
-/// Copies the folder `from`, with everything in it, to `to`, which mustn't
-/// exist. Links are copied as what they point to.
-fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let (src, dst) = (entry.path(), to.join(entry.file_name()));
-        if std::fs::metadata(&src)?.is_dir() {
-            copy_folder(&src, &dst)?;
-        } else {
-            std::fs::copy(&src, &dst)?;
-        }
-    }
-    Ok(())
-}
-
-/// Why `manifest`'s needs (interface 1.4) aren't met by the plugins in
-/// `found`, or `None` when they are. A plugin meets a need for an id if it
-/// has that id or replaces it, at the lowest version or later.
+/// Why `manifest`'s needs aren't met by the plugins in `found`, or `None` when
+/// they are. A plugin meets a need for an id if it has that id, at the lowest
+/// version or later.
 fn unmet_need(manifest: &Manifest, found: &[Found]) -> Option<String> {
-    let answers = |m: &Manifest, id: &str| m.id == id || m.replaces.iter().any(|r| r == id);
+    let answers = |m: &Manifest, id: &str| m.id == id;
     manifest.needs.iter().find_map(|need| {
         if found
             .iter()
@@ -3018,7 +2787,7 @@ mod missing {
             Some("@rpath/libfoo.dylib")
         );
         assert_eq!(
-            super::missing_library("it has no oxiguitar_plugin_v2 entry"),
+            super::missing_library("it has no oxiguitar_plugin_v3 entry"),
             None
         );
     }
@@ -3095,7 +2864,7 @@ mod tests {
     fn the_highest_version_wins_then_the_build_for_this_processor() {
         let m = |version: &str, cpu: &[&str]| -> Manifest {
             let mut m: Manifest = serde_json::from_str(&format!(
-                r#"{{"interface": "2.0", "id": "me.nam", "name": "NAM", "version": "{version}"}}"#
+                r#"{{"interface": "3.0", "id": "me.nam", "name": "NAM", "version": "{version}"}}"#
             ))
             .unwrap();
             m.conditions.cpu = cpu.iter().map(|f| (*f).to_owned()).collect();
@@ -3115,7 +2884,7 @@ mod tests {
         assert!(!better(&m("1.0.0", &["avx2"]), &m("1.0.0", &["avx2"])));
     }
 
-    /// A ready plugin file `file` with the manifest `json` (interface 1.4).
+    /// A ready plugin file `file` with the manifest `json`.
     fn ready(file: &str, json: &str) -> Found {
         let manifest: Manifest = serde_json::from_str(json).unwrap();
         assert!(manifest.problems().is_empty(), "{:?}", manifest.problems());
@@ -3130,14 +2899,12 @@ mod tests {
         }
     }
 
-    const MIDI: &str = r#"{"interface": "2.0", "id": "oxiguitar.midi", "name": "MIDI",
-        "version": "1.0.0", "replaces": ["oxiguitar.soundfont"]}"#;
-    const SOUNDFONT: &str = r#"{"interface": "2.0", "id": "oxiguitar.soundfont",
-        "name": "SoundFont", "version": "0.11.0"}"#;
+    const MIDI: &str = r#"{"interface": "3.0", "id": "oxiguitar.midi", "name": "MIDI",
+        "version": "1.0.0"}"#;
 
     fn nam(needs: &str) -> String {
         format!(
-            r#"{{"interface": "2.0", "id": "oxiguitar.nam", "name": "NAM", "version": "1.0.0",
+            r#"{{"interface": "3.0", "id": "oxiguitar.nam", "name": "NAM", "version": "1.0.0",
             "needs": [{needs}]}}"#
         )
     }
@@ -3147,35 +2914,12 @@ mod tests {
     }
 
     #[test]
-    fn a_replaced_id_is_the_older_self_of_the_plugin_replacing_it() {
-        // Whatever the versions: the old plugin's is higher here.
-        let mut found = vec![
-            ready("soundfont.oxp", SOUNDFONT),
-            ready("midi.oxp", MIDI),
-            ready(
-                "nam.oxp",
-                &nam(r#"{"id": "oxiguitar.midi", "version": "1.0.0"}"#),
-            ),
-        ];
-        settle(&mut found);
-        assert_eq!(
-            states(&found),
-            [
-                &State::Replaced("midi.oxp".into()),
-                &State::Ready,
-                &State::Ready
-            ]
-        );
-    }
-
-    #[test]
-    fn a_need_is_met_by_the_plugin_or_its_successor_at_the_version() {
-        // NAM built against the old id still finds MIDI.
+    fn a_need_is_met_by_the_plugin_at_the_version() {
         let mut found = vec![
             ready("midi.oxp", MIDI),
             ready(
                 "nam.oxp",
-                &nam(r#"{"id": "oxiguitar.soundfont", "version": "0.11.0"}"#),
+                &nam(r#"{"id": "oxiguitar.midi", "version": "0.11.0"}"#),
             ),
         ];
         settle(&mut found);
@@ -3222,7 +2966,7 @@ mod tests {
             ),
             ready(
                 "pedals.oxp",
-                r#"{"interface": "2.0", "id": "me.pedals", "name": "Pedals", "version": "0.1.0",
+                r#"{"interface": "3.0", "id": "me.pedals", "name": "Pedals", "version": "0.1.0",
                 "needs": [{"id": "oxiguitar.nam", "version": "1.0.0"}]}"#,
             ),
         ];
@@ -3239,77 +2983,6 @@ mod tests {
             State::Unmet(
                 "it needs the plugin oxiguitar.nam 1.0.0 or later, which can't be used".into()
             )
-        );
-    }
-
-    #[test]
-    fn a_replaced_plugin_s_settings_and_data_are_carried_over_once() {
-        let home = scratch("carry-over");
-        let folders = Folders::resolve(
-            crate::System::Linux,
-            |name| (name == crate::HOME_VARIABLE).then(|| home.clone().into_os_string()),
-            None,
-        )
-        .unwrap();
-        let old = folders.plugin_data("oxiguitar.soundfont");
-        std::fs::create_dir_all(old.join("sets")).unwrap();
-        std::fs::write(old.join("sets").join("list.json"), b"[]").unwrap();
-        let settings = SharedSettings::new(
-            crate::Settings::parse(r#"{"oxiguitar.soundfont": {"basses": "/b.sf2"}}"#).unwrap(),
-            Some(folders.settings()),
-        );
-        let plugins = Plugins(Arc::new(Inner {
-            found: vec![ready("midi.oxp", MIDI)],
-            safe: false,
-            env: Environment::current("x11"),
-            settings: settings.clone(),
-            core: Arc::new(Unheard),
-            chosen: Mutex::new(HashMap::new()),
-            events: Arc::new(Queue::default()),
-            failed_events: Mutex::new(Vec::new()),
-            advised: Mutex::new(HashSet::new()),
-            folders: OnceLock::new(),
-            read_only: std::sync::atomic::AtomicBool::new(false),
-            drawn: Mutex::new(HashMap::new()),
-            performed: Mutex::new(HashMap::new()),
-        }));
-        assert_eq!(
-            plugins.replaced_ids(),
-            [(
-                "oxiguitar.soundfont".to_owned(),
-                "oxiguitar.midi".to_owned()
-            )]
-        );
-        let told = plugins.carry_over(&folders);
-        assert_eq!(told.len(), 2, "{told:?}");
-        assert_eq!(
-            settings.get("oxiguitar.midi"),
-            Some(serde_json::json!({"basses": "/b.sf2"}))
-        );
-        // Saved, and the old object kept for an older OxiGuitar.
-        let saved = crate::Settings::load(&folders.settings()).unwrap();
-        assert!(saved.get("oxiguitar.midi").is_some());
-        assert!(saved.get("oxiguitar.soundfont").is_some());
-        let new = folders.plugin_data("oxiguitar.midi");
-        assert_eq!(
-            std::fs::read(new.join("sets").join("list.json")).unwrap(),
-            b"[]"
-        );
-        assert!(old.join("sets").join("list.json").is_file());
-
-        // Once: the new id's own settings and data are never overwritten.
-        settings
-            .set("oxiguitar.midi", serde_json::json!({"basses": "/new.sfz"}))
-            .unwrap();
-        std::fs::write(new.join("sets").join("list.json"), b"[1]").unwrap();
-        assert!(plugins.carry_over(&folders).is_empty());
-        assert_eq!(
-            settings.get("oxiguitar.midi"),
-            Some(serde_json::json!({"basses": "/new.sfz"}))
-        );
-        assert_eq!(
-            std::fs::read(new.join("sets").join("list.json")).unwrap(),
-            b"[1]"
         );
     }
 

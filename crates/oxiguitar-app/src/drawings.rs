@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! What plugins draw on the page (plugin interface 1.8): before each
-//! engraving, every plugin that draws is asked about the places that carry
-//! its data or marks, and only those; the host reuses its last answer when
-//! they are the same. Its drawings become the engraver's
-//! [`Drawings`], which knows nothing of plugins.
+//! What plugins draw on the page: before each engraving, every plugin that
+//! draws is asked about the places that carry its data or marks, and only
+//! those; the host reuses its last answer when they are the same. Its drawings
+//! become the engraver's [`Drawings`], which knows nothing of plugins.
 //!
-//! Since interface 1.13 each request says when its places and the bars are
-//! played, from the player's own time map, and a drawing may run on for a
+//! Each request says when its places and the bars are played, from the player's own time map, and a drawing may run on for a
 //! number of seconds of the music: the time map finds where that ends
 //! ([`run`]), so a plugin never needs the timing rules itself.
 
@@ -195,7 +193,7 @@ fn places(score: &Score, plugin: &str) -> (Vec<DrawPlace>, Vec<DrawnAt>, Vec<Rat
                         if ours {
                             places.push(DrawPlace::Beat {
                                 at: [n(ti), n(si), n(bi), n(vi), n(ei)],
-                                beat: Box::new(oxiguitar_model::wire::beat_to_wire2(beat)),
+                                beat: Box::new(oxiguitar_model::wire::beat_to_wire(beat)),
                             });
                             at.push(DrawnAt {
                                 track: ti,
@@ -227,8 +225,8 @@ fn paint(p: wire::Paint) -> Paint {
     }
 }
 
-/// An item of the interface's canvases as the engraver's shape; `None` for
-/// a picture (interface 1.14), which a canvas shows but the page doesn't.
+/// An item of the interface's canvases as the engraver's shape; `None` for a
+/// picture, which a canvas shows but the page doesn't.
 fn shape(item: &wire::Item) -> Option<Shape> {
     Some(match item {
         wire::Item::Line {

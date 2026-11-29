@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The plugins' sections of the Track tab (plugin interface 1.3): which
-//! sections the tab shows for a track, and what the track's settings for
-//! each plugin become. Each section is its plugin's own view in Slint
-//! (`plugin_ui.rs`), told the track and its settings when it is made; the
-//! settings it hands back come here. The sections of plugins with effects for the track come
-//! last, in the order the effects run, and can be moved up and down, which
-//! changes that order (#152). No window code here.
+//! The plugins' sections of the Track tab: which sections the tab shows for a track, and
+//! what the track's settings for each plugin become. Each section is its plugin's own view
+//! in Slint (`plugin_ui.rs`), told the track and its settings when it is made; the settings
+//! it hands back come here. The sections of plugins with effects for the track come last, in
+//! the order the effects run, and can be moved up and down, which changes that order (#152).
+//! No window code here.
 
 use std::collections::BTreeMap;
 

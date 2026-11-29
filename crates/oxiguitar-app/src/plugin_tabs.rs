@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
 //! Plugins' panels among the areas' tabs: a panel is a plugin's own view
-//! in Slint placed in an area (plugin interface 2.0; plugin_ui.rs makes
-//! it). No window code here, so it is unit-tested.
+//! in Slint placed in an area (plugin_ui.rs makes it). No window code here, so it is unit-tested.
 
 use oxiguitar_host::Plugins;
 use oxiguitar_host::api::view::Place;

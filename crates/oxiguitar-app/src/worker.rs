@@ -18,7 +18,7 @@ use std::thread::JoinHandle;
 
 use oxiguitar_display::{Rect, Theme};
 use oxiguitar_edit::{Caret, Command, Selection, StaffBar};
-use oxiguitar_host::api::event::{Event as PluginEvent, Selection as PluginSelection, Selection2};
+use oxiguitar_host::api::event::{Event as PluginEvent, Selection as PluginSelection};
 use oxiguitar_host::{Level, Plugins};
 use oxiguitar_layout::Hits;
 use oxiguitar_model::Score;
@@ -64,9 +64,8 @@ pub(crate) enum Request {
     Undo,
     /// Edit → Redo.
     Redo,
-    /// The caret or the selection moved: tell the plugins that listen, in
-    /// both forms (interface 1.1's, and 1.2's for plugins built for it).
-    Selection(Option<PluginSelection>, Option<Selection2>),
+    /// The caret or the selection moved: tell the plugins that listen.
+    Selection(Option<PluginSelection>),
     /// Write the shown tracks as a PDF.
     ExportPdf(PathBuf, Settings),
     /// File → Save (`None`): the file the score came from, in its own
@@ -79,10 +78,10 @@ pub(crate) enum Request {
     ConfirmSave { keep: bool },
     /// The user declined it.
     CancelSave,
-    /// A plugin handed back the score changed, made from `revision`
-    /// (interface 1.2): one change the user can undo, named `name`.
-    /// `reply`, when there is one, hears whether it was made (interface
-    /// 1.14: the plugin then reads the score as changed).
+    /// A plugin handed back the score changed, made from `revision`: one
+    /// change the user can undo, named `name`. `reply`, when there is one,
+    /// hears whether it was made (the plugin then reads the score as
+    /// changed).
     PluginEdit {
         plugin: String,
         revision: u64,
@@ -93,26 +92,25 @@ pub(crate) enum Request {
     /// Run a plugin's tool from the Tools menu: the plugin's id, the
     /// tool's id.
     PluginTool(String, String),
-    /// Run a plugin's tool for another plugin (interface 1.14): with
-    /// `options` (JSON text) as told, without as from its menu; `reply`
-    /// hears its report, or why it didn't run.
+    /// Run a plugin's tool for another plugin: with `options` (JSON text) as
+    /// told, without as from its menu; `reply` hears its report, or why it
+    /// didn't run.
     RunPluginTool {
         plugin: String,
         tool: String,
         options: Option<String>,
         reply: Sender<Result<String, String>>,
     },
-    /// Every request before this one is done: `reply` hears whether the
-    /// score changed since revision `before`, as the report of the core's
-    /// tool `name`, which a plugin ran (interface 1.14).
+    /// Every request before this one is done: `reply` hears whether the score
+    /// changed since revision `before`, as the report of the core's tool
+    /// `name`, which a plugin ran.
     Fence {
         before: u64,
         name: String,
         reply: Sender<Result<String, String>>,
     },
-    /// A click on what a plugin drew on the page (interface 1.8): the
-    /// drawing's tag and place, where in its box (staff spaces) and
-    /// whether it was a double click.
+    /// A click on what a plugin drew on the page: the drawing's tag and place,
+    /// where in its box (staff spaces) and whether it was a double click.
     DrawingClicked {
         tag: u32,
         at: oxiguitar_layout::DrawnAt,
@@ -384,8 +382,8 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
             | Request::Redo
             | Request::PluginEdit { .. }
             | Request::DrawingClicked { .. } => true,
-            // A tool that says it doesn't edit the score (interface 1.9),
-            // such as one opening a plugin's settings, runs while it plays.
+            // A tool that says it doesn't edit the score, such as one opening
+            // a plugin's settings, runs while it plays.
             Request::PluginTool(plugin, tool) | Request::RunPluginTool { plugin, tool, .. } => {
                 st.plugins.tools().iter().any(|t| {
                     t.spec.id == *tool
@@ -602,7 +600,7 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
                     continue;
                 };
                 let name = t.spec.name.clone();
-                match st.plugins.run_tool(*t) {
+                match st.plugins.run_tool(*t, None) {
                     Ok(report) if !report.trim().is_empty() => {
                         sink(Event::Report(format!("{name}: {report}")));
                     }
@@ -624,10 +622,7 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
                     continue;
                 };
                 let name = t.spec.name.clone();
-                let ran = match options {
-                    Some(o) => st.plugins.run_tool_with(*t, o),
-                    None => st.plugins.run_tool(*t),
-                };
+                let ran = st.plugins.run_tool(*t, options);
                 // The footer says what it did, as when the user picks it.
                 match &ran {
                     Ok(report) if !report.trim().is_empty() => {
@@ -684,10 +679,9 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
                     Err(e) => sink(Event::Message(Level::Error, format!("{name}: {e}"))),
                 }
             }
-            Request::Selection(selection, selection2) => {
-                st.open.set_selection(selection2);
+            Request::Selection(selection) => {
+                st.open.set_selection(selection);
                 st.plugins.push(PluginEvent::Selection(selection));
-                st.plugins.push(PluginEvent::Selection2(selection2));
             }
             Request::ExportPdf(path, settings) => {
                 let Some(doc) = st.doc.as_ref() else {
@@ -834,7 +828,7 @@ fn engrave(st: &mut State, sink: &dyn Fn(Event)) {
         return;
     };
     st.stale = false;
-    // What plugins draw, asked of them first (interface 1.8).
+    // What plugins draw, asked of them first.
     let drawings = crate::drawings::of(&st.plugins, &doc.score);
     let engraved = st.engraver.engrave(
         &doc.score,
@@ -846,7 +840,7 @@ fn engrave(st: &mut State, sink: &dyn Fn(Event)) {
     st.sheets = Sheets::stack(engraved.pages);
     st.engraving += 1;
     let hits = Arc::new(engraved.hits);
-    // Plugins read the engraving too (interface 1.8).
+    // Plugins read the engraving too.
     st.open
         .set_engraved(st.revision, st.sheets.lists.clone(), hits.clone());
     sink(Event::Engraved {
@@ -987,7 +981,7 @@ mod tests {
                 .find_map(|(_, p)| p.iter().find(|(n, _)| n == name).map(|p| p.1.clone()))
         };
         assert!(set("events").is_some());
-        let title = host.open.wire().expect("a score is open").info.title;
+        let title = host.open.wire().expect("a score is open").1.info.title;
         host.plugins
             .view_callback(&crate::test_support::panel(), "ask-score", vec![]);
         assert_eq!(set("score"), Some(Value::String(format!("Score: {title}"))));
@@ -1019,12 +1013,12 @@ mod tests {
         };
         assert_eq!(sheets.len(), 1);
 
-        // Plugins read the same page (interface 1.8): its drawing, in the
-        // text and the music font, and every beat's place on it.
+        // Plugins read the same page: its drawing, in the text and the music
+        // font, and every beat's place on it.
         {
             use oxiguitar_host::api::display::{Font, Item};
             let read = open.engraving().expect("the engraving");
-            assert_eq!(read.revision, open.wire2().expect("a score").0);
+            assert_eq!(read.revision, open.wire().expect("a score").0);
             assert_eq!(read.pages.len(), 1);
             let page = &read.pages[0];
             assert!(page.width > 0.0 && page.height > 0.0);
@@ -1274,7 +1268,7 @@ mod tests {
         });
         worker.send(Request::Open(fixture()));
         while !matches!(next(&rx), Event::Opened { .. }) {}
-        let (revision, mut score) = open.wire2().unwrap();
+        let (revision, mut score) = open.wire().unwrap();
         score.info.title = "Changed".into();
         // A stale revision is refused at once, with a sentence.
         let late = open
@@ -1308,16 +1302,16 @@ mod tests {
                 break;
             }
         }
-        // A change with a reply (interface 1.14) is heard once it is made,
-        // and the score plugins read is the changed one; a fence then says
-        // the score changed since the revision before it.
-        let (revision, mut score) = open.wire2().unwrap();
+        // A change with a reply is heard once it is made, and the score
+        // plugins read is the changed one; a fence then says the score changed
+        // since the revision before it.
+        let (revision, mut score) = open.wire().unwrap();
         score.info.title = "Answered".into();
         let (reply, done) = channel();
         open.apply("A plugin", revision, "Rename".into(), score, Some(reply))
             .unwrap();
         done.recv().unwrap().unwrap();
-        assert_eq!(open.wire2().unwrap().1.info.title, "Answered");
+        assert_eq!(open.wire().unwrap().1.info.title, "Answered");
         let (reply, fenced) = channel();
         worker.send(Request::Fence {
             before: revision,
@@ -1326,7 +1320,7 @@ mod tests {
         });
         assert!(fenced.recv().unwrap().unwrap().contains("is done"));
         // A late one is told why.
-        let (_, stale) = open.wire2().unwrap();
+        let (_, stale) = open.wire().unwrap();
         let (reply, done) = channel();
         open.apply("A plugin", revision, "Rename".into(), stale, Some(reply))
             .unwrap_err();
@@ -1369,7 +1363,7 @@ mod tests {
             }
         }
         assert!(matches!(next(&rx), Event::Refused), "undo is refused too");
-        let (revision, plugin_score) = open.wire2().unwrap();
+        let (revision, plugin_score) = open.wire().unwrap();
         let why = open
             .apply("A plugin", revision, "Rename".into(), plugin_score, None)
             .unwrap_err();

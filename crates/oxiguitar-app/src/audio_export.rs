@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! File → Export Audio… (M4 slice 7, PLAY-7; plugin interface 1.4),
+//! File → Export Audio… (M4 slice 7, PLAY-7),
 //! without window code: the formats the plugins export to, the one the
 //! dialog picks first, and the thread that renders and writes the file
 //! (`oxiguitar_play::export`) while the window shows how far it has got.
@@ -30,8 +30,8 @@ pub(crate) struct Target {
     /// What it makes ("WAV Audio") and its files' extension.
     pub(crate) name: String,
     pub(crate) extension: String,
-    /// Its options (interface 1.11): one of its plugin's views whose place
-    /// is the export dialog.
+    /// Its options: one of its plugin's views whose place is the export
+    /// dialog.
     pub(crate) options: Option<ViewId>,
 }
 

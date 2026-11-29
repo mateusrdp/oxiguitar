@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use oxiguitar_display::Rect;
 use oxiguitar_edit::{Caret, Command, Selection, StaffBar};
-use oxiguitar_host::api::event::{Position, Selection as PluginSelection, Selection2};
+use oxiguitar_host::api::event::{Position, Selection as PluginSelection};
 use oxiguitar_layout::{Found, Hits, Spot, pitch_at_step};
 use oxiguitar_model::{BeatKind, Clef, NoteValue, Pitch, Score, Tuplet};
 
@@ -1719,69 +1719,13 @@ impl Editing {
             .collect()
     }
 
-    /// The selection as plugins see it (interface 1.1): one track, beats
-    /// counted in the bar's first voice. The caret alone is a selection of
-    /// one beat; a selection across tracks is given for its first track.
-    pub(crate) fn for_plugins(&self) -> Option<PluginSelection> {
-        let score = self.score.as_ref()?;
-        let c = self.caret?;
-        let pos = |bar: usize, beat: usize| Position {
-            bar: u32::try_from(bar).unwrap_or(u32::MAX),
-            beat: u32::try_from(beat).unwrap_or(u32::MAX),
-        };
-        let first_voice = |track: usize, staff: usize, voice: usize, bar: usize, beat: usize| {
-            Caret {
-                track,
-                staff,
-                voice,
-                bar,
-                beat,
-                string: 1,
-            }
-            .beat_in_first_voice(score)
-        };
-        let (track, from, to) = match self.selection {
-            None => {
-                let b = c.beat_in_first_voice(score);
-                (c.track, pos(c.bar, b), pos(c.bar, b))
-            }
-            Some(Selection::Beats {
-                track,
-                staff,
-                voice,
-                from,
-                to,
-            }) => (
-                track,
-                pos(from.0, first_voice(track, staff, voice, from.0, from.1)),
-                pos(to.0, first_voice(track, staff, voice, to.0, to.1)),
-            ),
-            Some(Selection::Bars { tracks, bars }) => {
-                let last = score
-                    .tracks
-                    .get(tracks.0)
-                    .and_then(|t| t.staves.first())
-                    .and_then(|s| s.bars.get(bars.1))
-                    .and_then(|b| b.voices.first())
-                    .map_or(0, |v| v.beats.len().saturating_sub(1));
-                (tracks.0, pos(bars.0, 0), pos(bars.1, last))
-            }
-        };
-        Some(PluginSelection {
-            track: u32::try_from(track).unwrap_or(u32::MAX),
-            from,
-            to,
-        })
-    }
-
-    /// The selection as plugins built for interface 1.2 see it: the caret
-    /// with its voice and string, a run of beats of one voice, or bars
-    /// across tracks.
-    /// A plugin moves the caret or the selection (interface 1.14) to
-    /// `wanted`, as the user would: a run of beats puts the caret on its
-    /// last beat, whole bars on the first bar's first beat of the first
-    /// track. The error, for the plugin, names what the score doesn't have.
-    pub(crate) fn select_for_plugin(&mut self, wanted: Selection2) -> Result<(), String> {
+    /// The selection as plugins see it: the caret with its voice and string, a
+    /// run of beats of one voice, or bars across tracks. A plugin moves the
+    /// caret or the selection to `wanted`, as the user would: a run of beats
+    /// puts the caret on its last beat, whole bars on the first bar's first
+    /// beat of the first track. The error, for the plugin, names what the
+    /// score doesn't have.
+    pub(crate) fn select_for_plugin(&mut self, wanted: PluginSelection) -> Result<(), String> {
         let score = self.score.clone().ok_or("no score is open")?;
         let u = |n: u32| usize::try_from(n).unwrap_or(usize::MAX);
         let exact = |c: Caret, what: &str| -> Result<Caret, String> {
@@ -1801,7 +1745,7 @@ impl Editing {
             }
         };
         let (caret, anchor, selection) = match wanted {
-            Selection2::Caret {
+            PluginSelection::Caret {
                 track,
                 staff,
                 voice,
@@ -1822,7 +1766,7 @@ impl Editing {
                 )?;
                 (c, None, None)
             }
-            Selection2::Beats {
+            PluginSelection::Beats {
                 track,
                 staff,
                 voice,
@@ -1851,7 +1795,7 @@ impl Editing {
                 };
                 (last, Some(first), Some(selection))
             }
-            Selection2::Bars {
+            PluginSelection::Bars {
                 first_track,
                 last_track,
                 first_bar,
@@ -1895,7 +1839,7 @@ impl Editing {
         Ok(())
     }
 
-    pub(crate) fn for_plugins2(&self) -> Option<Selection2> {
+    pub(crate) fn for_plugins(&self) -> Option<PluginSelection> {
         let score = self.score.as_ref()?;
         let c = self.caret?;
         let n = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
@@ -1910,7 +1854,7 @@ impl Editing {
                     .get(c.track)
                     .and_then(|t| t.staves.get(c.staff))
                     .is_some_and(|s| s.string_count() > 0);
-                Selection2::Caret {
+                PluginSelection::Caret {
                     track: n(c.track),
                     staff: n(c.staff),
                     voice: n(c.voice),
@@ -1925,14 +1869,14 @@ impl Editing {
                 voice,
                 from,
                 to,
-            }) => Selection2::Beats {
+            }) => PluginSelection::Beats {
                 track: n(track),
                 staff: n(staff),
                 voice: n(voice),
                 from: pos(from),
                 to: pos(to),
             },
-            Some(Selection::Bars { tracks, bars }) => Selection2::Bars {
+            Some(Selection::Bars { tracks, bars }) => PluginSelection::Bars {
                 first_track: n(tracks.0),
                 last_track: n(tracks.1),
                 first_bar: n(bars.0),
@@ -2116,11 +2060,11 @@ mod tests {
             (0, 1),
             "to the next bar's end"
         );
-        let sel = e.for_plugins().unwrap();
-        assert_eq!(
-            (sel.from.bar, sel.from.beat, sel.to.bar, sel.to.beat),
-            (0, 0, 1, 3)
-        );
+        assert!(matches!(
+            e.for_plugins(),
+            Some(PluginSelection::Beats { from, to, .. })
+                if (from.bar, from.beat, to.bar, to.beat) == (0, 0, 1, 3)
+        ));
         e.key(Key::Left, false, false);
         assert_eq!(e.selection(), None);
         assert!(e.key(Key::SelectAll, false, true));

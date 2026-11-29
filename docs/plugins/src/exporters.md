@@ -1,10 +1,10 @@
 # Exporters
 
-Since interface 1.4, a plugin can add formats to **File → Export Audio…**: the export dialog lists every plugin's audio exports in its **Format** list. An exporter of kind `audio` writes the score's sound to a file: OxiGuitar plays the score through the user's instruments, amps and mixer, faster than real time, and hands your plugin the sound in pieces; your plugin turns it into the file's bytes, and OxiGuitar writes them. Your plugin never opens a file itself.
+A plugin can add formats to **File → Export Audio…**: the export dialog lists every plugin's audio exports in its **Format** list. An exporter of kind `audio` writes the score's sound to a file: OxiGuitar plays the score through the user's instruments, amps and mixer, faster than real time, and hands your plugin the sound in pieces; your plugin turns it into the file's bytes, and OxiGuitar writes them. Your plugin never opens a file itself.
 
 ## In the manifest
 
-List each exporter under `exporters`, with an `id`, the `name` of what it makes (the Format list shows "FLAC Audio", and so does the file dialog), the files' `extension` (lowercase, without the dot), its `kind`, `"audio"`, and, if it has choices of its own, its `options` (interface 1.11, below):
+List each exporter under `exporters`, with an `id`, the `name` of what it makes (the Format list shows "FLAC Audio", and so does the file dialog), the files' `extension` (lowercase, without the dot), its `kind`, `"audio"`, and, if it has choices of its own, its `options` (below):
 
 ```json
 "views": [
@@ -31,7 +31,7 @@ OxiGuitar writes the file under a temporary name and renames it at the end, so a
 
 Before the file dialog, OxiGuitar asks for the format and what to export: the whole song or the selected bars, at the written tempo or the practice speed, with or without the metronome. Each track plays with its sound, amp and mixer settings as they are. Two seconds follow the end, so the last notes ring out. The dialog starts with the format picked last.
 
-### The export's options (interface 1.11)
+### The export's options
 
 The file's own choices (bit depth, rate, bitrate, compression) are yours. Name one of your plugin's [views](ui.md) whose place is `export` as the exporter's `options`, and the export dialog shows it under the Format list while your format is picked:
 

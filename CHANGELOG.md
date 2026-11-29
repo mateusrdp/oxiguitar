@@ -4,6 +4,20 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-11-29
+
+### Changed
+
+- **Plugin interface 3.0** (#358, [ADR 0016](docs/adr/0016-interface-3.md); the SDK crates are at 3.0.0): one version of every message, type and table, with nothing kept for older plugins. The score version 2 is the only score (`oxiguitar_plugin::score`), with plain fields where it had extension lists; one `Read`, `Write`, `Tool` (with options), `Notify` (with a link), `Score` (with its revision) and `Selection`; an effect that follows the score gets its beats in `PrepareEffect`. A track section is a view of place `track`, with `plays` and `does_not_play`. New messages are appended to their enums, so the numbers before them never change, and a plugin answers a request it doesn't know as unreadable. **Plugins built for interface 2 no longer load**, and Tools → Plugins says they need updating; every plugin is released again for 3.0. The plugin guide, the template and the versions page say so.
+- What plugins kept in a score, in a `.oxg` file that OxiGuitar 0.24 wrote, is in interface 2's shape: OxiGuitar says another version wrote it and opens the score file without it.
+- The Guitar Pro round trip of the editor's random edits checks that the plugin loses nothing, now that every plugin gets the whole score.
+
+### Removed
+
+- The score version 1 and `score2`'s extension lists (`ScoreExt`, `MasterBarExt`, `BarExt`, `BeatExt`, `NoteExt`, `TrackExt`); `Request::Read2`, `Write2`, `Tool2`, `Ui`, `PrepareFollowing`; `Answer::Read2`, `Ui`; `HostRequest::Score2`, `Notify2`; `Event::Selection2`; the SDK's `FormatReader2`, `FormatWriter2`, `Tool::run_with`, `Effect::prepare_following`, `Ui::source` and `Host::score2`.
+- The manifest's `track_sections` and `replaces`, and the carry-over of a replaced plugin's settings, data folder and track settings.
+- The host's checks of a plugin's minor version, and plugin tables shorter than the host's.
+
 ## [0.24.0] - 2026-11-29
 
 ### Changed

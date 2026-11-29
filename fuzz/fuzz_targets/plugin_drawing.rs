@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Any answer a plugin could give with what it draws on the page
-//! (interface 1.8), as the core takes it: decoded, checked as the host
-//! checks it, and each drawing turned into a display list and drawn,
-//! small. A plugin's answer is untrusted bytes: refusing it is fine,
-//! crashing the window is not. Seeds: `fixtures/plugin/*.answer`.
+//! Any answer a plugin could give with what it draws on the page, as the core
+//! takes it: decoded, checked as the host checks it, and each drawing turned
+//! into a display list and drawn, small. A plugin's answer is untrusted bytes:
+//! refusing it is fine, crashing the window is not. Seeds:
+//! `fixtures/plugin/*.answer`.
 
 #![no_main]
 

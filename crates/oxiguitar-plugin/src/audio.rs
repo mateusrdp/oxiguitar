@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Instruments and effects (interface 1.3; docs/design/player.md).
+//! Instruments and effects (docs/design/player.md).
 //!
 //! An [`Instrument`] is prepared off the audio thread for the tracks it
 //! plays ([`Instrument::prepare`]): load its sounds then, and touch their
@@ -11,18 +11,16 @@
 //! tracks' sound into the buffers. An [`Effect`] works the same way on one
 //! track's buffers, after its instrument ([`Processor::process`]).
 //!
-//! An effect may also follow its track's settings while the song plays
-//! (interface 1.5): when the user changes them, [`Effect::update`] reads
-//! them off the audio thread into an [`Update`], and the audio thread hands
-//! that to the processor between two calls of `process`
-//! ([`Processor::apply`]). An effect that doesn't is prepared again the
-//! next time the song starts, as before 1.5.
+//! An effect may also follow its track's settings while the song plays: when
+//! the user changes them, [`Effect::update`] reads them off the audio thread
+//! into an [`Update`], and the audio thread hands that to the processor
+//! between two calls of `process` ([`Processor::apply`]). An effect that
+//! doesn't is prepared again the next time the song starts.
 //!
-//! An effect may follow the score, too (interface 1.8): one whose manifest
-//! entry says `"follows_score": true` is prepared with its track's marked
-//! beats as they will be played ([`Effect::prepare_following`],
-//! [`PlayedBeat`]), and every call tells it where the score is
-//! ([`Processor::process_at`]).
+//! An effect may follow the score, too: one whose manifest entry says
+//! `"follows_score": true` is prepared with its track's marked beats as they
+//! will be played ([`PrepareEffect::beats`], [`PlayedBeat`]), and every
+//! call tells it where the score is ([`Processor::process_at`]).
 //!
 //! On the audio thread, never allocate, lock, wait or make a system call:
 //! a device callback is a few milliseconds, and a late one is a click the
@@ -72,9 +70,9 @@ pub trait Keeper {
     fn keep(&self, instance: Instance) -> u64;
     /// Frees the instance `id`; false if there is none.
     fn release(&self, id: u64) -> bool;
-    /// Hands `update` to the effect instance `id`, which takes it before
-    /// its next `process` call (interface 1.5). False when there is no
-    /// such instance; the default keeps none.
+    /// Hands `update` to the effect instance `id`, which takes it before its
+    /// next `process` call. False when there is no such instance; the default
+    /// keeps none.
     fn update(&self, id: u64, update: Update) -> bool {
         let _ = (id, update);
         false
@@ -121,22 +119,11 @@ pub trait Instrument: Send + Sync {
 /// An effect the manifest declares under `effects`.
 pub trait Effect: Send + Sync {
     /// Gets ready to process the track `prepare.track` at `prepare.rate`.
+    /// For an effect whose manifest entry says `"follows_score": true`,
+    /// `prepare.beats` are the track's marked beats, each time the player
+    /// plays one, in time order, each with its notation and what plugins
+    /// keep on it; the host prepares the effect again when they change.
     fn prepare(&self, prepare: &PrepareEffect) -> Result<Box<dyn Processor>, Error>;
-
-    /// As [`Effect::prepare`], for an effect whose manifest entry says
-    /// `"follows_score": true` (interface 1.8): `beats` are the track's
-    /// marked beats, each time the player plays one, in time order, with
-    /// the marks each carries (the notation's, and what plugins keep on
-    /// beats). The host prepares the effect again when they change. By
-    /// default it is `prepare`.
-    fn prepare_following(
-        &self,
-        prepare: &PrepareEffect,
-        beats: &[PlayedBeat],
-    ) -> Result<Box<dyn Processor>, Error> {
-        let _ = beats;
-        self.prepare(prepare)
-    }
 
     /// The track's settings for this plugin changed while the song plays
     /// (`prepare.track.settings`; the rest is what the processor was
@@ -144,7 +131,7 @@ pub trait Effect: Send + Sync {
     /// the audio thread: read them and make what the
     /// processor needs to follow them, which it takes in
     /// [`Processor::apply`]. Do the slow work here (parsing, allocating,
-    /// computing coefficients), none of it there. Interface 1.5.
+    /// computing coefficients), none of it there.
     ///
     /// `Ok(None)`, the default: the processor can't follow these settings
     /// while it runs (a new model to load, say), and the host prepares the
@@ -186,24 +173,22 @@ pub trait Processor: Send {
         0
     }
 
-    /// As [`Processor::process`], told where the score is (interface 1.8):
-    /// `time` is the score's time at the first frame, in seconds at 100 %
-    /// speed (the clock of [`PlayedBeat`]), and `step` its seconds per
-    /// frame, 0 while the score isn't playing. The host calls this one; by
-    /// default it is `process`.
+    /// As [`Processor::process`], told where the score is: `time` is the
+    /// score's time at the first frame, in seconds at 100 % speed (the clock
+    /// of [`PlayedBeat`]), and `step` its seconds per frame, 0 while the score
+    /// isn't playing. The host calls this one; by default it is `process`.
     fn process_at(&mut self, left: &mut [f32], right: &mut [f32], time: f64, step: f64) {
         let _ = (time, step);
         self.process(left, right);
     }
 
-    /// Takes what [`Effect::update`] made of the track's new settings, on
-    /// the audio thread, between two calls of [`Processor::process`]
-    /// (interface 1.5). Move towards the new values over the next few
-    /// milliseconds rather than jumping, so the change makes no click.
-    /// Allocate and free nothing: take what you need out of `update`, or
-    /// swap your old values into it; the update is dropped off the audio
-    /// thread. The default ignores it (an effect whose `update` answers
-    /// `None` is never handed one).
+    /// Takes what [`Effect::update`] made of the track's new settings, on the
+    /// audio thread, between two calls of [`Processor::process`]. Move towards
+    /// the new values over the next few milliseconds rather than jumping, so
+    /// the change makes no click. Allocate and free nothing: take what you
+    /// need out of `update`, or swap your old values into it; the update is
+    /// dropped off the audio thread. The default ignores it (an effect whose
+    /// `update` answers `None` is never handed one).
     fn apply(&mut self, update: &mut Update) {
         let _ = update;
     }

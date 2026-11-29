@@ -67,18 +67,17 @@ pub use oxiguitar_plugin_api as api;
 pub const PACKED_FOLDERS: [&str; 2] = oxiguitar_plugin_api::oxp::FOLDERS;
 pub use oxiguitar_plugin_api::class::InstrumentClass;
 pub use oxiguitar_plugin_api::display;
-pub use oxiguitar_plugin_api::event::{Event, Playback, Position, Selection, Selection2};
+pub use oxiguitar_plugin_api::event::{Event, Playback, Position, Selection};
 pub use oxiguitar_plugin_api::message::{
     Advice, Availability, CORE_TOOLS, Clicked, DrawPlace, DrawTimes, Drawn, DrawnRun, Error,
-    ErrorKind, Level, LogEntry, Perform, PerformStaff, PlayedBar, PlayedNote, PluginFile,
-    PluginFileState, PluginFiles, PluginFolderKind, TextMeasure, ToolEntry, TrackInfo,
+    ErrorKind, Level, LogEntry, Perform, PerformStaff, PlayedBar, PlayedBeat, PlayedNote,
+    PluginFile, PluginFileState, PluginFiles, PluginFolderKind, TextMeasure, ToolEntry, TrackInfo,
 };
 pub use oxiguitar_plugin_api::score;
-pub use oxiguitar_plugin_api::score2;
 pub use oxiguitar_plugin_api::view::{Place, TrackView, Value};
 /// serde_json, as the SDK uses it: plugin settings and track sections'
 /// settings are its JSON objects, so a plugin needs no dependency of its
-/// own (interface 1.3).
+/// own.
 pub use serde_json;
 
 use std::sync::Arc;
@@ -131,60 +130,42 @@ pub trait Plugin: Send + Sync + 'static {
         let _ = event;
     }
 
-    /// The reader for the format `format` into the score version 2
-    /// (interface 1.2). When a plugin has both, this one is used.
-    fn reader2(&self, format: &str) -> Option<&dyn FormatReader2> {
-        let _ = format;
-        None
-    }
-
-    /// The writer for the format `format` from the score version 2
-    /// (interface 1.2). When a plugin has both, this one is used.
-    fn writer2(&self, format: &str) -> Option<&dyn FormatWriter2> {
-        let _ = format;
-        None
-    }
-
-    /// The tool `id` (an id from the manifest's `tools`; interface 1.2).
+    /// The tool `id` (an id from the manifest's `tools`).
     fn tool(&self, id: &str) -> Option<&dyn Tool> {
         let _ = id;
         None
     }
 
-    /// What draws on the page, for a manifest with `draws` (interface
-    /// 1.8).
+    /// What draws on the page, for a manifest with `draws`.
     fn drawer(&self) -> Option<&dyn Drawer> {
         None
     }
 
-    /// What plays the notes its own way, for a manifest with `performs`
-    /// (interface 1.8).
+    /// What plays the notes its own way, for a manifest with `performs`.
     fn performer(&self) -> Option<&dyn Performer> {
         None
     }
 
-    /// Its own UI, for a manifest with `views` (interface 1.15): its
-    /// `.slint` file and what its views' callbacks do.
+    /// Its own UI, for a manifest with `views`: its `.slint` file and what its
+    /// views' callbacks do.
     fn ui(&self) -> Option<&dyn Ui> {
         None
     }
 
-    /// The instrument `id` (an id from the manifest's `instruments`;
-    /// interface 1.3).
+    /// The instrument `id` (an id from the manifest's `instruments`).
     fn instrument(&self, id: &str) -> Option<&dyn audio::Instrument> {
         let _ = id;
         None
     }
 
-    /// The effect `id` (an id from the manifest's `effects`; interface
-    /// 1.3).
+    /// The effect `id` (an id from the manifest's `effects`).
     fn effect(&self, id: &str) -> Option<&dyn audio::Effect> {
         let _ = id;
         None
     }
 
     /// The audio exporter `id` (an id from the manifest's `exporters`, of
-    /// kind `audio`; interface 1.4).
+    /// kind `audio`).
     fn audio_exporter(&self, id: &str) -> Option<&dyn AudioExporter> {
         let _ = id;
         None
@@ -192,12 +173,12 @@ pub trait Plugin: Send + Sync + 'static {
 }
 
 /// An entry of File → Export that writes the score's sound to a file
-/// (interface 1.4, `exporters` of kind `audio`). The core renders the score
-/// through the player, faster than real time, and hands the sound over in
-/// pieces; the exporter turns it into the file's bytes, which the core
-/// writes. One export runs at a time, so an exporter keeps the one under
-/// way itself (behind a `Mutex`); the calls come from one thread, never
-/// the audio thread, so it may allocate.
+/// (`exporters` of kind `audio`). The core renders the score through the
+/// player, faster than real time, and hands the sound over in pieces; the
+/// exporter turns it into the file's bytes, which the core writes. One export
+/// runs at a time, so an exporter keeps the one under way itself (behind a
+/// `Mutex`); the calls come from one thread, never the audio thread, so it may
+/// allocate.
 pub trait AudioExporter: Send + Sync {
     /// A new export starts (dropping one left unfinished): the rate to
     /// render at, and the file's first bytes.
@@ -234,7 +215,7 @@ pub struct ExportEnd {
     pub start: Option<Vec<u8>>,
 }
 
-/// A plugin's folders (interface 1.3; [`Host::folders`]).
+/// A plugin's folders ([`Host::folders`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Folders {
     /// Its own data folder, kept until the user deletes it.
@@ -244,8 +225,7 @@ pub struct Folders {
     pub cache: std::path::PathBuf,
 }
 
-/// Where a shared folder of the plugin's is (interface 1.8;
-/// [`Host::folder`]).
+/// Where a shared folder of the plugin's is ([`Host::folder`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FolderPlaces {
     /// The one in the user's OxiGuitar folder, beside `plugins`: where the
@@ -263,51 +243,21 @@ impl FolderPlaces {
     }
 }
 
-/// Reads one file format into the score version 2 (interface 1.2).
-pub trait FormatReader2: Send + Sync {
-    /// Reads `data`, a whole file. Treat it as untrusted: a damaged file
-    /// gives an error saying where, never a panic (FMT-1).
-    fn read(&self, data: &[u8]) -> Result<Read2, Error>;
-}
-
-/// What a [`FormatReader2`] read.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Read2 {
-    /// The score.
-    pub score: score2::Score2,
-    /// What couldn't be carried over faithfully (FMT-2).
-    pub log: Vec<LogEntry>,
-}
-
-/// Writes the score version 2 in one file format (interface 1.2).
-pub trait FormatWriter2: Send + Sync {
-    /// Writes `score` as a whole file.
-    fn write(&self, score: &score2::Score2) -> Result<Written, Error>;
-}
-
-/// A Tools menu entry (interface 1.2). A tool that changes the score asks
-/// for it ([`Host::score2`]) and hands back its change ([`Host::apply`]),
-/// which the user can undo as one step.
+/// A tool: an entry of a menu, a shortcut, a button (the manifest's
+/// `tools`). A tool that changes the score asks for it ([`Host::score`])
+/// and hands back its change ([`Host::apply`]), which the user can undo as
+/// one step.
 pub trait Tool: Send + Sync {
-    /// Runs the tool, which the user picked in the Tools menu. Returns a
-    /// sentence for the footer about what it did (or an empty one).
-    fn run(&self) -> Result<String, Error>;
-
-    /// Runs the tool as told by `options` (interface 1.14): another plugin
-    /// asked ([`Host::run_tool`]), so it runs without asking the user. Only
-    /// for a tool whose manifest entry has an options schema; the host
-    /// hands over a JSON value as the plugin that asked sent it, so check
-    /// it. Refusing is the default.
-    fn run_with(&self, options: &serde_json::Value) -> Result<String, Error> {
-        let _ = options;
-        Err(Error::new(
-            ErrorKind::Unsupported,
-            "this tool runs only as from its menu",
-        ))
-    }
+    /// Runs the tool. Without `options` the user picked it, and it may ask
+    /// them in a view of its own; with `options`, another plugin asked
+    /// ([`Host::run_tool`]) and it runs as told, without asking: only a
+    /// tool whose manifest entry has an options schema gets them, as the
+    /// plugin that asked sent them, so check them. Returns a sentence for
+    /// the footer about what it did (or an empty one).
+    fn run(&self, options: Option<&serde_json::Value>) -> Result<String, Error>;
 }
 
-/// Draws on the page (interface 1.8), at the bars and beats that carry the
+/// Draws on the page, at the bars and beats that carry the
 /// plugin's data or marks: [`Request::Draw`]'s places. Asked each time the
 /// score is engraved and those places changed, so keep it quick and pure:
 /// the same places, the same drawings.
@@ -315,7 +265,7 @@ pub trait Drawer: Send + Sync {
     /// What to draw at each place: at most one [`Drawn`] a place (its
     /// `place` the index in `places`), in staff spaces, from the box's top
     /// left corner; none where nothing is drawn. `times` says when each
-    /// place and every bar are played (interface 1.13), for a drawing whose
+    /// place and every bar are played, for a drawing whose
     /// [`DrawnRun`] lasts as long as something it plays.
     fn draw(&self, places: &[DrawPlace], times: &DrawTimes) -> Result<Vec<Drawn>, Error>;
 
@@ -335,21 +285,13 @@ pub trait Drawer: Send + Sync {
     }
 }
 
-/// A plugin's own UI (interface 1.15; #346): one `.slint` file whose
-/// components the manifest's `views` place, which OxiGuitar compiles with
+/// A plugin's own UI (#346): the `.slint` file the manifest's `ui` names,
+/// whose components the manifest's `views` place, which OxiGuitar compiles with
 /// Slint's interpreter and shows with its own Slint, widgets and style.
 /// The plugin draws nothing itself and carries no widget code: it sets
 /// properties ([`Host::set_view`]) and is told of callbacks here. Every
 /// method is called off OxiGuitar's UI thread.
 pub trait Ui: Send + Sync {
-    /// The `.slint` file's text, for a plugin that asks for interface 1.15
-    /// (`include_str!("../ui/NAME.slint")`). From interface 1.16 the
-    /// manifest's `ui` names the file in the plugin's `.oxp` file instead,
-    /// and OxiGuitar never asks: the default, an empty text, is for that.
-    fn source(&self) -> String {
-        String::new()
-    }
-
     /// The view `view` was made (a window opened, a panel shown, the
     /// track dialog opened on `track`, the export dialog showing the
     /// exporter). Its properties are as last set; set any that depend on
@@ -371,7 +313,7 @@ pub trait Ui: Send + Sync {
     }
 }
 
-/// Plays the notes its own way (interface 1.8): given a track's notes as
+/// Plays the notes its own way: given a track's notes as
 /// the score gives them, gives them back as they should sound, changed,
 /// added or left out. Asked when the song is got ready to play or export
 /// and the notes changed, off the audio thread; keep it a pure function of
@@ -459,13 +401,6 @@ pub fn dispatch_kept(
 ) -> Result<Answer<'static>, Error> {
     match request {
         Request::Read { format, data } => {
-            if let Some(reader) = plugin.reader2(&format) {
-                let Read2 { score, log } = reader.read(data.as_slice())?;
-                return Ok(Answer::Read2 {
-                    score: Box::new(score),
-                    log,
-                });
-            }
             let reader = plugin
                 .reader(&format)
                 .ok_or_else(|| Error::not_found(format!("this plugin doesn't read {format:?}")))?;
@@ -476,39 +411,10 @@ pub fn dispatch_kept(
             })
         }
         Request::Write { format, score } => {
-            let Written { data, losses } = match plugin.writer(&format) {
-                Some(writer) => writer.write(&score)?,
-                None => writer2(plugin, &format)?.write(&score2::Score2::from_v1(*score))?,
-            };
-            Ok(Answer::Written {
-                data: Blob::owned(data),
-                losses,
-            })
-        }
-        Request::Write2 { format, score } => {
-            let Written { data, losses } =
-                match plugin.writer2(&format) {
-                    Some(writer) => writer.write(&score)?,
-                    None => {
-                        // A plugin with only a version-1 writer: what version 1
-                        // can't hold is lost, and said so.
-                        let writer = plugin.writer(&format).ok_or_else(|| {
-                            Error::not_found(format!("this plugin doesn't write {format:?}"))
-                        })?;
-                        let mut written = writer.write(&score.to_v1())?;
-                        written
-                            .losses
-                            .extend(score.extensions_used().into_iter().map(
-                                |(what, bar, count)| LogEntry {
-                                    level: Level::Warning,
-                                    message: format!("{what} is left out by this plugin"),
-                                    place: format!("bar {bar}"),
-                                    count: u32::try_from(count).unwrap_or(u32::MAX),
-                                },
-                            ));
-                        written
-                    }
-                };
+            let writer = plugin
+                .writer(&format)
+                .ok_or_else(|| Error::not_found(format!("this plugin doesn't write {format:?}")))?;
+            let Written { data, losses } = writer.write(&score)?;
             Ok(Answer::Written {
                 data: Blob::owned(data),
                 losses,
@@ -536,13 +442,21 @@ pub fn dispatch_kept(
                 .ok_or_else(|| Error::not_found("this plugin draws nothing"))?;
             Ok(Answer::Drawn(drawer.draw(&places, &times)?))
         }
-        Request::Tool { tool } => {
-            let tool = plugin
+        Request::Tool { tool, options } => {
+            let found = plugin
                 .tool(&tool)
                 .ok_or_else(|| Error::not_found(format!("this plugin has no tool {tool:?}")))?;
-            Ok(Answer::Report(tool.run()?))
+            let options: Option<serde_json::Value> = options
+                .map(|o| serde_json::from_str(&o))
+                .transpose()
+                .map_err(|e| {
+                    Error::new(
+                        ErrorKind::Invalid,
+                        format!("the options of {tool:?} aren't JSON: {e}"),
+                    )
+                })?;
+            Ok(Answer::Report(found.run(options.as_ref())?))
         }
-        Request::Ui => Ok(Answer::Ui(ui_of(plugin)?.source())),
         Request::ViewShown { view, track } => {
             ui_of(plugin)?.shown(&view, track.as_ref())?;
             Ok(Answer::Done)
@@ -558,18 +472,6 @@ pub fn dispatch_kept(
         Request::ViewClosed { view, accepted } => {
             ui_of(plugin)?.closed(&view, accepted)?;
             Ok(Answer::Done)
-        }
-        Request::Tool2 { tool, options } => {
-            let found = plugin
-                .tool(&tool)
-                .ok_or_else(|| Error::not_found(format!("this plugin has no tool {tool:?}")))?;
-            let options: serde_json::Value = serde_json::from_str(&options).map_err(|e| {
-                Error::new(
-                    ErrorKind::Invalid,
-                    format!("the options of {tool:?} aren't JSON: {e}"),
-                )
-            })?;
-            Ok(Answer::Report(found.run_with(&options)?))
         }
         Request::Probe { interface, id } => {
             let service = find_service(plugin, &interface, &id)?;
@@ -601,15 +503,6 @@ pub fn dispatch_kept(
                 Error::not_found(format!("this plugin has no effect {:?}", p.effect))
             })?;
             prepared(keeper, audio::Instance::Effect(effect.prepare(&p)?))
-        }
-        Request::PrepareFollowing(p) => {
-            let effect = plugin.effect(&p.prepare.effect).ok_or_else(|| {
-                Error::not_found(format!("this plugin has no effect {:?}", p.prepare.effect))
-            })?;
-            prepared(
-                keeper,
-                audio::Instance::Effect(effect.prepare_following(&p.prepare, &p.beats)?),
-            )
         }
         Request::Release { instance } => {
             if keeper.release(instance) {
@@ -688,12 +581,6 @@ fn prepared(
     }
 }
 
-fn writer2<'p>(plugin: &'p dyn Plugin, format: &str) -> Result<&'p dyn FormatWriter2, Error> {
-    plugin
-        .writer2(format)
-        .ok_or_else(|| Error::not_found(format!("this plugin doesn't write {format:?}")))
-}
-
 fn find_service<'p>(
     plugin: &'p dyn Plugin,
     interface: &str,
@@ -716,8 +603,8 @@ pub trait HostServices: Send + Sync {
     /// Answers one request.
     fn request(&self, request: HostRequest<'_>) -> Result<HostAnswer<'static>, Error>;
 
-    /// Where an audio device's callback has the core fill its buffers
-    /// (interface 1.3); none by default.
+    /// Where an audio device's callback has the core fill its buffers; none by
+    /// default.
     fn audio_out(&self) -> Option<glue::AudioOut> {
         None
     }
@@ -748,6 +635,7 @@ impl Host {
         let _ = self.0.request(HostRequest::Notify {
             level,
             text: text.into(),
+            link: None,
         });
     }
 
@@ -798,8 +686,7 @@ impl Host {
     }
 
     /// Shows a message in the footer with a link the user can click, which
-    /// opens `url` (an `https:` address) in the system's browser
-    /// (interface 1.3). As with [`Host::notify`], only warnings and errors
+    /// opens `url` (an `https:` address) in the system's browser As with [`Host::notify`], only warnings and errors
     /// are shown, and a message that can't be shown is dropped.
     pub fn notify_with_link(
         &self,
@@ -808,17 +695,17 @@ impl Host {
         link_text: impl Into<String>,
         url: impl Into<String>,
     ) {
-        let _ = self.0.request(HostRequest::Notify2 {
+        let _ = self.0.request(HostRequest::Notify {
             level,
             text: text.into(),
-            link: Link {
+            link: Some(Link {
                 text: link_text.into(),
                 url: url.into(),
-            },
+            }),
         });
     }
 
-    /// Asks the core to show the user advice (interface 1.4): a dialog
+    /// Asks the core to show the user advice: a dialog
     /// with `advice`'s title, text and links, shown once the window is up
     /// and one dialog at a time, with a "Don't show this again" box. What
     /// the user ticks is kept by the core, under the plugin's id and the
@@ -834,7 +721,7 @@ impl Host {
         }
     }
 
-    /// The plugin's own folders (interface 1.3): its data and cache
+    /// The plugin's own folders: its data and cache
     /// folders, created on first ask. Its shared folders are asked for by
     /// name, with [`Host::folder`].
     pub fn folders(&self) -> Result<Folders, Error> {
@@ -848,16 +735,16 @@ impl Host {
     }
 
     /// Where an audio device's callback has the core fill its buffers
-    /// (interface 1.3; `oxiguitar_plugin::api::audio_device`), or `None`
+    /// (`oxiguitar_plugin::api::audio_device`), or `None`
     /// from a host without it.
     pub fn audio_out(&self) -> Option<glue::AudioOut> {
         self.0.audio_out()
     }
 
-    /// The open score as it is engraved in the window now (interface 1.8):
+    /// The open score as it is engraved in the window now:
     /// every page's drawing, and where each beat is on it. `None` when no
     /// score is open. To put something on the page, give a beat a mark
-    /// ([`score2::BeatExt::Mark`]) and hand the score back
+    /// ([`score::BeatEffects::marks`]) and hand the score back
     /// ([`Host::apply`]).
     pub fn engraving(&self) -> Result<Option<api::message::Engraving>, Error> {
         match self.0.request(HostRequest::Engraving)? {
@@ -866,10 +753,9 @@ impl Host {
         }
     }
 
-    /// Where the shared folder `name` of the manifest's `folders` is
-    /// (interface 1.8): a folder of the plugin's own choosing beside
-    /// `plugins`, as `soundfonts` and `nam` are. The user's is created if
-    /// it is missing.
+    /// Where the shared folder `name` of the manifest's `folders` is: a folder
+    /// of the plugin's own choosing beside `plugins`, as `soundfonts` and
+    /// `nam` are. The user's is created if it is missing.
     pub fn folder(&self, name: &str) -> Result<FolderPlaces, Error> {
         match self.0.request(HostRequest::Folder {
             name: name.to_owned(),
@@ -882,19 +768,19 @@ impl Host {
         }
     }
 
-    /// Shows the view `view` (interface 1.15): opens its window, or brings
-    /// its panel's tab to the front.
+    /// Shows the view `view`: opens its window, or brings its panel's tab to
+    /// the front.
     pub fn show_view(&self, view: &str) -> Result<(), Error> {
         self.done(HostRequest::ShowView { view: view.into() })
     }
 
-    /// Closes the view's window (interface 1.15).
+    /// Closes the view's window.
     pub fn close_view(&self, view: &str) -> Result<(), Error> {
         self.done(HostRequest::CloseView { view: view.into() })
     }
 
     /// Sets properties of the view's component by their names in the
-    /// `.slint` file (interface 1.15). They are kept for when the view is
+    /// `.slint` file. They are kept for when the view is
     /// made again.
     pub fn set_view(&self, view: &str, properties: Vec<(String, Value)>) -> Result<(), Error> {
         self.done(HostRequest::SetView {
@@ -904,7 +790,7 @@ impl Host {
     }
 
     /// The track's settings for this plugin, as its track-dialog view
-    /// changed them (interface 1.15): kept for the track when the dialog
+    /// changed them: kept for the track when the dialog
     /// is accepted.
     pub fn set_track_settings(
         &self,
@@ -926,7 +812,7 @@ impl Host {
 
     /// Every plugin file OxiGuitar found in its plugin folders, usable or
     /// not, copies another file replaces included, and the user's plugin
-    /// folder (interface 1.15): for a plugin that manages the others.
+    /// folder: for a plugin that manages the others.
     pub fn plugin_files(&self) -> Result<PluginFiles, Error> {
         match self.0.request(HostRequest::PluginFiles)? {
             HostAnswer::PluginFiles(f) => Ok(f),
@@ -934,8 +820,7 @@ impl Host {
         }
     }
 
-    /// The folder the plugin's `.oxp` file was unpacked into (interface
-    /// 1.16; #347): its `manifest.json`, its library and its
+    /// The folder the plugin's `.oxp` file was unpacked into (#347): its `manifest.json`, its library and its
     /// [`PACKED_FOLDERS`] as packed, so `assets/model.bin` is
     /// `own_files()?.join("assets").join("model.bin")`. To read only:
     /// OxiGuitar unpacks the file again when it changes.
@@ -946,7 +831,7 @@ impl Host {
         }
     }
 
-    /// The open score's file (interface 1.13), as an absolute path; `None`
+    /// The open score's file, as an absolute path; `None`
     /// when no score is open or it was never saved. For paths kept relative
     /// to the score.
     pub fn score_file(&self) -> Result<Option<std::path::PathBuf>, Error> {
@@ -957,42 +842,32 @@ impl Host {
     }
 
     /// The caret or the selection in the open score as it is now (interface
-    /// 1.8); `None` when no score is open. What [`Event::Selection2`] tells
+    /// `None` when no score is open. What [`Event::Selection`] tells
     /// as it changes, for when the plugin needs it at once: a tool run
     /// before the caret ever moved.
-    pub fn selection(&self) -> Result<Option<Selection2>, Error> {
+    pub fn selection(&self) -> Result<Option<Selection>, Error> {
         match self.0.request(HostRequest::Selection)? {
             HostAnswer::Selection(selection) => Ok(selection),
             other => Err(unexpected(&other)),
         }
     }
 
-    /// The open score, or `None` when none is open: what a plugin asks for
-    /// after [`Event::ScoreOpened`] or [`Event::ScoreChanged`].
-    pub fn score(&self) -> Result<Option<score::Score>, Error> {
+    /// The open score with its revision, or `None` when none is open: what
+    /// a plugin asks for after [`Event::ScoreOpened`] or
+    /// [`Event::ScoreChanged`]. Keep the revision for [`Host::apply`].
+    pub fn score(&self) -> Result<Option<(u64, score::Score)>, Error> {
         match self.0.request(HostRequest::Score)? {
-            HostAnswer::Score(score) => Ok(score.map(|s| *s)),
-            other => Err(unexpected(&other)),
-        }
-    }
-}
-
-impl Host {
-    /// The open score, version 2, with its revision, or `None` when none is
-    /// open (interface 1.2). Keep the revision for [`Host::apply`].
-    pub fn score2(&self) -> Result<Option<(u64, score2::Score2)>, Error> {
-        match self.0.request(HostRequest::Score2)? {
-            HostAnswer::Score2 { revision, score } => Ok(score.map(|s| (revision, *s))),
+            HostAnswer::Score { revision, score } => Ok(score.map(|s| (revision, *s))),
             other => Err(unexpected(&other)),
         }
     }
 
-    /// Hands the core a changed score (interface 1.2), made from the score
-    /// of `revision` ([`Host::score2`]). The core records it as one change
+    /// Hands the core a changed score, made from the score
+    /// of `revision` ([`Host::score`]). The core records it as one change
     /// the user can undo, named `name` ("Transpose"), and shows it a moment
     /// later. If the score changed since `revision`, the change is refused
     /// with an error: ask for the score again and redo the change.
-    pub fn apply(&self, revision: u64, name: &str, score: score2::Score2) -> Result<(), Error> {
+    pub fn apply(&self, revision: u64, name: &str, score: score::Score) -> Result<(), Error> {
         match self.0.request(HostRequest::Apply {
             revision,
             name: name.into(),
@@ -1005,10 +880,10 @@ impl Host {
 }
 
 impl Host {
-    /// Where each character of `text` would be drawn on one line in the
-    /// core's `font` at `size` (interface 1.14): the left edge of each and,
-    /// last, the end, with the font's ascent and descent: for laying out
-    /// text a drawing puts on the page.
+    /// Where each character of `text` would be drawn on one line in the core's
+    /// `font` at `size`: the left edge of each and, last, the end, with the
+    /// font's ascent and descent: for laying out text a drawing puts on the
+    /// page.
     pub fn measure_text(
         &self,
         text: &str,
@@ -1025,7 +900,7 @@ impl Host {
         }
     }
 
-    /// Puts `text` on the system's clipboard (interface 1.14).
+    /// Puts `text` on the system's clipboard.
     pub fn copy(&self, text: &str) -> Result<(), Error> {
         match self.0.request(HostRequest::Copy { text: text.into() })? {
             HostAnswer::Done => Ok(()),
@@ -1034,7 +909,7 @@ impl Host {
     }
 
     /// Every tool there is, the core's ([`CORE_TOOLS`]) and every usable
-    /// plugin's (interface 1.14).
+    /// plugin's.
     pub fn tools(&self) -> Result<Vec<ToolEntry>, Error> {
         match self.0.request(HostRequest::Tools)? {
             HostAnswer::Tools(t) => Ok(t),
@@ -1043,7 +918,7 @@ impl Host {
     }
 
     /// Runs the tool `tool` of `owner` ([`CORE_TOOLS`] or a plugin's id)
-    /// as if the user had picked it (interface 1.14): with `options`, which
+    /// as if the user had picked it: with `options`, which
     /// its schema describes, as told; without, as from its menu, asking the
     /// user in its dialog if it has one. Returns its report once it has
     /// run. Don't call it from a tool's own `run`: the core runs one tool
@@ -1064,10 +939,10 @@ impl Host {
         }
     }
 
-    /// Moves the caret or the selection in the open score (interface 1.14),
+    /// Moves the caret or the selection in the open score,
     /// as the user would. An error when no score is open or it has no such
     /// place.
-    pub fn select(&self, selection: Selection2) -> Result<(), Error> {
+    pub fn select(&self, selection: Selection) -> Result<(), Error> {
         match self.0.request(HostRequest::Select(selection))? {
             HostAnswer::Done => Ok(()),
             other => Err(unexpected(&other)),
@@ -1088,15 +963,13 @@ impl HostServices for Detached {
     fn request(&self, request: HostRequest<'_>) -> Result<HostAnswer<'static>, Error> {
         match request {
             HostRequest::Notify { .. }
-            | HostRequest::Notify2 { .. }
             | HostRequest::SetSettings { .. }
             | HostRequest::Advise(_) => Ok(HostAnswer::Done),
             HostRequest::Engraving => Ok(HostAnswer::Engraving(None)),
             HostRequest::Selection => Ok(HostAnswer::Selection(None)),
             HostRequest::ScoreFile => Ok(HostAnswer::ScoreFile(None)),
             HostRequest::Settings => Ok(HostAnswer::Settings("{}".into())),
-            HostRequest::Score => Ok(HostAnswer::Score(None)),
-            HostRequest::Score2 => Ok(HostAnswer::Score2 {
+            HostRequest::Score => Ok(HostAnswer::Score {
                 revision: 0,
                 score: None,
             }),
@@ -1191,13 +1064,13 @@ pub fn check<P: Plugin>(manifest_json: &str, crate_version: &str) -> Vec<String>
         }
     };
     for f in &manifest.formats {
-        if f.read && plugin.reader(&f.id).is_none() && plugin.reader2(&f.id).is_none() {
+        if f.read && plugin.reader(&f.id).is_none() {
             out.push(format!(
                 "format {:?} is declared as read, but has no reader",
                 f.id
             ));
         }
-        if f.write && plugin.writer(&f.id).is_none() && plugin.writer2(&f.id).is_none() {
+        if f.write && plugin.writer(&f.id).is_none() {
             out.push(format!(
                 "format {:?} is declared as written, but has no writer",
                 f.id
@@ -1241,28 +1114,8 @@ pub fn check<P: Plugin>(manifest_json: &str, crate_version: &str) -> Vec<String>
             ));
         }
     }
-    for s in &manifest.track_sections {
-        // A track section is shown by the plugin's view of the same id;
-        // the section says which tracks it shows for.
-        if !manifest
-            .views
-            .iter()
-            .any(|v| v.id == s.id && v.place == oxiguitar_plugin_api::view::Place::Track)
-        {
-            out.push(format!(
-                "track section {:?} has no view of the same id whose place is \"track\" to show it",
-                s.id
-            ));
-        }
-    }
-    if !manifest.views.is_empty() {
-        match plugin.ui() {
-            None => out.push("views are declared, but the plugin has no `Ui`".into()),
-            Some(ui) if manifest.ui.is_none() && ui.source().trim().is_empty() => {
-                out.push("views are declared, but the manifest names no .slint file (`ui`)".into());
-            }
-            Some(_) => {}
-        }
+    if !manifest.views.is_empty() && plugin.ui().is_none() {
+        out.push("views are declared, but the plugin has no `Ui`".into());
     }
     if manifest.ui.is_some() && manifest.views.is_empty() {
         out.push("ui names a .slint file, but no views are declared".into());
@@ -1360,7 +1213,7 @@ macro_rules! export_plugin {
 
             /// The plugin's entry point (oxiguitar_plugin_api::ENTRY_SYMBOL).
             #[unsafe(no_mangle)]
-            pub extern "C" fn oxiguitar_plugin_v2() -> *const $crate::api::abi::PluginTableV1 {
+            pub extern "C" fn oxiguitar_plugin_v3() -> *const $crate::api::abi::PluginTable {
                 TABLE.get()
             }
         };
@@ -1415,7 +1268,7 @@ mod tests {
     }
 
     const ECHO: &str = r#"{
-        "interface": "2.0", "id": "test.echo", "name": "Echo", "version": "0.1.0",
+        "interface": "3.0", "id": "test.echo", "name": "Echo", "version": "0.1.0",
         "services": [{"interface": "echo", "id": "echo"}]
     }"#;
 
@@ -1474,25 +1327,24 @@ mod tests {
             vec!["service \"other\" of \"echo\" is declared, but not implemented"]
         );
         let (major, minor) = oxiguitar_plugin_api::INTERFACE;
-        let later = ECHO.replace("\"2.0\"", &format!("\"{major}.{}\"", minor + 1));
+        let later = ECHO.replace("\"3.0\"", &format!("\"{major}.{}\"", minor + 1));
         assert!(
             check::<Echo>(&later, "0.1.0")[0].contains(&format!("this SDK is {major}.{minor}"))
         );
-        // A plugin built for interface 1 is told it needs rebuilding.
-        let old = ECHO.replace("\"2.0\"", "\"1.16\"");
-        assert!(check::<Echo>(&old, "0.1.0")[0].contains("this SDK is 2.0"));
+        // A plugin built for interface 2 is told it needs rebuilding.
+        let old = ECHO.replace("\"3.0\"", "\"2.0\"");
+        assert!(check::<Echo>(&old, "0.1.0")[0].contains("this SDK is 3.0"));
     }
 
-    /// A plugin with a reader into the score version 2, a version-1 writer,
-    /// and a tool.
+    /// A plugin with a reader, a writer and a tool.
     struct Two;
 
     impl Plugin for Two {
         fn start(_host: Host) -> Result<Two, Error> {
             Ok(Two)
         }
-        fn reader2(&self, format: &str) -> Option<&dyn FormatReader2> {
-            (format == "two").then_some(self as &dyn FormatReader2)
+        fn reader(&self, format: &str) -> Option<&dyn FormatReader> {
+            (format == "two").then_some(self as &dyn FormatReader)
         }
         fn writer(&self, format: &str) -> Option<&dyn FormatWriter> {
             (format == "two").then_some(self as &dyn FormatWriter)
@@ -1502,10 +1354,10 @@ mod tests {
         }
     }
 
-    impl FormatReader2 for Two {
-        fn read(&self, _data: &[u8]) -> Result<Read2, Error> {
-            Ok(Read2 {
-                score: score2::Score2::default(),
+    impl FormatReader for Two {
+        fn read(&self, _data: &[u8]) -> Result<Read, Error> {
+            Ok(Read {
+                score: score::Score::default(),
                 log: Vec::new(),
             })
         }
@@ -1521,13 +1373,16 @@ mod tests {
     }
 
     impl Tool for Two {
-        fn run(&self) -> Result<String, Error> {
-            Ok("ran".into())
+        fn run(&self, options: Option<&serde_json::Value>) -> Result<String, Error> {
+            Ok(match options {
+                None => "ran".into(),
+                Some(o) => format!("ran with {o}"),
+            })
         }
     }
 
     #[test]
-    fn interface_1_2_reads_version_2_writes_either_and_runs_tools() {
+    fn reads_writes_and_runs_tools() {
         let two = Two;
         let read = dispatch(
             &two,
@@ -1537,37 +1392,12 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(matches!(read, Answer::Read2 { .. }));
-        let mut score = score2::Score2::default();
+        assert!(matches!(read, Answer::Read { .. }));
+        let mut score = score::Score::default();
         score.info.title = "T".into();
-        let mut bar = score2::Score2::from_v1(score::Score {
-            master_bars: vec![score::MasterBar {
-                time_signature: score::TimeSignature {
-                    numerator: 4,
-                    denominator: 4,
-                },
-                key_signature: score::KeySignature {
-                    fifths: 0,
-                    mode: score::KeyMode::Major,
-                },
-                repeat_start: false,
-                repeat_end: None,
-                alternate_endings: 0,
-                marker: None,
-                double_bar: false,
-                triplet_feel: score::TripletFeel::None,
-                tempo_changes: vec![],
-                directions: vec![],
-            }],
-            ..score::Score::default()
-        })
-        .master_bars
-        .remove(0);
-        bar.ext.push(score2::MasterBarExt::FreeTime);
-        score.master_bars.push(bar);
         let Answer::Written { data, losses } = dispatch(
             &two,
-            Request::Write2 {
+            Request::Write {
                 format: "two".into(),
                 score: Box::new(score),
             },
@@ -1576,18 +1406,35 @@ mod tests {
             panic!("a file")
         };
         assert_eq!(data.as_slice(), b"T");
-        assert_eq!(losses[0].message, "free time is left out by this plugin");
+        assert!(losses.is_empty());
+        let tool = |options: Option<&str>| {
+            dispatch(
+                &two,
+                Request::Tool {
+                    tool: "t".into(),
+                    options: options.map(Into::into),
+                },
+            )
+        };
+        assert_eq!(tool(None).unwrap(), Answer::Report("ran".into()));
         assert_eq!(
-            dispatch(&two, Request::Tool { tool: "t".into() }).unwrap(),
-            Answer::Report("ran".into())
+            tool(Some(r#"{"a":1}"#)).unwrap(),
+            Answer::Report(r#"ran with {"a":1}"#.into())
         );
+        assert_eq!(tool(Some("{")).unwrap_err().kind, ErrorKind::Invalid);
         assert_eq!(
-            dispatch(&two, Request::Tool { tool: "u".into() })
-                .unwrap_err()
-                .kind,
+            dispatch(
+                &two,
+                Request::Tool {
+                    tool: "u".into(),
+                    options: None
+                }
+            )
+            .unwrap_err()
+            .kind,
             ErrorKind::NotFound
         );
-        let manifest = r#"{"interface": "2.0", "id": "two", "name": "Two", "version": "0.1.0",
+        let manifest = r#"{"interface": "3.0", "id": "two", "name": "Two", "version": "0.1.0",
             "formats": [{"id": "two", "name": "Two", "extensions": ["two"], "read": true,
             "signatures": [{"at": 0, "text": "TWO"}]}]}"#;
         assert!(check::<Two>(manifest, "0.1.0").is_empty());
@@ -1613,7 +1460,7 @@ mod tests {
         assert_eq!(dispatch(&counter, event), Ok(Answer::Done));
         assert_eq!(counter.0.load(std::sync::atomic::Ordering::Relaxed), 10);
         let manifest = r#"{
-            "interface": "2.0", "id": "test.counter", "name": "Counter", "version": "0.1.0",
+            "interface": "3.0", "id": "test.counter", "name": "Counter", "version": "0.1.0",
             "events": ["score"]
         }"#;
         assert_eq!(check::<Counter>(manifest, "0.1.0"), Vec::<String>::new());
@@ -1638,33 +1485,32 @@ mod tests {
         }
     }
 
-    /// A track section is a view's; one without the view, or a manifest
-    /// that still declares tabs or a settings window, is told so.
+    /// A track section is a view whose place is `track`, naming the tracks
+    /// it shows for; a manifest with keys of earlier interfaces is told so.
     #[test]
-    fn a_track_section_is_shown_by_its_view() {
+    fn a_track_section_is_a_view() {
         let manifest = r#"{
-            "interface": "2.0", "id": "test.amp", "name": "Amp", "version": "0.1.0",
+            "interface": "3.0", "id": "test.amp", "name": "Amp", "version": "0.1.0",
             "ui": "ui/amp.slint",
-            "track_sections": [{"id": "amp", "title": "Amp", "plays": ["fretted"]}],
-            "views": [{"id": "amp", "component": "AmpSection", "place": "track", "title": "Amp"}]
+            "views": [{"id": "amp", "component": "AmpSection", "place": "track", "title": "Amp",
+                "plays": ["fretted"]}]
         }"#;
         assert_eq!(check::<Amp>(manifest, "0.1.0"), Vec::<String>::new());
-        let old = manifest
-            .replace(
-                "\"track_sections\"",
-                "\"settings_window\": true, \"tabs\": [], \"track_sections\"",
-            )
-            .replace(
-                "\"plays\": [\"fretted\"]}",
-                "\"plays\": [\"fretted\"]}, {\"id\": \"cab\", \"title\": \"Cab\"}",
-            );
+        let old = manifest.replace(
+            "\"views\"",
+            "\"track_sections\": [{\"id\": \"amp\", \"title\": \"Amp\"}], \"replaces\": [\"a.b\"], \"views\"",
+        );
         assert_eq!(
             check::<Amp>(&old, "0.1.0"),
             vec![
-                "the manifest key \"settings_window\" is unknown",
-                "the manifest key \"tabs\" is unknown",
-                "track section \"cab\" has no view of the same id whose place is \"track\" to show it",
+                "the manifest key \"replaces\" is unknown",
+                "the manifest key \"track_sections\" is unknown",
             ]
+        );
+        let no_ui = manifest.replace("\"ui\": \"ui/amp.slint\",", "");
+        assert_eq!(
+            check::<Amp>(&no_ui, "0.1.0"),
+            vec!["views need the .slint file they are in: the manifest's ui"]
         );
     }
 

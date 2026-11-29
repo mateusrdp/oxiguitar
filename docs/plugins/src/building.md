@@ -95,4 +95,4 @@ You can use the scripts without the workflows: oxiguitar-packages' `scripts/plug
 - Raise the version in both `Cargo.toml` and `manifest.json` (the official plugins' Release button, in oxiguitar-packages, does it for them).
 - Run the contract suite on each system's file, not only on yours (the workflow does).
 - Try the file in OxiGuitar on at least one system ([Testing](testing.md)).
-- Say in your README what the plugin does, which OxiGuitar it needs (0.2 or later for interface 1.1), what it downloads or sends anywhere (ideally nothing), and where to report its bugs.
+- Say in your README what the plugin does, which OxiGuitar it needs (0.25 or later for interface 3.0), what it downloads or sends anywhere (ideally nothing), and where to report its bugs.

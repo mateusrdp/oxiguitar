@@ -19,19 +19,18 @@
 //! plugin is caught here and answered as [`Status::PANICKED`]; it never
 //! unwinds into the host.
 //!
-//! The audio thread's side (interface 1.3): a prepared instrument or
-//! effect is a `Box` the glue hands the host as a number (its address),
-//! and the host's `render` and `process` calls name it. The host's side of
-//! the contract (`oxiguitar_plugin_api::realtime`): it names only
-//! instances this plugin made and hasn't released, never one instance from
-//! two threads at once, and releases one only once it is no longer
-//! rendered and no update for it is under way. An update (interface 1.5)
-//! may come while the audio thread runs the instance: the glue leaves it
-//! in the instance's mailbox (`Mailbox`), which the audio thread empties before
-//! its next `process`, so only the audio thread ever touches the
+//! The audio thread's side: a prepared instrument or effect is a `Box` the glue
+//! hands the host as a number (its address), and the host's `render` and
+//! `process` calls name it. The host's side of the contract
+//! (`oxiguitar_plugin_api::realtime`): it names only instances this plugin made
+//! and hasn't released, never one instance from two threads at once, and
+//! releases one only once it is no longer rendered and no update for it is
+//! under way. An update may come while the audio thread runs the instance: the
+//! glue leaves it in the instance's mailbox (`Mailbox`), which the audio thread
+//! empties before its next `process`, so only the audio thread ever touches the
 //! processor. The glue also counts the plugin's allocations made while it
-//! renders ([`Counting`], the global allocator `export_plugin!` installs),
-//! for the contract suite.
+//! renders ([`Counting`], the global allocator `export_plugin!` installs), for
+//! the contract suite.
 
 #![allow(unsafe_code)]
 
@@ -44,14 +43,14 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use oxiguitar_plugin_api::abi::{
-    HOST_TABLE_V1_0_SIZE, HOST_TABLE_V1_SIZE, HostTableV1, PLUGIN_TABLE_V1_SIZE, PluginTableV1,
-    REALTIME_TABLE_V1_SIZE, RawBytes, RawSink, Status,
+    HOST_TABLE_SIZE, HostTable, PLUGIN_TABLE_SIZE, PluginTable, REALTIME_TABLE_SIZE, RawBytes,
+    RawSink, Status,
 };
 use oxiguitar_plugin_api::message::{
     Error, ErrorKind, HostAnswer, HostRequest, Request, decode, encode, outcome,
 };
 use oxiguitar_plugin_api::realtime::{
-    HostRender, PitchPoint, ProcessCall, RealtimeTableV1, RenderCall, RtEvent,
+    HostRender, PitchPoint, ProcessCall, RealtimeTable, RenderCall, RtEvent,
 };
 
 use crate::audio::{Instance, Keeper, Piece, Update};
@@ -64,16 +63,16 @@ static PLUGIN: OnceLock<Box<dyn Plugin>> = OnceLock::new();
 
 /// A plugin's table, as `export_plugin!` stores it in a `static`.
 #[derive(Debug)]
-pub struct Table(PluginTableV1);
+pub struct Table(PluginTable);
 
 /// The audio thread's functions, the same for every plugin.
-struct Realtime(RealtimeTableV1);
+struct Realtime(RealtimeTable);
 
 // SAFETY: a table of function pointers and its size, never written.
 unsafe impl Sync for Realtime {}
 
-static REALTIME: Realtime = Realtime(RealtimeTableV1 {
-    size: REALTIME_TABLE_V1_SIZE,
+static REALTIME: Realtime = Realtime(RealtimeTable {
+    size: REALTIME_TABLE_SIZE,
     render,
     process,
     allocations,
@@ -87,15 +86,15 @@ unsafe impl Sync for Table {}
 
 impl Table {
     /// The table's address, which the entry symbol returns.
-    pub fn get(&'static self) -> *const PluginTableV1 {
+    pub fn get(&'static self) -> *const PluginTable {
         &self.0
     }
 }
 
 /// The table of the plugin `P`, whose manifest section holds `manifest`.
 pub const fn table<P: Plugin>(manifest: &'static [u8]) -> Table {
-    Table(PluginTableV1 {
-        size: PLUGIN_TABLE_V1_SIZE,
+    Table(PluginTable {
+        size: PLUGIN_TABLE_SIZE,
         interface_minor: oxiguitar_plugin_api::INTERFACE.1,
         manifest: RawBytes::of(manifest),
         start: start::<P>,
@@ -104,19 +103,19 @@ pub const fn table<P: Plugin>(manifest: &'static [u8]) -> Table {
     })
 }
 
-/// `PluginTableV1::start`: builds the plugin.
+/// `PluginTable::start`: builds the plugin.
 ///
 /// # Safety
 ///
 /// `host` is null or points to a host table that stays valid until the
 /// process ends; `answer` is null or points to a sink valid for this call.
-unsafe extern "C" fn start<P: Plugin>(host: *const HostTableV1, answer: *mut RawSink) -> Status {
+unsafe extern "C" fn start<P: Plugin>(host: *const HostTable, answer: *mut RawSink) -> Status {
     // SAFETY: `answer` is null or valid for this call (this function's
     // contract); `Sink` checks for null.
     let sink = unsafe { Sink::new(answer) };
     // SAFETY: `host` is null or valid until the process ends (this
-    // function's contract); `HostTable::new` checks for null and size.
-    let host = match unsafe { HostTable::new(host) } {
+    // function's contract); `HostLink::new` checks for null and size.
+    let host = match unsafe { HostLink::new(host) } {
         Ok(h) => h,
         Err(e) => return sink.error(&e),
     };
@@ -133,7 +132,7 @@ unsafe extern "C" fn start<P: Plugin>(host: *const HostTableV1, answer: *mut Raw
     }
 }
 
-/// `PluginTableV1::call`: answers one request.
+/// `PluginTable::call`: answers one request.
 ///
 /// # Safety
 ///
@@ -240,27 +239,27 @@ impl Sink {
 }
 
 /// The host's table, as the plugin's [`Host`] reaches it.
-struct HostTable {
+struct HostLink {
     ctx: *const c_void,
     call: unsafe extern "C" fn(*const c_void, RawBytes, *mut RawSink) -> Status,
-    /// The host's `render`, for audio devices (interface 1.3).
+    /// The host's `render`, for audio devices.
     render: Option<HostRender>,
 }
 
 // SAFETY: the host's table and its `ctx` may be used from any thread, at
 // once, until the process ends (`oxiguitar_plugin_api::abi`'s contract).
-unsafe impl Send for HostTable {}
+unsafe impl Send for HostLink {}
 // SAFETY: as for `Send`.
-unsafe impl Sync for HostTable {}
+unsafe impl Sync for HostLink {}
 
-impl HostTable {
+impl HostLink {
     /// Copies what this version uses out of the host's table.
     ///
     /// # Safety
     ///
     /// `table` is null or points to a host table valid until the process
     /// ends, of at least the size its own first field gives.
-    unsafe fn new(table: *const HostTableV1) -> Result<HostTable, Error> {
+    unsafe fn new(table: *const HostTable) -> Result<HostLink, Error> {
         if table.is_null() {
             return Err(Error::new(ErrorKind::Failed, "the host gave no table"));
         }
@@ -268,23 +267,21 @@ impl HostTable {
         // `size` is the first field of a `repr(C)` table, present in every
         // version, and is read alone, before anything else is.
         let size = unsafe { (*table).size };
-        if size < HOST_TABLE_V1_0_SIZE {
+        if size != HOST_TABLE_SIZE {
             return Err(Error::new(
                 ErrorKind::Unsupported,
-                format!("the host's table is {size} bytes, older than interface 1.0's"),
+                format!(
+                    "the host's table is {size} bytes, not this interface's {HOST_TABLE_SIZE}: the plugin is built for another major version"
+                ),
             ));
         }
-        // SAFETY: the table holds at least interface 1.0's fields, checked
-        // just above, and `ctx` and `call` are among them.
-        let (ctx, call) = unsafe { ((*table).ctx, (*table).call) };
-        // SAFETY: `render` is read only from a table that holds it (its
-        // size covers the whole of this version's table).
-        let render = (size >= HOST_TABLE_V1_SIZE).then(|| unsafe { (*table).render });
-        Ok(HostTable { ctx, call, render })
+        // SAFETY: the table is this version's, checked just above.
+        let (ctx, call, render) = unsafe { ((*table).ctx, (*table).call, Some((*table).render)) };
+        Ok(HostLink { ctx, call, render })
     }
 }
 
-impl HostServices for HostTable {
+impl HostServices for HostLink {
     fn audio_out(&self) -> Option<AudioOut> {
         self.render.map(|render| AudioOut {
             ctx: self.ctx,
@@ -300,7 +297,7 @@ impl HostServices for HostTable {
             write: collect,
         };
         // SAFETY: the host's `call` and `ctx` are valid until the process
-        // ends (`HostTable::new`). `bytes` and `sink` (with `answer`, which
+        // ends (`HostLink::new`). `bytes` and `sink` (with `answer`, which
         // `collect` writes through `ctx`) live until after the call
         // returns, and nothing else touches `answer` meanwhile.
         let status = unsafe { (self.call)(self.ctx, RawBytes::of(&bytes), &raw mut sink) };
@@ -318,7 +315,7 @@ impl HostServices for HostTable {
 /// `ctx` points to a `Vec<u8>` no one else uses during the call, and
 /// `bytes` is valid for the call.
 unsafe extern "C" fn collect(ctx: *mut c_void, bytes: RawBytes) {
-    // SAFETY: `ctx` is the `Vec<u8>` `HostTable::request` set up, alive and
+    // SAFETY: `ctx` is the `Vec<u8>` `HostLink::request` set up, alive and
     // otherwise untouched for the call (this function's contract).
     let answer = unsafe { &mut *ctx.cast::<Vec<u8>>() };
     // SAFETY: `bytes` is valid for this call (this function's contract).
@@ -326,7 +323,7 @@ unsafe extern "C" fn collect(ctx: *mut c_void, bytes: RawBytes) {
 }
 
 /// An instance as the host holds it: what the audio thread uses, and the
-/// updates waiting for it (interface 1.5).
+/// updates waiting for it.
 struct Held {
     /// Whether it is an effect's (never changes).
     effect: bool,
@@ -350,8 +347,8 @@ struct Audio {
 const SPENT: usize = 4;
 
 /// Where updates wait for the audio thread, and where it leaves them once
-/// done, to be freed off it (interface 1.5). Lock-free: the audio thread
-/// only swaps and stores pointers, never allocating or freeing.
+/// done, to be freed off it. Lock-free: the audio thread only swaps and stores
+/// pointers, never allocating or freeing.
 struct Mailbox {
     /// The newest update not yet taken (a leaked `Box<Update>`), or null.
     next: AtomicPtr<Update>,
@@ -480,7 +477,7 @@ impl Keeper for Boxes {
 /// 64 tracks. Further buffers are left silent.
 pub const MAX_BUFFERS: usize = 128;
 
-/// `RealtimeTableV1::render`.
+/// `RealtimeTable::render`.
 ///
 /// # Safety
 ///
@@ -551,7 +548,7 @@ unsafe extern "C" fn render(instance: u64, call: *const RenderCall) -> Status {
     }
 }
 
-/// `RealtimeTableV1::process`.
+/// `RealtimeTable::process`.
 ///
 /// # Safety
 ///
@@ -596,7 +593,7 @@ unsafe extern "C" fn process(instance: u64, call: *const ProcessCall) -> Status 
             std::slice::from_raw_parts_mut(r, frames),
         )
     };
-    // An update waiting (interface 1.5) is taken between two calls: here,
+    // An update waiting is taken between two calls: here,
     // before this one's frames.
     let ok = rendering(|| {
         catch_unwind(AssertUnwindSafe(|| {
@@ -613,7 +610,7 @@ unsafe extern "C" fn process(instance: u64, call: *const ProcessCall) -> Status 
     }
 }
 
-/// `RealtimeTableV1::allocations`.
+/// `RealtimeTable::allocations`.
 unsafe extern "C" fn allocations() -> u64 {
     if COUNTING.load(Ordering::Relaxed) {
         ALLOCATIONS.load(Ordering::Relaxed)
@@ -696,8 +693,8 @@ unsafe impl GlobalAlloc for Counting {
     }
 }
 
-/// Where an audio device sends the core its buffers to fill (interface
-/// 1.3): the host's `render`, from the device's callback.
+/// Where an audio device sends the core its buffers to fill: the host's
+/// `render`, from the device's callback.
 #[derive(Clone, Copy, Debug)]
 pub struct AudioOut {
     ctx: *const c_void,

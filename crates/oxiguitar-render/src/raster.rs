@@ -252,8 +252,8 @@ fn color(c: Rgba) -> tiny_skia::Color {
     tiny_skia::Color::from_rgba8(c.r, c.g, c.b, c.a)
 }
 
-/// A plugin's picture (interface 1.14), scaled to fill `rect`. Pixels that
-/// don't make a whole image are left undrawn (the host checks them).
+/// A plugin's picture, scaled to fill `rect`. Pixels that don't make a whole
+/// image are left undrawn (the host checks them).
 fn draw_image(
     pixmap: &mut Pixmap,
     rect: oxiguitar_display::Rect,

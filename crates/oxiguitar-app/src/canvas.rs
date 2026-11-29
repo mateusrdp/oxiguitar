@@ -23,7 +23,7 @@ pub(crate) const PAGE_GAP: f32 = 18.0;
 /// The engraved sheets and where each sits in canvas space.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Sheets {
-    /// Shared with what plugins read of the engraving (interface 1.8).
+    /// Shared with what plugins read of the engraving.
     pub(crate) lists: Arc<Vec<DisplayList>>,
     pub(crate) rects: Vec<Rect>,
 }
