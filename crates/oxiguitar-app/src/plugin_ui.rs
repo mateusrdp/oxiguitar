@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Plugins' own UI in Slint (plugin interface 1.15; #346): each plugin's
+//! Plugins' own UI in Slint (#346): each plugin's
 //! `.slint` file, compiled with Slint's interpreter and shown with the
 //! window's own Slint, widgets and style. The core draws nothing of its
 //! own in a plugin's views; it only puts them where the manifest says.
@@ -140,8 +140,10 @@ pub(crate) fn spec_of(id: &ViewId) -> Option<(String, Place)> {
     })
 }
 
-/// Compiles a plugin's `.slint` file with the window's style.
-fn compile(source: oxiguitar_host::UiSource) -> Result<CompilationResult, String> {
+/// Compiles a plugin's `.slint` file with the window's style: a file in the
+/// folder the plugin was unpacked in, which finds its imports and pictures
+/// beside it.
+fn compile(file: PathBuf) -> Result<CompilationResult, String> {
     let mut compiler = slint_interpreter::Compiler::default();
     compiler.set_style(STYLE.into());
     // Every exported component, not only windows: panels, track sections
@@ -149,14 +151,7 @@ fn compile(source: oxiguitar_host::UiSource) -> Result<CompilationResult, String
     compiler
         .compiler_configuration(i_slint_core::InternalToken)
         .components_to_generate = i_slint_compiler::ComponentSelection::AllExported;
-    // A file in the folder the plugin was unpacked in (interface 1.16)
-    // finds its imports and pictures beside it.
-    let result = match source {
-        oxiguitar_host::UiSource::Text(text) => {
-            spin_on(compiler.build_from_source(text, PathBuf::from("plugin.slint")))
-        }
-        oxiguitar_host::UiSource::File(file) => spin_on(compiler.build_from_path(file)),
-    };
+    let result = spin_on(compiler.build_from_path(file));
     let errors: Vec<String> = result
         .diagnostics()
         .filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error)
@@ -220,7 +215,7 @@ fn when_compiled(plugin: &str, then: impl FnOnce() + 'static) {
             if matches!(next, Next::Ask) {
                 let plugin = plugin.to_owned();
                 send(move |plugins| {
-                    let source = plugins.ui_source(&plugin);
+                    let source = plugins.ui_file(&plugin);
                     let _ = slint::invoke_from_event_loop(move || compiled(&plugin, source));
                 });
             }
@@ -229,10 +224,7 @@ fn when_compiled(plugin: &str, then: impl FnOnce() + 'static) {
 }
 
 /// `plugin`'s `.slint` file came: compiled, then what waited runs.
-fn compiled(
-    plugin: &str,
-    source: Result<oxiguitar_host::UiSource, oxiguitar_host::api::message::Error>,
-) {
+fn compiled(plugin: &str, source: Result<PathBuf, oxiguitar_host::api::message::Error>) {
     let result = source.map_err(|e| e.message).and_then(compile).map(Rc::new);
     if let Err(why) = &result {
         say(
@@ -656,24 +648,27 @@ mod tests {
 
     #[test]
     fn a_plugin_s_file_compiles_with_the_window_s_style_or_says_where_it_is_wrong() {
-        use oxiguitar_host::UiSource;
-        let ok = compile(UiSource::Text(
+        let dir = std::env::temp_dir().join(format!("oxiguitar-ui-style-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("panel.slint");
+        std::fs::write(
+            &file,
             r#"import { Button } from "std-widgets.slint";
             export component Panel { in property <string> name; callback pressed(int);
-                Button { text: name; clicked => { pressed(1); } } }"#
-                .into(),
-        ))
+                Button { text: name; clicked => { pressed(1); } } }"#,
+        )
         .unwrap();
+        let ok = compile(file.clone()).unwrap();
         let def = ok.component("Panel").unwrap();
         assert_eq!(def.callbacks().collect::<Vec<_>>(), ["pressed"]);
-        let wrong =
-            compile(UiSource::Text("export component Panel { Nope { } }".into())).unwrap_err();
+        std::fs::write(&file, "export component Panel { Nope { } }").unwrap();
+        let wrong = compile(file).unwrap_err();
         assert!(wrong.starts_with("line 1, column"), "{wrong}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_plugin_s_file_on_disk_imports_what_is_beside_it() {
-        use oxiguitar_host::UiSource;
         let dir = std::env::temp_dir().join(format!("oxiguitar-ui-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("ui")).unwrap();
         std::fs::write(
@@ -687,7 +682,7 @@ mod tests {
             export component Panel { in property <string> said; Part { said: said; } }"#,
         )
         .unwrap();
-        let ok = compile(UiSource::File(dir.join("ui/main.slint"))).unwrap();
+        let ok = compile(dir.join("ui/main.slint")).unwrap();
         assert!(ok.component("Panel").is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }

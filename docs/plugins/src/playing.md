@@ -1,6 +1,6 @@
 # Playing the notes your own way
 
-Since interface 1.8 a plugin can change how the notes sound: given each track's notes as the score gives them, it gives them back as they should be played, changed, added or left out. A strumming pattern, a humanizer, a plugin that plays its own marks (a swell, a tremolo, an ornament the core doesn't know) all work this way, and the core knows nothing of any of them.
+A plugin can change how the notes sound: given each track's notes as the score gives them, it gives them back as they should be played, changed, added or left out. A strumming pattern, a humanizer, a plugin that plays its own marks (a swell, a tremolo, an ornament the core doesn't know) all work this way, and the core knows nothing of any of them.
 
 ## In the manifest
 

@@ -6,8 +6,8 @@
 //! `crate::drums`).
 //!
 //! A field added here doesn't compile in `wire.rs` until someone decides how
-//! it crosses the plugin interface (a variant at the end of the matching
-//! `score2` extension list, never a change to version 1), and every format
+//! it crosses the plugin interface (a field of the matching type in the
+//! plugin API's `score` module, which is a new major interface), and every format
 //! plugin's writer then decides whether its format can hold it; what one
 //! can't is kept in the `.oxg` file beside the score if the user says so.
 //! Edits to it go through `oxiguitar-edit`'s commands, so undo works.
@@ -64,9 +64,9 @@ pub struct Note {
     /// the sounding pitch plus the staff's transposition).
     pub spelling: Option<Spelling>,
     /// What plugins keep on it, by plugin id: a JSON object as text each,
-    /// opaque to the core (plugin interface 1.8). It goes where the note goes
-    /// (edits, copies, undo) and is saved beside the score (`FILE.oxg`),
-    /// since no score format holds it.
+    /// opaque to the core. It goes where the note goes (edits, copies, undo)
+    /// and is saved beside the score (`FILE.oxg`), since no score format holds
+    /// it.
     pub plugins: std::collections::BTreeMap<String, String>,
 }
 

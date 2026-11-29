@@ -3,7 +3,7 @@
 
 //! Audio export (PLAY-7, M4 slice 7): the score played through the engine
 //! as a device would play it, as fast as it can, its sound handed to an
-//! exporter plugin (plugin interface 1.4, `exporters` of kind `audio`), and
+//! exporter plugin (`exporters` of kind `audio`), and
 //! the bytes the plugin makes written to the file.
 //!
 //! The file is written under a temporary name beside the one asked for

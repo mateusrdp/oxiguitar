@@ -734,7 +734,7 @@ fn single(p: &Painter<'_>, list: &mut DisplayList, m: &Mark<'_>, g: &Geometry<'_
             p.glyph(list, gl, x, lane.base - 0.2 * sp, Paint::Ink);
             x += p.width(gl) + 0.4 * sp;
         }
-        // What plugins draw at the beat (plugin interface 1.8).
+        // What plugins draw at the beat.
         for mark in b.effects.marks.values() {
             put(mark, &mut x, list);
         }

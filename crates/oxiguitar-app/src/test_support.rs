@@ -63,12 +63,8 @@ impl oxiguitar_host::Core for Recorder {
         }
     }
 
-    fn score(&self) -> Option<oxiguitar_host::api::score::Score> {
+    fn score(&self) -> Option<(u64, oxiguitar_host::api::score::Score)> {
         self.open.wire()
-    }
-
-    fn score2(&self) -> Option<(u64, oxiguitar_host::api::score2::Score2)> {
-        self.open.wire2()
     }
 
     fn apply(
@@ -76,7 +72,7 @@ impl oxiguitar_host::Core for Recorder {
         plugin: &str,
         revision: u64,
         name: String,
-        score: oxiguitar_host::api::score2::Score2,
+        score: oxiguitar_host::api::score::Score,
     ) -> Result<(), String> {
         self.open.apply(plugin, revision, name, score, None)
     }

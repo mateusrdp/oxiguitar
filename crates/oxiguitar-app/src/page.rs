@@ -43,7 +43,7 @@ pub(crate) fn page_pressed(app: &Shared, x: f32, y: f32, shift: bool) {
 }
 
 /// Tells a plugin the user clicked what it drew at (`x`, `y`) of the page
-/// view, if anything (interface 1.8). Returns whether there was a drawing.
+/// view, if anything. Returns whether there was a drawing.
 pub(crate) fn drawing_clicked(app: &Shared, x: f32, y: f32, double: bool) -> bool {
     let Some((sheet, sx, sy)) = on_sheet(app, x, y) else {
         return false;
@@ -128,10 +128,7 @@ pub(crate) fn caret_moved(app: &Shared) {
     sync_caret(app, true);
     follow_voice(app);
     let s = app.borrow();
-    s.worker.send(Request::Selection(
-        s.editing.for_plugins(),
-        s.editing.for_plugins2(),
-    ));
+    s.worker.send(Request::Selection(s.editing.for_plugins()));
 }
 
 /// Multivoice on or off (Ctrl + M, the palette's button): every voice in

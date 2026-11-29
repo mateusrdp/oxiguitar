@@ -328,8 +328,8 @@ pub enum Item {
         stroke: Option<(f32, Paint)>,
     },
     /// A picture: `columns` × `rows` pixels, premultiplied RGBA, scaled to
-    /// fill `rect`. Only a plugin's canvas or surface holds one (interface
-    /// 1.14); the engraver draws none.
+    /// fill `rect`. Only a plugin's canvas or surface holds one; the engraver
+    /// draws none.
     Image {
         /// Where.
         rect: Rect,

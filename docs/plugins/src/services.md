@@ -62,7 +62,7 @@ let name = host.call_service("note-names", "name", &[61, 0])?;  // "C♯4"
 
 A plugin may call only the interfaces it `requires`. When no installed plugin implements one, or none works here, the call returns an error saying so: handle it, and tell the user in your README which plugins yours needs.
 
-## The audio device (interface 1.3)
+## The audio device
 
 `audio-device` is the core's own interface: the service that sends OxiGuitar's sound to the system. The basic plugins implement it for PipeWire and ALSA (Linux), WASAPI (Windows) and Core Audio (macOS), through cpal. All four are a few lines over [oxiguitar-audio-cpal](https://github.com/mateusrdp/oxiguitar-audio-cpal), which does the whole job on one of cpal's hosts: a plugin for another of cpal's hosts can be built the same way. Its types are in `oxiguitar_plugin::api::audio_device`.
 
@@ -82,7 +82,7 @@ Building on oxiguitar-audio-cpal asks more of your repository than a crate from 
 `open` opens a stream on the output named (empty: the system's default) at the rate asked for (48 000), or at the device's own when it refuses that one, and starts it. From then on, in the device's audio callback, the plugin has the core fill each buffer:
 
 ```rust,ignore
-let out = host.audio_out().ok_or(...)?;  // None before interface 1.3
+let out = host.audio_out().ok_or(...)?;  // None in a host with no player
 // In the callback, for every buffer:
 out.render(stream, buffer, channels, delay_ns);
 ```

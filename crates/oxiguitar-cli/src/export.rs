@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! `oxiguitar-cli export FILE OUT`: File → Export of an audio exporter
-//! plugin (plugin interface 1.4), from the command line. The exporter is
-//! the one whose extension the new file has (`.wav`); the score plays as
-//! the window's export dialog would make it play: the whole song or some
-//! bars, as written or at a speed, with or without the metronome, every
-//! track with its sound, amp and mixer settings (the file's own, and its
-//! `FILE.oxg` beside it).
+//! `oxiguitar-cli export FILE OUT`: File → Export of an audio exporter plugin,
+//! from the command line. The exporter is the one whose extension the new file
+//! has (`.wav`); the score plays as the window's export dialog would make it
+//! play: the whole song or some bars, as written or at a speed, with or
+//! without the metronome, every track with its sound, amp and mixer settings
+//! (the file's own, and its `FILE.oxg` beside it).
 
 use std::path::Path;
 use std::process::ExitCode;

@@ -1,54 +1,25 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The messages that cross the C tables, version 1.0.
+//! The messages that cross the C tables.
 //!
 //! The host sends a plugin [`Request`]s and gets [`Answer`]s (or an
 //! [`Error`]); a plugin sends the host [`HostRequest`]s and gets
 //! [`HostAnswer`]s. Everything is encoded with postcard ([`encode`],
-//! [`decode`]): compact, fast and stable, with no schema in the bytes, so
-//! the rules in the crate's "Versions" section keep old and new sides
-//! compatible. New variants go at the end of each enum.
+//! [`decode`]): compact, fast, with no schema in the bytes. A message is
+//! numbered by its place in its enum, and new messages go at the end, so a
+//! message keeps its number. A side that gets a message it doesn't know
+//! says so and refuses it ([`crate::abi::Status::MALFORMED`]); nothing else
+//! is negotiated. A change to a message's fields is a new major version of
+//! the interface (the crate's "Versions" section).
 //!
-//! Upstream (postcard 1.2): every released plugin was built with a postcard
-//! 1.x, whose wire format is stable through the 1.x series; the host and
-//! plugins never share a postcard, only its bytes. On update: a postcard
-//! 2.0 (or any format change) breaks every released plugin, so it would
-//! need a new interface version, never a plain dependency bump.
+//! Upstream (postcard 1.2): the host and plugins never share a postcard,
+//! only its bytes, and postcard's wire format is stable through 1.x. A
+//! postcard 2.0 (or any format change) would be a new major version of
+//! the interface, never a plain dependency bump.
 //!
 //! Contributions are named by the ids in the plugin's manifest: a format's
-//! `id`, a service's `interface` and `id`, a view's `id`.
-//!
-//! Interface 2.0 (OxiGuitar 0.24) holds everything below, without the
-//! plugin UI the core drew for interface 1 (tabs, dialogs, widgets, the
-//! canvas, surfaces, track sections' widgets) and the settings windows and
-//! named shared folders 1.9 and 1.10 retired; a plugin's UI is its views
-//! ([`Request::Ui`]). The rest tells which interface 1 minor version
-//! brought what.
-//!
-//! Interface 1.1 added pushed events ([`Request::Event`],
-//! [`HostRequest::Score`]), sent to plugins that declare the event kind.
-//!
-//! Interface 1.2 added the score version 2 ([`Request::Write2`],
-//! [`Answer::Read2`], [`HostRequest::Score2`]), tools ([`Request::Tool`],
-//! [`Answer::Report`]) and edits ([`HostRequest::Apply`]). The host sends
-//! [`Request::Write2`], never [`Request::Write`], and takes either answer
-//! to a [`Request::Read`].
-//!
-//! Interface 1.3 added sections of the Track tab (drawn by a view since
-//! interface 2.0), footer messages with a link
-//! ([`HostRequest::Notify2`]) and the plugin's folders
-//! ([`HostRequest::Folders`]); then instruments and effects, prepared here
-//! ([`Request::Prepare`], [`Request::PrepareEffect`], [`Answer::Prepared`],
-//! [`Request::Release`]) and run on the audio thread
-//! ([`crate::realtime`]).
-//!
-//! Interface 1.4 added exporters ([`Request::ExportStart`] and its
-//! siblings) and advice, a dialog the user can silence
-//! ([`HostRequest::Advise`]).
-//!
-//! Interface 1.5 added effects that follow their track's settings while
-//! the song plays ([`Request::UpdateEffect`], [`Answer::Updated`]).
+//! `id`, a service's `interface` and `id`, a tool's, a view's `id`.
 
 use std::fmt;
 
@@ -59,7 +30,6 @@ use crate::abi::Status;
 use crate::class::InstrumentClass;
 use crate::event::Event;
 use crate::score::Score;
-use crate::score2::Score2;
 
 /// Encodes a message.
 pub fn encode<T: Serialize + ?Sized>(message: &T) -> Result<Vec<u8>, DecodeError> {
@@ -111,8 +81,11 @@ pub fn outcome(status: Status, answer: &[u8]) -> Result<&[u8], Error> {
             format!("it crashed (a panic: {})", text()),
         )),
         Status::MALFORMED => Err(Error::new(
-            ErrorKind::Failed,
-            format!("it couldn't read the request ({})", text()),
+            ErrorKind::Unsupported,
+            format!(
+                "it doesn't know the request, or couldn't read it ({}): it may be built for an older interface",
+                text()
+            ),
         )),
         Status::NOT_STARTED => Err(Error::new(
             ErrorKind::Failed,
@@ -169,36 +142,34 @@ pub enum Request<'a> {
         input: Blob<'a>,
     },
     /// Something the plugin subscribed to happened. Answered with
-    /// [`Answer::Done`]. Since interface 1.1.
+    /// [`Answer::Done`].
     Event(Event),
-    /// Write `score`, version 2, in the format `format`. Answered with
-    /// [`Answer::Written`]. Sent instead of [`Request::Write`] to plugins
-    /// built for interface 1.2 or later. Since interface 1.2.
-    Write2 {
-        /// The format's id.
-        format: String,
-        /// The score to write.
-        score: Box<Score2>,
-    },
-    /// Run the tool `tool` (an id from the manifest's `tools`), which the
-    /// user picked in the Tools menu. A tool that changes the score asks
-    /// for it ([`HostRequest::Score2`]) and hands back its change
-    /// ([`HostRequest::Apply`]). Answered with [`Answer::Report`]. Since
-    /// interface 1.2.
+    /// Run the tool `tool` (an id from the manifest's `tools`). Without
+    /// `options` the user picked it (from its menu, its shortcut or its
+    /// button) and it may ask them in its own view; with `options`, a JSON
+    /// object its manifest's options schema
+    /// ([`crate::manifest::ToolSpec::options`]) describes, another plugin
+    /// asked for it ([`HostRequest::RunTool`]) and it runs as told, without
+    /// asking. A tool that changes the score asks for it
+    /// ([`HostRequest::Score`]) and hands back its change
+    /// ([`HostRequest::Apply`]). Answered with [`Answer::Report`].
     Tool {
         /// The tool's id.
         tool: String,
+        /// Its options, JSON text, when another plugin runs it.
+        options: Option<String>,
     },
     /// Get the instrument `prepare.instrument` ready to play its tracks:
     /// load their sounds now, off the audio thread. Answered with
     /// [`Answer::Prepared`], an instance the audio thread renders
-    /// ([`crate::realtime::RealtimeTableV1::render`]). Since interface 1.3.
+    /// ([`crate::realtime::RealtimeTable::render`]).
     Prepare(Box<Prepare>),
-    /// Get the effect `prepare.effect` ready for one track. Answered with
-    /// [`Answer::Prepared`]. Since interface 1.3.
+    /// Get the effect `prepare.effect` ready for one track (with its marked
+    /// beats when its manifest entry says it follows the score). Answered
+    /// with [`Answer::Prepared`].
     PrepareEffect(Box<PrepareEffect>),
     /// The host is done with `instance` (it is no longer rendered): free
-    /// it. Answered with [`Answer::Done`]. Since interface 1.3.
+    /// it. Answered with [`Answer::Done`].
     Release {
         /// The instance.
         instance: u64,
@@ -208,7 +179,7 @@ pub enum Request<'a> {
     /// [`Answer::ExportStarted`]: the rate to render at and the file's
     /// first bytes. Then come [`Request::ExportSamples`] until the end,
     /// and [`Request::ExportFinish`]. One export at a time; a new start
-    /// drops an unfinished one. Since interface 1.4.
+    /// drops an unfinished one.
     ExportStart {
         /// The exporter's id.
         exporter: String,
@@ -216,8 +187,7 @@ pub enum Request<'a> {
     /// The next piece of the export's sound: stereo frames, left and right
     /// interleaved, at the rate the start asked for, as the mixer leaves
     /// them (full scale is ±1; louder is possible). Answered with
-    /// [`Answer::Exported`], the bytes that follow in the file. Since
-    /// interface 1.4.
+    /// [`Answer::Exported`], the bytes that follow in the file.
     ExportSamples {
         /// The exporter's id.
         exporter: String,
@@ -226,7 +196,7 @@ pub enum Request<'a> {
     },
     /// The sound is over (or, with `cancelled`, the user stopped the export
     /// and the file is thrown away). Answered with
-    /// [`Answer::ExportFinished`]. Since interface 1.4.
+    /// [`Answer::ExportFinished`].
     ExportFinish {
         /// The exporter's id.
         exporter: String,
@@ -246,7 +216,7 @@ pub enum Request<'a> {
     /// won't, the host prepares the effect again the next time the song
     /// starts. This request may come while the audio thread runs the
     /// instance, unlike every other; the SDK's glue keeps the two apart.
-    /// Since interface 1.5.
+    ///
     UpdateEffect {
         /// The instance.
         instance: u64,
@@ -255,58 +225,34 @@ pub enum Request<'a> {
         /// The track's settings it follows now, a JSON object as text.
         previous: String,
     },
-    /// Prepare an effect whose manifest entry says it follows the score
-    /// (`"follows_score": true`): as [`Request::PrepareEffect`], with the
-    /// track's marked beats as they will be played. Answered with
-    /// [`Answer::Prepared`]. Since interface 1.8.
-    PrepareFollowing(Box<PrepareFollowing>),
     /// Draw at these places of the open score, each a staff's bar or a beat
     /// that carries the plugin's data or marks (on the beat or on one of
     /// its notes). Sent each time the score is engraved, when the places
     /// changed since the last time, to plugins whose manifest `draws`.
-    /// Answered with [`Answer::Drawn`]. Since interface 1.8; since 1.13
-    /// with `times`, and only to plugins built for 1.13 or later.
+    /// Answered with [`Answer::Drawn`].
     Draw {
         /// The places.
         places: Vec<DrawPlace>,
-        /// When the places and the bars are played. Since interface 1.13.
+        /// When the places and the bars are played.
         times: DrawTimes,
     },
     /// How one track is to be played: its notes as the score gives them,
     /// for a plugin whose manifest `performs` to give back as they should
     /// sound. Sent when the song is got ready to play or export, when the
     /// notes changed since the last time. Answered with
-    /// [`Answer::Performed`]. Since interface 1.8.
+    /// [`Answer::Performed`].
     Perform(Box<Perform>),
     /// The user clicked what the plugin drew ([`Request::Draw`]). Answered
     /// with [`Answer::Report`], a sentence for the footer or nothing, as a
     /// tool is. The caret is already at the click, so [`HostRequest::Selection`]
-    /// names the beat. Since interface 1.8.
+    /// names the beat.
     Clicked(Box<Clicked>),
-    /// Run the tool `tool` with `options`, a JSON object its manifest's
-    /// options schema ([`crate::manifest::ToolSpec::options`]) describes:
-    /// asked by another plugin ([`HostRequest::RunTool`]), so the tool runs
-    /// as told, without asking the user. Answered with [`Answer::Report`].
-    /// Sent only to a plugin built for interface 1.14 or later, for a tool
-    /// with options. Since interface 1.14.
-    Tool2 {
-        /// The tool's id.
-        tool: String,
-        /// The options, JSON text.
-        options: String,
-    },
-    /// The plugin's `.slint` file, whose components its views show
-    /// (manifest `views`). Answered with [`Answer::Ui`]. Asked once a
-    /// session, the first time a view is shown. Since interface 1.15; from
-    /// 1.16 a plugin names a `.slint` file in its `.oxp` instead (manifest
-    /// `ui`), and is never asked.
-    Ui,
     /// The view `view` was made: a window opened, a panel's tab shown, the
     /// Track tab showing `track` (for a [`crate::view::Place::Track`] view:
     /// the track and its settings for the plugin), the export dialog
     /// showing the exporter. Its properties are as the plugin last set
     /// them; set any that depend on what it is shown for. Answered with
-    /// [`Answer::Done`]. Since interface 1.15.
+    /// [`Answer::Done`].
     ViewShown {
         /// The view's id.
         view: String,
@@ -315,8 +261,7 @@ pub enum Request<'a> {
     },
     /// A callback of the view's component was called: `callback` by its
     /// name in the `.slint` file, with its arguments. Answered with
-    /// [`Answer::Done`]; a callback returns nothing to the UI. Since
-    /// interface 1.15.
+    /// [`Answer::Done`]; a callback returns nothing to the UI.
     ViewCallback {
         /// The view's id.
         view: String,
@@ -327,7 +272,7 @@ pub enum Request<'a> {
     },
     /// The view is gone: its window closed, or the export dialog it was in
     /// closed, `accepted` when with OK (or the export's format changed). Answered
-    /// with [`Answer::Done`]. Since interface 1.15.
+    /// with [`Answer::Done`].
     ViewClosed {
         /// The view's id.
         view: String,
@@ -336,7 +281,7 @@ pub enum Request<'a> {
     },
 }
 
-/// A click on a drawing ([`Request::Clicked`]). Since interface 1.8.
+/// A click on a drawing ([`Request::Clicked`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Clicked {
     /// The place the drawing was drawn at, as it is now.
@@ -348,7 +293,7 @@ pub struct Clicked {
     pub double: bool,
 }
 
-/// One track's notes as played ([`Request::Perform`]). Since interface 1.8.
+/// One track's notes as played ([`Request::Perform`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Perform {
     /// The track, from 0.
@@ -364,20 +309,18 @@ pub struct Perform {
     /// Its beats that carry marks or plugins' data, as effects that follow
     /// the score get them ([`PlayedBeat`]): where a plugin finds its own.
     pub beats: Vec<PlayedBeat>,
-    /// Its General MIDI program, 0 to 127. Since interface 1.12.
+    /// Its General MIDI program, 0 to 127.
     pub program: u8,
     /// Its staves' strings, by staff (a note's `staff` indexes it): what
     /// tells a note's fret, its key less its string's open key and the
-    /// capo. Since interface 1.12.
+    /// capo.
     pub staves: Vec<PerformStaff>,
     /// The track's settings for this plugin, a JSON object as text (`{}`
-    /// when there are none), as its track section keeps them. Since
-    /// interface 1.12.
+    /// when there are none), as its track section keeps them.
     pub settings: String,
 }
 
-/// A staff's strings, for a performing plugin ([`Perform::staves`]). Since
-/// interface 1.12.
+/// A staff's strings, for a performing plugin ([`Perform::staves`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PerformStaff {
     /// Its open strings' MIDI keys, highest string first; empty without
@@ -388,8 +331,7 @@ pub struct PerformStaff {
 }
 
 /// A note as played, in the form instruments get it
-/// ([`crate::realtime::RtNote`]) with its place in the score. Since
-/// interface 1.8.
+/// ([`crate::realtime::RtNote`]) with its place in the score.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlayedNote {
     /// Its staff in the track, from 0.
@@ -456,7 +398,7 @@ impl PlayedNote {
     }
 }
 
-/// A place a plugin draws at ([`Request::Draw`]). Since interface 1.8.
+/// A place a plugin draws at ([`Request::Draw`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum DrawPlace {
     /// A staff's bar with the plugin's data: drawn at its first beat.
@@ -470,15 +412,14 @@ pub enum DrawPlace {
     Beat {
         /// The track, staff, bar, voice and beat, from 0.
         at: [u32; 5],
-        /// The whole beat, its notes and every extension included.
-        beat: Box<crate::score2::Beat2>,
+        /// The whole beat, its notes included.
+        beat: Box<crate::score::Beat>,
     },
 }
 
 /// When what a plugin draws at is played ([`Request::Draw`]), in seconds
 /// of the score at 100 % speed from the song's start: the clock of
-/// [`PlayedBeat`] and [`crate::realtime::ProcessCall::time`]. Since
-/// interface 1.13.
+/// [`PlayedBeat`] and [`crate::realtime::ProcessCall::time`].
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DrawTimes {
     /// For each place, by its index in the request, when it starts each
@@ -490,7 +431,7 @@ pub struct DrawTimes {
     pub bars: Vec<PlayedBar>,
 }
 
-/// A bar as played ([`DrawTimes::bars`]). Since interface 1.13.
+/// A bar as played ([`DrawTimes::bars`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PlayedBar {
     /// The bar, from 0.
@@ -505,7 +446,7 @@ pub struct PlayedBar {
 /// staff spaces (the distance between two lines of a five-line staff),
 /// with its items from the box's top left corner, y downwards. The core
 /// stands it above the staff, in a lane of its own, from the place's
-/// column rightwards, and scales it with the page. Since interface 1.8.
+/// column rightwards, and scales it with the page.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Drawn {
     /// Which of the request's places, by its index.
@@ -518,8 +459,7 @@ pub struct Drawn {
     /// spaces too), at most [`DRAWN_ITEMS_MAX`].
     pub items: Vec<crate::display::Item>,
     /// A line that goes on from the box's right edge, for as long as some
-    /// seconds of the music last: across beats, bars and systems. Since
-    /// interface 1.13.
+    /// seconds of the music last: across beats, bars and systems.
     pub run: Option<DrawnRun>,
 }
 
@@ -528,8 +468,7 @@ pub struct Drawn {
 /// ([`Drawn::run`]). The core finds where that time falls with its own
 /// time map (tempo changes included) and draws the line to that point,
 /// across systems. It ends early, with no hook, where the playing order
-/// jumps (a repeat, an ending, a D.C.) or the song ends. Since interface
-/// 1.13.
+/// jumps (a repeat, an ending, a D.C.) or the song ends.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DrawnRun {
     /// How long it lasts, in seconds of the score at 100 % speed: more
@@ -588,20 +527,7 @@ impl Drawn {
     }
 }
 
-/// What an effect that follows the score is prepared for. Since interface
-/// 1.8.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct PrepareFollowing {
-    /// What every effect is prepared for.
-    pub prepare: PrepareEffect,
-    /// Every beat of the track that carries a mark (a beat extension of the
-    /// score, version 2: the notation's marks and plugins' own data), each
-    /// time it is played, in time order. A beat a repeat plays twice is
-    /// here twice.
-    pub beats: Vec<PlayedBeat>,
-}
-
-/// A marked beat of a track as the player plays it. Since interface 1.8.
+/// A marked beat of a track as the player plays it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlayedBeat {
     /// When it starts, in seconds of the score at 100 % speed: the clock
@@ -617,12 +543,11 @@ pub struct PlayedBeat {
     pub voice: u32,
     /// Its place in the voice, from 0.
     pub beat: u32,
-    /// Its marks: the beat's extensions, as the plugin's interface version
-    /// knows them. Never empty.
-    pub ext: Vec<crate::score2::BeatExt>,
+    /// The beat itself, its notes included.
+    pub content: Box<crate::score::Beat>,
 }
 
-/// What an instrument is prepared for. Since interface 1.3.
+/// What an instrument is prepared for.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Prepare {
     /// The instrument's id, from the manifest's `instruments`.
@@ -637,7 +562,7 @@ pub struct Prepare {
     pub tracks: Vec<PreparedTrack>,
 }
 
-/// What an effect is prepared for. Since interface 1.3.
+/// What an effect is prepared for.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PrepareEffect {
     /// The effect's id, from the manifest's `effects`.
@@ -648,10 +573,15 @@ pub struct PrepareEffect {
     pub frames: u32,
     /// The track it runs on.
     pub track: PreparedTrack,
+    /// For an effect that follows the score (`"follows_score": true` in its
+    /// manifest entry): every beat of the track that carries a mark (the
+    /// notation's beyond notes and rests, or plugins' data or marks), each
+    /// time it is played, in time order; a beat a repeat plays twice is
+    /// here twice. Empty for any other effect.
+    pub beats: Vec<PlayedBeat>,
 }
 
-/// A track as an instrument or effect is prepared for it. Since interface
-/// 1.3.
+/// A track as an instrument or effect is prepared for it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PreparedTrack {
     /// The track, as the track dialog's sections know it.
@@ -670,8 +600,7 @@ pub struct PreparedTrack {
     pub settings: String,
 }
 
-/// A track, as the track dialog's sections are told about it. Since
-/// interface 1.3.
+/// A track, as the track dialog's sections are told about it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrackInfo {
     /// Its index in the score.
@@ -704,20 +633,12 @@ pub enum Answer<'a> {
     Probe(Availability),
     /// A service method's output.
     Service(#[serde(borrow)] Blob<'a>),
-    /// Done. Since interface 1.1.
+    /// Done.
     Done,
-    /// The score read from a file, version 2, and what couldn't be carried
-    /// over. Since interface 1.2.
-    Read2 {
-        /// The score.
-        score: Box<Score2>,
-        /// What the reader couldn't carry over faithfully (FMT-2).
-        log: Vec<LogEntry>,
-    },
     /// What a tool did, in a sentence for the footer ("Transposed 3
-    /// tracks up a tone."); empty to say nothing. Since interface 1.2.
+    /// tracks up a tone."); empty to say nothing.
     Report(String),
-    /// An instrument or effect, ready. Since interface 1.3.
+    /// An instrument or effect, ready.
     Prepared {
         /// The instance the audio thread names in its calls.
         instance: u64,
@@ -728,7 +649,7 @@ pub enum Answer<'a> {
         /// blocks of 8); 0 for one that starts every note on its frame.
         resolution: u32,
     },
-    /// An audio export started. Since interface 1.4.
+    /// An audio export started.
     ExportStarted {
         /// The rate to render at, in frames a second.
         rate: u32,
@@ -736,10 +657,9 @@ pub enum Answer<'a> {
         #[serde(borrow)]
         data: Blob<'a>,
     },
-    /// The bytes that follow in the file, perhaps none. Since interface
-    /// 1.4.
+    /// The bytes that follow in the file, perhaps none.
     Exported(#[serde(borrow)] Blob<'a>),
-    /// An audio export finished. Since interface 1.4.
+    /// An audio export finished.
     ExportFinished {
         /// The file's last bytes, perhaps none.
         #[serde(borrow)]
@@ -751,17 +671,14 @@ pub enum Answer<'a> {
     },
     /// The answer to [`Request::UpdateEffect`]: true when the instance
     /// will follow the new settings (from its next `process` call), false
-    /// when it can't while it runs. Since interface 1.5.
+    /// when it can't while it runs.
     Updated(bool),
     /// What the plugin draws, for [`Request::Draw`]: at most one drawing a
-    /// place, none where it draws nothing. Since interface 1.8.
+    /// place, none where it draws nothing.
     Drawn(Vec<Drawn>),
     /// The track's notes as they should sound, for [`Request::Perform`]:
-    /// changed, added or left out as the plugin plays them. Since
-    /// interface 1.8.
+    /// changed, added or left out as the plugin plays them.
     Performed(Vec<PlayedNote>),
-    /// The plugin's `.slint` file. Since interface 1.15.
-    Ui(String),
 }
 
 impl Answer<'_> {
@@ -776,7 +693,6 @@ impl Answer<'_> {
             Answer::Probe(a) => Answer::Probe(a),
             Answer::Service(b) => Answer::Service(b.into_owned()),
             Answer::Done => Answer::Done,
-            Answer::Read2 { score, log } => Answer::Read2 { score, log },
             Answer::Report(r) => Answer::Report(r),
             Answer::Prepared {
                 instance,
@@ -799,7 +715,6 @@ impl Answer<'_> {
             Answer::Updated(applied) => Answer::Updated(applied),
             Answer::Drawn(d) => Answer::Drawn(d),
             Answer::Performed(n) => Answer::Performed(n),
-            Answer::Ui(s) => Answer::Ui(s),
         }
     }
 }
@@ -902,12 +817,16 @@ pub struct LogEntry {
 /// What a plugin asks the host.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum HostRequest<'a> {
-    /// Show a message in the footer. Answered with [`HostAnswer::Done`].
+    /// Show a message in the footer, perhaps with a link the user can
+    /// click to open in the system's browser (an `https:` address; others
+    /// are refused). Answered with [`HostAnswer::Done`].
     Notify {
-        /// How much it matters.
+        /// How much it matters. The footer shows only warnings and errors.
         level: Level,
         /// One or two sentences.
         text: String,
+        /// A link, after the text.
+        link: Option<Link>,
     },
     /// The plugin's own settings, the object under its id in
     /// settings.json, as JSON text (`{}` when there are none). Answered
@@ -930,73 +849,58 @@ pub enum HostRequest<'a> {
         #[serde(borrow)]
         input: Blob<'a>,
     },
-    /// The open score, as plugins see it. Answered with
-    /// [`HostAnswer::Score`]. Since interface 1.1.
+    /// The open score and its revision. Answered with
+    /// [`HostAnswer::Score`].
     Score,
-    /// The open score, version 2, and its revision. Answered with
-    /// [`HostAnswer::Score2`]. Since interface 1.2.
-    Score2,
     /// Change the open score to `score`, as one change the user can undo,
     /// named `name` in the Edit menu ("Undo Transpose"). `revision` is the
-    /// revision the change was made from ([`HostAnswer::Score2`]): if the
+    /// revision the change was made from ([`HostAnswer::Score`]): if the
     /// score has changed since, the host refuses the change with an error,
     /// and the plugin may ask for the score again and redo it. Answered
     /// with [`HostAnswer::Done`] once the change is accepted; it shows a
-    /// moment later. Since interface 1.2.
+    /// moment later.
     Apply {
         /// The revision the change was made from.
         revision: u64,
         /// The change's name, a few words.
         name: String,
         /// The whole score, changed.
-        score: Box<Score2>,
-    },
-    /// Show a message in the footer, with a link the user can click to
-    /// open in the system's browser (an `https:` address; others are
-    /// refused). Answered with [`HostAnswer::Done`]. Since interface 1.3.
-    Notify2 {
-        /// How much it matters. The footer shows only warnings and errors.
-        level: Level,
-        /// One or two sentences.
-        text: String,
-        /// The link, after the text.
-        link: Link,
+        score: Box<Score>,
     },
     /// The plugin's folders: its own data and cache folders and the shared
     /// folders its manifest lists. Answered with [`HostAnswer::Folders`].
-    /// Since interface 1.3.
+    ///
     Folders,
     /// Show the user advice: a dialog with a title, a text and up to three
     /// links, once the window is up and one dialog at a time, with a
     /// "Don't show this again" box. The host keeps what the user ticked,
     /// and answers [`HostAnswer::Done`] whether it showed the dialog or
     /// not: a plugin can't tell, and asks again whenever its reason holds.
-    /// Since interface 1.4.
+    ///
     Advise(Advice),
     /// The open score as it is engraved in the window now: every page's
     /// drawing and where each beat is on it. Answered with
-    /// [`HostAnswer::Engraving`]. Since interface 1.8.
+    /// [`HostAnswer::Engraving`].
     Engraving,
     /// The caret or the selection in the open score as it is now, for a
     /// plugin that didn't hear of it as an event (it listens to none, or
-    /// was loaded since). Answered with [`HostAnswer::Selection`]. Since
-    /// interface 1.8.
+    /// was loaded since). Answered with [`HostAnswer::Selection`].
     Selection,
     /// Where the shared folder `name` of the plugin's manifest is: every
     /// OxiGuitar folder that holds one. Answered with
     /// [`HostAnswer::Folder`]; an error when the manifest doesn't list the
-    /// name. Since interface 1.8.
+    /// name.
     Folder {
         /// The folder's name, as the manifest lists it.
         name: String,
     },
     /// The open score's file: for a plugin that keeps paths relative to
-    /// it. Answered with [`HostAnswer::ScoreFile`]. Since interface 1.13.
+    /// it. Answered with [`HostAnswer::ScoreFile`].
     ScoreFile,
     /// Where each character of `text` would be drawn on one line, in the
     /// core's font `font` at `size` (the font's em), as a drawing on the
     /// page would place it. Answered with
-    /// [`HostAnswer::Measured`]. Since interface 1.14.
+    /// [`HostAnswer::Measured`].
     MeasureText {
         /// The text.
         text: String,
@@ -1007,21 +911,20 @@ pub enum HostRequest<'a> {
     },
     /// Put `text` on the system's clipboard (a Copy button of a plugin's
     /// view, say; no plugin reads the clipboard).
-    /// Answered with [`HostAnswer::Done`]. Since interface 1.14.
+    /// Answered with [`HostAnswer::Done`].
     Copy {
         /// The text.
         text: String,
     },
     /// Every tool there is: the core's and every usable plugin's, as
-    /// [`ToolEntry`]s. Answered with [`HostAnswer::Tools`]. Since interface
-    /// 1.14.
+    /// [`ToolEntry`]s. Answered with [`HostAnswer::Tools`].
     Tools,
     /// Run a tool ([`HostRequest::Tools`]) as if the user had picked it:
     /// with `options` (JSON text matching its schema) it runs as told;
     /// without, it runs as from its menu, asking the user in its dialog if
     /// it has one. An edit runs only with a score open and not while the
     /// song plays, as one change the user can undo. Answered with
-    /// [`HostAnswer::Report`] once it has run. Since interface 1.14.
+    /// [`HostAnswer::Report`] once it has run.
     RunTool {
         /// Whose tool: [`CORE_TOOLS`] for the core's own, otherwise the
         /// plugin's id.
@@ -1033,24 +936,23 @@ pub enum HostRequest<'a> {
     },
     /// Move the caret or the selection in the open score, as the user
     /// would. Answered with [`HostAnswer::Done`]; an error when no score is
-    /// open or it has no such place. Since interface 1.14.
-    Select(crate::event::Selection2),
+    /// open or it has no such place.
+    Select(crate::event::Selection),
     /// Every plugin file the host found in the plugin folders, usable or
     /// not, copies another file replaces included, and the user's plugin
     /// folder: for a plugin that manages the others. Answered with
-    /// [`HostAnswer::PluginFiles`]. Since interface 1.15.
+    /// [`HostAnswer::PluginFiles`].
     PluginFiles,
     /// Show the view `view` (manifest `views`): open its window, or bring
     /// its panel's tab to the front. Answered with [`HostAnswer::Done`]; an
     /// error for a view shown only where the user opens it (a track
     /// section, an export's options). A component that can't be made is
-    /// named in the footer. Since interface 1.15.
+    /// named in the footer.
     ShowView {
         /// The view's id.
         view: String,
     },
-    /// Close the view's window. Answered with [`HostAnswer::Done`]. Since
-    /// interface 1.15.
+    /// Close the view's window. Answered with [`HostAnswer::Done`].
     CloseView {
         /// The view's id.
         view: String,
@@ -1060,7 +962,7 @@ pub enum HostRequest<'a> {
     /// again, a panel shown again) starts with them. Answered with
     /// [`HostAnswer::Done`] at once: a property the component doesn't have,
     /// or a value not of its type, is named in the footer when it is set.
-    /// An image of the wrong size is an error. Since interface 1.15.
+    /// An image of the wrong size is an error.
     SetView {
         /// The view's id.
         view: String,
@@ -1072,7 +974,7 @@ pub enum HostRequest<'a> {
     /// section's widgets' settings do. Answered with [`HostAnswer::Done`]
     /// at once; an error for a view that isn't a track section's or
     /// settings that aren't a JSON object. The footer says so when the
-    /// Track tab no longer shows the view. Since interface 1.15.
+    /// Track tab no longer shows the view.
     SetTrackSettings {
         /// The view's id.
         view: String,
@@ -1083,11 +985,11 @@ pub enum HostRequest<'a> {
     /// manifest, its library and whatever else it ships (its `.slint`
     /// files, pictures, data), as packed. To read: the host unpacks it
     /// again whenever the plugin file changes. Answered with
-    /// [`HostAnswer::OwnFiles`]. Since interface 1.16.
+    /// [`HostAnswer::OwnFiles`].
     OwnFiles,
 }
 
-/// What [`HostRequest::PluginFiles`] answers. Since interface 1.15.
+/// What [`HostRequest::PluginFiles`] answers.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginFiles {
     /// The user's plugin folder, an absolute path as UTF-8 text: where a
@@ -1098,8 +1000,7 @@ pub struct PluginFiles {
     pub files: Vec<PluginFile>,
 }
 
-/// A plugin file the host found ([`HostRequest::PluginFiles`]). Since
-/// interface 1.15.
+/// A plugin file the host found ([`HostRequest::PluginFiles`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginFile {
     /// The file, an absolute path as UTF-8 text.
@@ -1120,7 +1021,7 @@ pub struct PluginFile {
     pub loaded: bool,
 }
 
-/// What kind of plugin folder a file is in. Since interface 1.15.
+/// What kind of plugin folder a file is in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PluginFolderKind {
     /// The user's own plugin folder.
@@ -1136,7 +1037,7 @@ pub enum PluginFolderKind {
     Listed,
 }
 
-/// Whether the host uses a plugin file. Since interface 1.15.
+/// Whether the host uses a plugin file.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PluginFileState {
     /// It is used, loaded when first needed.
@@ -1156,7 +1057,7 @@ pub enum PluginFileState {
 /// The owner [`HostRequest::RunTool`] names for the core's own tools.
 pub const CORE_TOOLS: &str = "oxiguitar";
 
-/// A tool, as [`HostRequest::Tools`] lists it. Since interface 1.14.
+/// A tool, as [`HostRequest::Tools`] lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToolEntry {
     /// Whose it is: [`CORE_TOOLS`] or a plugin's id.
@@ -1176,7 +1077,7 @@ pub struct ToolEntry {
 }
 
 /// Where each character of a text would be drawn
-/// ([`HostRequest::MeasureText`]). Since interface 1.14.
+/// ([`HostRequest::MeasureText`]).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TextMeasure {
     /// The left edge of each character and, last, the end of the text:
@@ -1188,7 +1089,7 @@ pub struct TextMeasure {
     pub descent: f32,
 }
 
-/// The open score as engraved (interface 1.8): what the window shows, in
+/// The open score as engraved: what the window shows, in
 /// the layout and with the tracks the user chose. Lengths are points
 /// (1/72 inch) from each page's top-left corner, y down.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1251,8 +1152,7 @@ pub const ADVICE_TEXT_MAX: usize = 1200;
 /// The longest an [`Advice`] link's words may be, in characters.
 pub const ADVICE_LINK_TEXT_MAX: usize = 60;
 
-/// Advice a plugin asks the host to show ([`HostRequest::Advise`]). Since
-/// interface 1.4.
+/// Advice a plugin asks the host to show ([`HostRequest::Advise`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Advice {
     /// What the advice is about, unique within the plugin: lowercase
@@ -1331,7 +1231,7 @@ pub fn is_https(url: &str) -> bool {
         && !url.chars().any(char::is_whitespace)
 }
 
-/// A link in a footer message. Since interface 1.3.
+/// A link in a footer message.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Link {
     /// What the link says: a few words ("Better sounds").
@@ -1340,7 +1240,7 @@ pub struct Link {
     pub url: String,
 }
 
-/// A plugin's folders (paths as UTF-8 text). Since interface 1.3.
+/// A plugin's folders (paths as UTF-8 text).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginFolders {
     /// The plugin's own data folder, which only it uses: kept until the
@@ -1352,8 +1252,7 @@ pub struct PluginFolders {
     pub cache: String,
 }
 
-/// Where a shared folder of a plugin's is (paths as UTF-8 text). Since
-/// interface 1.8.
+/// Where a shared folder of a plugin's is (paths as UTF-8 text).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FolderPlaces {
     /// The one in the user's OxiGuitar folder, beside `plugins`: where
@@ -1375,40 +1274,37 @@ pub enum HostAnswer<'a> {
     Settings(String),
     /// A service method's output.
     Service(#[serde(borrow)] Blob<'a>),
-    /// The open score, or `None` when none is open. Since interface 1.1.
-    Score(Option<Box<Score>>),
-    /// The open score, version 2, or `None` when none is open, with its
-    /// revision (as score events give it). Since interface 1.2.
-    Score2 {
+    /// The open score, or `None` when none is open, with its revision (as
+    /// score events give it).
+    Score {
         /// The score's revision.
         revision: u64,
         /// The score.
-        score: Option<Box<Score2>>,
+        score: Option<Box<Score>>,
     },
-    /// The plugin's folders. Since interface 1.3.
+    /// The plugin's folders.
     Folders(PluginFolders),
     /// The open score as engraved; `None` when none is open or nothing is
-    /// engraved yet. Since interface 1.8.
+    /// engraved yet.
     Engraving(Option<Box<Engraving>>),
-    /// The caret or the selection; `None` when no score is open. Since
-    /// interface 1.8.
-    Selection(Option<crate::event::Selection2>),
-    /// Where a shared folder is. Since interface 1.8.
+    /// The caret or the selection; `None` when no score is open.
+    Selection(Option<crate::event::Selection>),
+    /// Where a shared folder is.
     Folder(FolderPlaces),
     /// The open score's file, an absolute path as UTF-8 text; `None` when
-    /// no score is open or it was never saved. Since interface 1.13.
+    /// no score is open or it was never saved.
     ScoreFile(Option<String>),
-    /// Where a text's characters would be drawn. Since interface 1.14.
+    /// Where a text's characters would be drawn.
     Measured(TextMeasure),
-    /// Every tool there is. Since interface 1.14.
+    /// Every tool there is.
     Tools(Vec<ToolEntry>),
     /// What a tool did: its report for the footer, which may be empty.
-    /// Since interface 1.14.
+    ///
     Report(String),
-    /// Every plugin file found. Since interface 1.15.
+    /// Every plugin file found.
     PluginFiles(PluginFiles),
     /// The folder a plugin's file was unpacked into, an absolute path as
-    /// UTF-8 text. Since interface 1.16.
+    /// UTF-8 text.
     OwnFiles(String),
 }
 
@@ -1419,8 +1315,7 @@ impl HostAnswer<'_> {
             HostAnswer::Done => HostAnswer::Done,
             HostAnswer::Settings(s) => HostAnswer::Settings(s),
             HostAnswer::Service(b) => HostAnswer::Service(b.into_owned()),
-            HostAnswer::Score(s) => HostAnswer::Score(s),
-            HostAnswer::Score2 { revision, score } => HostAnswer::Score2 { revision, score },
+            HostAnswer::Score { revision, score } => HostAnswer::Score { revision, score },
             HostAnswer::Folders(f) => HostAnswer::Folders(f),
             HostAnswer::Engraving(e) => HostAnswer::Engraving(e),
             HostAnswer::Selection(s) => HostAnswer::Selection(s),
@@ -1463,7 +1358,7 @@ mod tests {
     }
 
     #[test]
-    fn interface_1_4_export_messages_round_trip_and_keep_their_places() {
+    fn export_messages_round_trip() {
         let requests = [
             Request::ExportStart {
                 exporter: "wav".into(),
@@ -1497,80 +1392,116 @@ mod tests {
             let bytes = encode(&answer).unwrap();
             assert_eq!(decode::<Answer<'_>>(&bytes).unwrap(), answer);
         }
-        // New variants go at the end of their enums: the ones before keep
-        // their numbers (postcard writes a variant's index first).
-        let release = encode(&Request::Release { instance: 0 }).unwrap();
-        let start = encode(&Request::ExportStart {
-            exporter: String::new(),
-        })
-        .unwrap();
-        assert_eq!(start[0], release[0] + 1);
+    }
+
+    fn prepare_effect() -> PrepareEffect {
+        PrepareEffect {
+            effect: "eq".into(),
+            rate: 48_000,
+            frames: 512,
+            track: PreparedTrack {
+                info: TrackInfo {
+                    index: 1,
+                    name: "Lead".into(),
+                    class: InstrumentClass::Fretted,
+                },
+                program: 29,
+                percussion: false,
+                tuning: vec![64, 59, 55, 50, 45, 40],
+                capo: 0,
+                settings: r#"{"mode":"basic"}"#.into(),
+            },
+            beats: vec![],
+        }
+    }
+
+    fn played_beat() -> PlayedBeat {
+        use crate::score::{Beaming, Beat, BeatEffects, BeatKind, Duration, NoteValue};
+        PlayedBeat {
+            start: 0.0,
+            end: 0.0,
+            staff: 0,
+            bar: 0,
+            voice: 0,
+            beat: 0,
+            content: Box::new(Beat {
+                kind: BeatKind::Rest,
+                duration: Duration {
+                    value: NoteValue::Quarter,
+                    dots: 0,
+                    tuplets: vec![],
+                },
+                notes: vec![],
+                grace: None,
+                effects: BeatEffects {
+                    wah: Some(crate::score::Wah::Open),
+                    ..BeatEffects::default()
+                },
+                chord: None,
+                text: String::new(),
+                slur: false,
+                hairpin: None,
+                ottava: None,
+                slash: false,
+                beaming: Beaming::Automatic,
+                tuplet_group: false,
+                barre: None,
+                plugins: Default::default(),
+            }),
+        }
     }
 
     #[test]
-    fn interface_1_5_update_round_trips_and_comes_last() {
+    fn effect_messages_round_trip() {
         let update = Request::UpdateEffect {
             instance: 7,
-            prepare: Box::new(PrepareEffect {
-                effect: "eq".into(),
-                rate: 48_000,
-                frames: 512,
-                track: PreparedTrack {
-                    info: TrackInfo {
-                        index: 1,
-                        name: "Lead".into(),
-                        class: InstrumentClass::Fretted,
-                    },
-                    program: 29,
-                    percussion: false,
-                    tuning: vec![64, 59, 55, 50, 45, 40],
-                    capo: 0,
-                    settings: r#"{"mode":"basic"}"#.into(),
-                },
-            }),
+            prepare: Box::new(prepare_effect()),
             previous: "{}".into(),
         };
         let bytes = encode(&update).unwrap();
         assert_eq!(decode::<Request<'_>>(&bytes).unwrap(), update);
+        let mut following = prepare_effect();
+        following.beats.push(PlayedBeat {
+            start: 1.0,
+            end: 1.5,
+            staff: 0,
+            bar: 2,
+            voice: 0,
+            beat: 3,
+            ..played_beat()
+        });
+        let prepare = Request::PrepareEffect(Box::new(following));
+        let bytes = encode(&prepare).unwrap();
+        assert_eq!(decode::<Request<'_>>(&bytes).unwrap(), prepare);
         for answer in [Answer::Updated(true), Answer::Updated(false)] {
             let encoded = encode(&answer).unwrap();
             assert_eq!(decode::<Answer<'_>>(&encoded).unwrap(), answer);
         }
-        // After 1.4's last variants.
-        let finish = encode(&Request::ExportFinish {
-            exporter: String::new(),
-            cancelled: false,
-        })
-        .unwrap();
-        assert_eq!(bytes[0], finish[0] + 1);
-        let finished = encode(&Answer::ExportFinished {
-            data: Blob::owned(Vec::new()),
-            start: None,
-        })
-        .unwrap();
-        assert_eq!(encode(&Answer::Updated(true)).unwrap()[0], finished[0] + 1);
     }
 
     #[test]
-    fn interface_1_3_messages_round_trip() {
+    fn footer_folder_and_advice_messages_round_trip() {
+        let link = Link {
+            text: "Better sounds".into(),
+            url: "https://example.org/sounds".into(),
+        };
         let host = [
-            HostRequest::Notify2 {
+            HostRequest::Notify {
                 level: Level::Warning,
                 text: "Only a basic sound set plays.".into(),
-                link: Link {
-                    text: "Better sounds".into(),
-                    url: "https://example.org/sounds".into(),
-                },
+                link: Some(link.clone()),
+            },
+            HostRequest::Notify {
+                level: Level::Error,
+                text: "No sound.".into(),
+                link: None,
             },
             HostRequest::Folders,
             HostRequest::Advise(Advice {
                 id: "no-sound-sets".into(),
                 title: "Better sounds".into(),
                 text: "Only the system's sound set is installed.".into(),
-                links: vec![Link {
-                    text: "Better sounds".into(),
-                    url: "https://example.org/sounds".into(),
-                }],
+                links: vec![link],
             }),
         ];
         for request in host {
@@ -1588,11 +1519,14 @@ mod tests {
     }
 
     #[test]
-    fn left_over_bytes_are_an_error() {
+    fn left_over_bytes_and_unknown_messages_are_errors() {
         let mut bytes = encode(&HostRequest::Settings).unwrap();
         bytes.push(0);
         assert!(decode::<HostRequest<'_>>(&bytes).is_err());
+        // A message number past the last: one added after this side was
+        // built.
         assert!(decode::<HostRequest<'_>>(&[200]).is_err());
+        assert!(decode::<Request<'_>>(&[200]).is_err());
     }
 
     #[test]
@@ -1609,16 +1543,23 @@ mod tests {
         assert!(outcome(Status(77), b"").unwrap_err().message.contains("77"));
     }
 
-    /// The encoding of each enum's variants is its position. This test
-    /// pins it, so a variant inserted anywhere but at the end fails here
-    /// instead of breaking built plugins.
-    /// Interface 2.0's variant numbers (postcard writes a variant's index
-    /// first): frozen, so a 2.x minor version only adds at the ends.
+    /// A message's number is its place in its enum (postcard writes a
+    /// variant's index first). This test pins every enum's first and last
+    /// messages and a few between, so a message inserted anywhere but at
+    /// the end, or taken away, fails here instead of breaking built
+    /// plugins: new messages go at the end.
     #[test]
-    fn variant_positions_are_frozen() {
+    fn message_numbers_are_frozen() {
         let first = |b: Vec<u8>| b[0];
         let s = || String::from("a");
         let requests = [
+            (
+                Request::Read {
+                    format: s(),
+                    data: Blob::owned(vec![]),
+                },
+                0,
+            ),
             (
                 Request::Probe {
                     interface: s(),
@@ -1628,143 +1569,122 @@ mod tests {
             ),
             (Request::Event(Event::ScoreClosed), 4),
             (
-                Request::Write2 {
-                    format: s(),
-                    score: Box::default(),
+                Request::Tool {
+                    tool: s(),
+                    options: None,
                 },
                 5,
             ),
-            (Request::Tool { tool: s() }, 6),
-            (Request::Release { instance: 0 }, 9),
-            (Request::ExportStart { exporter: s() }, 10),
+            (Request::PrepareEffect(Box::new(prepare_effect())), 7),
+            (Request::Release { instance: 0 }, 8),
+            (Request::ExportStart { exporter: s() }, 9),
             (
                 Request::ExportFinish {
                     exporter: s(),
                     cancelled: false,
                 },
-                12,
+                11,
             ),
             (
-                Request::Tool2 {
-                    tool: s(),
-                    options: "{}".into(),
+                Request::Draw {
+                    places: vec![],
+                    times: DrawTimes::default(),
                 },
-                18,
+                13,
             ),
-            (Request::Ui, 19),
             (
                 Request::ViewShown {
                     view: s(),
                     track: None,
                 },
-                20,
-            ),
-            (
-                Request::ViewCallback {
-                    view: s(),
-                    callback: s(),
-                    args: vec![],
-                },
-                21,
+                16,
             ),
             (
                 Request::ViewClosed {
                     view: s(),
                     accepted: false,
                 },
-                22,
+                18,
             ),
         ];
         for (request, n) in requests {
             assert_eq!(first(encode(&request).unwrap()), n, "{request:?}");
         }
         let answers = [
-            (Answer::Probe(Availability::Available), 2),
-            (Answer::Done, 4),
             (
-                Answer::Read2 {
+                Answer::Read {
                     score: Box::default(),
                     log: vec![],
                 },
-                5,
+                0,
             ),
-            (Answer::Report(String::new()), 6),
-            (Answer::Exported(Blob::owned(Vec::new())), 9),
-            (Answer::Updated(true), 11),
-            (Answer::Ui(String::new()), 14),
+            (Answer::Probe(Availability::Available), 2),
+            (Answer::Done, 4),
+            (Answer::Report(String::new()), 5),
+            (Answer::Exported(Blob::owned(Vec::new())), 8),
+            (Answer::Updated(true), 10),
+            (Answer::Performed(vec![]), 12),
         ];
         for (answer, n) in answers {
             assert_eq!(first(encode(&answer).unwrap()), n, "{answer:?}");
         }
         let host = [
+            (
+                HostRequest::Notify {
+                    level: Level::Info,
+                    text: s(),
+                    link: None,
+                },
+                0,
+            ),
             (HostRequest::Settings, 1),
-            (HostRequest::SetSettings { json: "{}".into() }, 2),
             (HostRequest::Score, 4),
-            (HostRequest::Score2, 5),
             (
                 HostRequest::Apply {
                     revision: 3,
                     name: s(),
                     score: Box::default(),
                 },
-                6,
+                5,
             ),
-            (HostRequest::Folders, 8),
-            (
-                HostRequest::Advise(Advice {
-                    id: s(),
-                    title: s(),
-                    text: s(),
-                    links: vec![],
-                }),
-                9,
-            ),
-            (
-                HostRequest::MeasureText {
-                    text: s(),
-                    size: 12.0,
-                    font: crate::display::Font::Sans,
-                },
-                14,
-            ),
-            (HostRequest::Copy { text: s() }, 15),
-            (HostRequest::Tools, 16),
+            (HostRequest::Folders, 6),
+            (HostRequest::Selection, 9),
+            (HostRequest::Copy { text: s() }, 13),
             (
                 HostRequest::RunTool {
                     owner: CORE_TOOLS.into(),
                     tool: s(),
                     options: None,
                 },
-                17,
+                15,
             ),
-            (HostRequest::PluginFiles, 19),
-            (HostRequest::ShowView { view: s() }, 20),
+            (HostRequest::PluginFiles, 17),
+            (HostRequest::ShowView { view: s() }, 18),
             (
                 HostRequest::SetTrackSettings {
                     view: s(),
                     settings: "{}".into(),
                 },
-                23,
+                21,
             ),
-            (HostRequest::OwnFiles, 24),
+            (HostRequest::OwnFiles, 22),
         ];
         for (request, n) in host {
             assert_eq!(first(encode(&request).unwrap()), n, "{request:?}");
         }
         let answers = [
-            (HostAnswer::Score(None), 3),
+            (HostAnswer::Done, 0),
             (
-                HostAnswer::Score2 {
+                HostAnswer::Score {
                     revision: 1,
                     score: None,
                 },
-                4,
+                3,
             ),
-            (HostAnswer::Measured(TextMeasure::default()), 10),
-            (HostAnswer::Tools(vec![]), 11),
-            (HostAnswer::Report(String::new()), 12),
-            (HostAnswer::PluginFiles(PluginFiles::default()), 13),
-            (HostAnswer::OwnFiles(String::new()), 14),
+            (HostAnswer::Selection(None), 6),
+            (HostAnswer::Measured(TextMeasure::default()), 9),
+            (HostAnswer::Report(String::new()), 11),
+            (HostAnswer::OwnFiles(String::new()), 13),
         ];
         for (answer, n) in answers {
             assert_eq!(first(encode(&answer).unwrap()), n, "{answer:?}");

@@ -36,10 +36,10 @@ OxiGuitar recognises a file by its **contents**, from the manifests, before any 
 | `"text": "FICHIER GUITAR PRO v5"` | This UTF-8 text is found at byte `at` (default 0) |
 | `"hex": "42434658"` | These bytes are found at byte `at` |
 | `"zip_member": "Content/score.gpif"` | The file is a ZIP archive holding a member of exactly this name |
-| `"xml_root": "score-partwise"` | The file is XML whose first element has exactly this name (interface 1.7) |
-| `"container_root": "score-partwise"` | The file is a ZIP container whose root file's first element has exactly this name (interface 1.7) |
+| `"xml_root": "score-partwise"` | The file is XML whose first element has exactly this name |
+| `"container_root": "score-partwise"` | The file is a ZIP container whose root file's first element has exactly this name |
 
-`xml_root` looks past what may come before the first element, wherever it leaves it: a byte order mark (UTF-8, or UTF-16, which is decoded), the XML declaration, comments, processing instructions and the document type with its internal subset, all within the file's first 64 KiB. `container_root` does the same for the root file of a ZIP container, the layout of compressed MusicXML (`.mxl`) and of other programs' files: `META-INF/container.xml` lists root files, and the first is the one looked at (only its first 64 KiB is inflated). A ZIP member's name alone can't tell such formats apart, since all hold `META-INF/container.xml`. A plugin that uses either test asks for interface 1.7: an older OxiGuitar doesn't know them, and a signature with a test it doesn't know never matches there.
+`xml_root` looks past what may come before the first element, wherever it leaves it: a byte order mark (UTF-8, or UTF-16, which is decoded), the XML declaration, comments, processing instructions and the document type with its internal subset, all within the file's first 64 KiB. `container_root` does the same for the root file of a ZIP container, the layout of compressed MusicXML (`.mxl`) and of other programs' files: `META-INF/container.xml` lists root files, and the first is the one looked at (only its first 64 KiB is inflated). A ZIP member's name alone can't tell such formats apart, since all hold `META-INF/container.xml`.
 
 Make a signature as narrow as the format allows: when two plugins' signatures match one file, the first plugin in folder order reads it. A plugin that declares an extension but doesn't recognise a file with it makes OxiGuitar ask the user for a bug report; a file nobody recognises gets a feature request instead. Both point at OxiGuitar's issue tracker, so tell users in your README where to report your plugin's bugs.
 
@@ -68,9 +68,7 @@ The template's reader:
 
 ## The score
 
-The score crosses the interface as its own types, `oxiguitar_plugin::score` (version 1 of the wire score). They mirror OxiGuitar's model field for field, but belong to the interface: the model can change as the editor grows, and these don't.
-
-A plugin built for interface 1.2 can read and write version 2 instead (`oxiguitar_plugin::score2`), which holds what OxiGuitar added since, such as bars in free time, as lists of extensions ([Interface versions](versions.md)). Implement `FormatReader2` and `FormatWriter2` and hand them out from `reader2` and `writer2`; with both versions, the SDK uses version 2. A plugin with only a version-1 writer still gets every score: what version 1 can't hold is added to its losses.
+The score crosses the interface as its own types, `oxiguitar_plugin::score`. They mirror OxiGuitar's model field for field, but belong to the interface: the model can change as the editor grows, and these change only with a new major version of the interface ([Interface versions](versions.md)). A writer gets the score without what plugins keep in it (the `plugins` maps), which OxiGuitar saves beside the score.
 
 ```text
 Score

@@ -27,9 +27,9 @@ pub(crate) fn refresh_icons(app: &Shared, ui: &AppWindow) {
     set_palette(app, ui, true);
 }
 
-/// The buttons the installed plugins add to the toolbar's Plugins section
-/// (interface 1.8): each one's id and name, and its icon under that id.
-/// Drawn once, larger than shown, so any scale stays sharp.
+/// The buttons the installed plugins add to the toolbar's Plugins section:
+/// each one's id and name, and its icon under that id. Drawn once, larger than
+/// shown, so any scale stays sharp.
 pub(crate) fn plugin_toolbar_tools(
     plugins: &oxiguitar_host::Plugins,
 ) -> (Vec<(String, String)>, HashMap<String, Image>) {
@@ -61,7 +61,7 @@ pub(crate) fn plugin_toolbar_tools(
     (tools, icons)
 }
 
-/// The tools the installed plugins add to the palette (interface 1.8).
+/// The tools the installed plugins add to the palette.
 pub(crate) fn plugin_palette_tools(plugins: &oxiguitar_host::Plugins) -> Vec<palette::PluginTool> {
     plugins
         .palette_tools()

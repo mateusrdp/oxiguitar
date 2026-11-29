@@ -16,7 +16,7 @@
 //! { "container_root": "score-partwise" }
 //! ```
 //!
-//! The last two (interface 1.7) recognise XML formats by their first
+//! The last two recognise XML formats by their first
 //! element, wherever the file's declaration, comments and document type
 //! leave it: in the file itself, or in the root file of a ZIP container
 //! (the layout of compressed MusicXML, `.mxl`, and of other programs'
@@ -47,16 +47,15 @@ pub struct Signature {
     /// The file must be a ZIP archive holding a member of exactly this name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zip_member: Option<String>,
-    /// The file must be XML whose first element has exactly this name
-    /// (interface 1.7). UTF-8, with or without a byte order mark, or UTF-16
-    /// with one; the XML declaration, comments, processing instructions and
-    /// the document type before the element are skipped, within the file's
-    /// first 64 KiB.
+    /// The file must be XML whose first element has exactly this name. UTF-8,
+    /// with or without a byte order mark, or UTF-16 with one; the XML
+    /// declaration, comments, processing instructions and the document type
+    /// before the element are skipped, within the file's first 64 KiB.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xml_root: Option<String>,
     /// The file must be a ZIP container whose `META-INF/container.xml`
     /// names, as its first root file, a member whose first element has
-    /// exactly this name, as for `xml_root` (interface 1.7). Compressed
+    /// exactly this name, as for `xml_root`. Compressed
     /// MusicXML (`.mxl`) is such a container.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container_root: Option<String>,

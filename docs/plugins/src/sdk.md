@@ -48,21 +48,20 @@ and takes the lock only to read or change `State`.
 
 `start` receives a `Host`: the core's services, as the plugin reaches them. Keep a clone wherever you need it (it is cheap to clone).
 
-| Method | What it does | Since |
-| --- | --- | --- |
-| `notify(level, text)` | Shows a message in the footer, with the plugin's name: `Level::Warning` or `Error`. The footer isn't a log, so `Level::Info` messages aren't shown | 1.0 |
-| `settings()` | The plugin's settings: the JSON object under its id in settings.json ([Settings](settings.md)) | 1.0 |
-| `set_settings(map)` | Replaces them and saves settings.json | 1.0 |
-| `call_service(interface, method, input)` | Calls the service OxiGuitar chose for `interface`, which the manifest must list under `requires` ([Services](services.md)) | 1.0 |
-| `score()` | The open score, or `None` ([Events](events.md)) | 1.1 |
-| `score2()`, `apply(revision, name, score)` | The open score version 2 with its revision, and a change to it the user can undo ([Tools](tools.md)) | 1.2 |
-| `notify_with_link(level, text, link_text, url)` | A footer message ending with a link that opens `url` in the browser; only `https:` addresses are shown | 1.3 |
-| `folders()` | The plugin's own data and cache folders ([Settings](settings.md)) | 1.3 |
-| `folder(name)` | Every place a shared folder of the plugin's own name is ([Settings](settings.md#shared-folders)) | 1.8 |
-| `score_file()` | The open score's file, or `None` before it is saved ([Settings](settings.md#the-scores-file-interface-113)) | 1.13 |
-| `plugin_files()` | Every plugin file found and the user's plugin folder ([Settings](settings.md#the-plugin-files-interface-115)) | 1.15 |
-| `show_view(view)`, `close_view(view)`, `set_view(view, properties)`, `set_track_settings(view, settings)` | Opens and closes a view's window, brings its panel forward, sets its component's properties, and hands back a track section's settings ([Your own UI in Slint](ui.md)) | 1.15 |
-| `advise(advice)` | Asks the core to show a dialog with a title, a text and up to three links, once the window is up, with a "Don't show this again" box ([Advice](advice.md)) | 1.4 |
+| Method | What it does |
+| --- | --- |
+| `notify(level, text)` | Shows a message in the footer, with the plugin's name: `Level::Warning` or `Error`. The footer isn't a log, so `Level::Info` messages aren't shown |
+| `settings()` | The plugin's settings: the JSON object under its id in settings.json ([Settings](settings.md)) |
+| `set_settings(map)` | Replaces them and saves settings.json |
+| `call_service(interface, method, input)` | Calls the service OxiGuitar chose for `interface`, which the manifest must list under `requires` ([Services](services.md)) |
+| `score()`, `apply(revision, name, score)` | The open score with its revision, or `None`, and a change to it the user can undo ([Tools](tools.md)) |
+| `notify_with_link(level, text, link_text, url)` | A footer message ending with a link that opens `url` in the browser; only `https:` addresses are shown |
+| `folders()` | The plugin's own data and cache folders ([Settings](settings.md)) |
+| `folder(name)` | Every place a shared folder of the plugin's own name is ([Settings](settings.md#shared-folders)) |
+| `score_file()` | The open score's file, or `None` before it is saved ([Settings](settings.md#the-scores-file)) |
+| `plugin_files()` | Every plugin file found and the user's plugin folder ([Settings](settings.md#the-plugin-files)) |
+| `show_view(view)`, `close_view(view)`, `set_view(view, properties)`, `set_track_settings(view, settings)` | Opens and closes a view's window, brings its panel forward, sets its component's properties, and hands back a track section's settings ([Your own UI in Slint](ui.md)) |
+| `advise(advice)` | Asks the core to show a dialog with a title, a text and up to three links, once the window is up, with a "Don't show this again" box ([Advice](advice.md)) |
 
 `Host::detached()` answers like a host with no window, no settings and no services: for unit tests.
 

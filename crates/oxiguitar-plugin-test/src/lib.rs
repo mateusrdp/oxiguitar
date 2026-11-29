@@ -21,13 +21,12 @@
 //! - every kind of event it subscribes to is delivered without an error;
 //! - every tool it adds runs with no score open;
 //!
-//! - every instrument and effect it offers (interface 1.3) prepares; an
-//!   instrument starts a note within its declared resolution of the frame
-//!   asked and is silent before; neither allocates while rendering (the
-//!   SDK's allocator counts), and on Linux neither makes a system call
-//!   while rendering: no lock that waits, no sleep, no file, no memory
-//!   mapped. A lock nobody else holds makes no system call, so that one
-//!   can't be seen.
+//! - every instrument and effect it offers prepares; an instrument starts a
+//!   note within its declared resolution of the frame asked and is silent
+//!   before; neither allocates while rendering (the SDK's allocator counts),
+//!   and on Linux neither makes a system call while rendering: no lock that
+//!   waits, no sleep, no file, no memory mapped. A lock nobody else holds
+//!   makes no system call, so that one can't be seen.
 //!
 //! The `oxiguitar-plugin-test` program runs the same checks from the
 //! command line, for plugin authors.
@@ -224,8 +223,7 @@ pub fn check(oxp: &Path) -> Report {
     check_with(oxp, &[])
 }
 
-/// A plugin's `.slint` file, compiled (interface 1.15): its exported
-/// components.
+/// A plugin's `.slint` file, compiled: its exported components.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CompiledUi {
     /// Every exported component, windows or not.
@@ -251,16 +249,15 @@ pub struct UiComponent {
     pub callbacks: Vec<String>,
 }
 
-/// Compiles a plugin's `.slint` file as OxiGuitar does (interface 1.15):
-/// Slint's compiler at the app's version, the window's Fluent style, every
-/// exported component kept. Only the compiler: the suite needs no UI
-/// runtime, so a plugin's tests need no system libraries for it. The errors
-/// by line.
+/// Compiles a plugin's `.slint` file as OxiGuitar does: Slint's compiler at
+/// the app's version, the window's Fluent style, every exported component
+/// kept. Only the compiler: the suite needs no UI runtime, so a plugin's tests
+/// need no system libraries for it. The errors by line.
 pub fn compile_ui(source: String) -> Result<CompiledUi, String> {
     compile_slint(source, Path::new("plugin.slint"))
 }
 
-/// [`compile_ui`] for a `.slint` file on disk (interface 1.16; #347), as
+/// [`compile_ui`] for a `.slint` file on disk (#347), as
 /// OxiGuitar compiles the one a plugin's manifest names (`ui`) from where
 /// its `.oxp` file is unpacked: its imports and pictures are found beside
 /// it.
@@ -268,14 +265,6 @@ pub fn compile_ui_file(file: &Path) -> Result<CompiledUi, String> {
     let source =
         std::fs::read_to_string(file).map_err(|e| format!("can't read {}: {e}", file.display()))?;
     compile_slint(source, file)
-}
-
-/// [`compile_ui`] or [`compile_ui_file`], as the host hands it over.
-pub fn compile_ui_source(source: oxiguitar_host::UiSource) -> Result<CompiledUi, String> {
-    match source {
-        oxiguitar_host::UiSource::Text(text) => compile_ui(text),
-        oxiguitar_host::UiSource::File(file) => compile_ui_file(&file),
-    }
 }
 
 fn compile_slint(source: String, file: &Path) -> Result<CompiledUi, String> {
@@ -484,7 +473,7 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
         }
     }
     for format in manifest.formats.iter().filter(|f| f.write) {
-        let request = Request::Write2 {
+        let request = Request::Write {
             format: format.id.clone(),
             score: Box::default(),
         };
@@ -521,10 +510,10 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
     for exporter in plugins.exporters() {
         check_audio_export(&plugins, exporter, &mut report);
     }
-    // Its own UI in Slint (interface 1.15): its `.slint` file compiles with
-    // the window's style and has every view's component; each view is
-    // told it was made and, but for a panel, closed. Only its own views: a
-    // plugin it needs is checked by its own suite, against its own file.
+    // Its own UI in Slint: its `.slint` file compiles with the window's style
+    // and has every view's component; each view is told it was made and, but
+    // for a panel, closed. Only its own views: a plugin it needs is checked by
+    // its own suite, against its own file.
     let views: Vec<_> = plugins
         .views()
         .into_iter()
@@ -533,9 +522,9 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
     if let Some(first) = views.first() {
         let id = first.id();
         let compiled = plugins
-            .ui_source(&id.plugin)
+            .ui_file(&id.plugin)
             .map_err(|e| e.message)
-            .and_then(compile_ui_source);
+            .and_then(|file| compile_ui_file(&file));
         report.check(
             "its .slint file compiles",
             compiled.as_ref().map(|_| ()).map_err(Clone::clone),
@@ -582,7 +571,6 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
     let events = [
         (EventKind::Score, Event::ScoreOpened { revision: 1 }),
         (EventKind::Selection, Event::Selection(None)),
-        (EventKind::Selection, Event::Selection2(None)),
         (
             EventKind::Playback,
             Event::Playback(Playback {
@@ -616,9 +604,9 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
             },
         );
     }
-    // Tools (interface 1.2), with no score open.
+    // Tools, with no score open.
     for tool in plugins.tools() {
-        let answer = plugins.run_tool(tool);
+        let answer = plugins.run_tool(tool, None);
         report.check(
             format!("tool {}: it runs with no score open", tool.spec.id),
             match answer {
@@ -627,30 +615,17 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
             },
         );
     }
-    // Drawing on the page (interface 1.8): a bar and a beat that carry the
-    // plugin's data (an empty object, since the suite can't know what it
-    // keeps) get drawings within the interface's limits, or none.
+    // Drawing on the page: a bar and a beat that carry the plugin's data (an
+    // empty object, since the suite can't know what it keeps) get drawings
+    // within the interface's limits, or none.
     for plugin in plugins.drawers() {
         use oxiguitar_host::api::message::DrawPlace;
-        use oxiguitar_host::api::score::{Beat, BeatKind, Duration, NoteValue};
-        use oxiguitar_host::api::score2::{Beat2, BeatExt};
-        let mut beat = Beat2::from_v1(Beat {
+        use oxiguitar_host::api::score::{Beat, BeatKind};
+        let mut beat = Beat {
             kind: BeatKind::Rest,
-            duration: Duration {
-                value: NoteValue::Quarter,
-                dots: 0,
-                tuplets: Vec::new(),
-            },
-            notes: Vec::new(),
-            grace: None,
-            effects: Default::default(),
-            chord: None,
-            text: String::new(),
-        });
-        beat.ext.push(BeatExt::Plugin {
-            plugin: plugin.clone(),
-            data: "{}".into(),
-        });
+            ..Beat::default()
+        };
+        beat.plugins.insert(plugin.clone(), "{}".into());
         let places = vec![
             DrawPlace::Bar {
                 at: [0, 0, 0],
@@ -663,8 +638,8 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
         ];
         report.check(
             "it draws within the interface's limits",
-            // Played twice, as in a repeat, so a drawing's run can be
-            // checked too (interface 1.13).
+            // Played twice, as in a repeat, so a drawing's run can be checked
+            // too.
             match plugins.try_draw(
                 &plugin,
                 places,
@@ -692,12 +667,11 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
             },
         );
     }
-    // Playing the notes its own way (interface 1.8): a track of two notes,
-    // the second on a beat with the plugin's data, comes back within the
-    // interface's limits.
+    // Playing the notes its own way: a track of two notes, the second on a
+    // beat with the plugin's data, comes back within the interface's limits.
     for plugin in plugins.performers() {
         use oxiguitar_host::api::message::{Perform, PerformStaff, PlayedBeat, PlayedNote};
-        use oxiguitar_host::api::score2::BeatExt;
+        use oxiguitar_host::api::score::Beat;
         let note = |beat: u32, start: f64| PlayedNote {
             staff: 0,
             voice: 0,
@@ -726,10 +700,10 @@ pub fn check_with(oxp: &Path, needed: &[&Path]) -> Report {
                 bar: 0,
                 voice: 0,
                 beat: 1,
-                ext: vec![BeatExt::Plugin {
-                    plugin: plugin.clone(),
-                    data: "{}".into(),
-                }],
+                content: Box::new(Beat {
+                    plugins: [(plugin.clone(), "{}".to_owned())].into(),
+                    ..Beat::default()
+                }),
             }],
             program: 25,
             staves: vec![PerformStaff {
@@ -766,27 +740,49 @@ const FRAMES: usize = 256;
 /// (wah-wah open and closed, the pedal, a fade-out, a volume swell, a
 /// hairpin), a quarter of the time each with the last quarter unmarked.
 fn marked_beats(length: f64) -> Vec<PlayedBeat> {
-    use oxiguitar_host::api::score2::{BeatExt, Hairpin, Pedal, Wah};
+    use oxiguitar_host::api::score::{Beat, BeatEffects, Fade, Hairpin, Pedal, Wah};
     let quarter = length / 4.0;
+    let beat = |effects: BeatEffects, hairpin: Option<Hairpin>| Beat {
+        effects,
+        hairpin,
+        ..Beat::default()
+    };
     [
-        vec![BeatExt::Wah(Wah::Open), BeatExt::Pedal(Pedal::Down)],
-        vec![BeatExt::Wah(Wah::Closed), BeatExt::FadeOut],
-        vec![
-            BeatExt::VolumeSwell,
-            BeatExt::Hairpin(Hairpin::Crescendo),
-            BeatExt::Pedal(Pedal::Up),
-        ],
+        beat(
+            BeatEffects {
+                wah: Some(Wah::Open),
+                pedal: Some(Pedal::Down),
+                ..BeatEffects::default()
+            },
+            None,
+        ),
+        beat(
+            BeatEffects {
+                wah: Some(Wah::Closed),
+                fade: Some(Fade::Out),
+                ..BeatEffects::default()
+            },
+            None,
+        ),
+        beat(
+            BeatEffects {
+                fade: Some(Fade::Swell),
+                pedal: Some(Pedal::Up),
+                ..BeatEffects::default()
+            },
+            Some(Hairpin::Crescendo),
+        ),
     ]
     .into_iter()
     .enumerate()
-    .map(|(i, ext)| PlayedBeat {
+    .map(|(i, content)| PlayedBeat {
         start: i as f64 * quarter,
         end: (i + 1) as f64 * quarter,
         staff: 0,
         bar: 0,
         voice: 0,
         beat: i as u32,
-        ext,
+        content: Box::new(content),
     })
     .collect()
 }
@@ -935,12 +931,12 @@ fn notes(instance: &mut Instance, pieces: &mut Pieces, resolution: usize) -> Res
     Ok(())
 }
 
-/// The real-time checks of every instrument and effect (interface 1.3), or
-/// only those of the plugin file `own`.
+/// The real-time checks of every instrument and effect, or only those of the
+/// plugin file `own`.
 fn realtime_checks(plugins: &Plugins, report: &mut Report, settings: &str, own: Option<&Path>) {
     let ours = |i: &oxiguitar_host::InstrumentRef<'_>| own.is_none_or(|p| i.plugin.path == p);
     for class in InstrumentClass::ALL {
-        for instrument in plugins.playable(class).into_iter().filter(ours) {
+        for instrument in plugins.instruments_for(class).into_iter().filter(ours) {
             // Each instrument once, for the first class it plays.
             if InstrumentClass::ALL
                 .iter()
@@ -1007,27 +1003,26 @@ fn realtime_checks(plugins: &Plugins, report: &mut Report, settings: &str, own: 
                 continue;
             }
             let id = effect.spec.id.clone();
+            // An effect that follows the score is prepared with marked
+            // beats that play during the calls below, so what it does
+            // under a mark runs under the same rules.
             let prepare = PrepareEffect {
                 effect: id.clone(),
                 rate: RATE,
                 frames: FRAMES as u32,
                 track: checked_track(0, class, settings),
+                beats: marked_beats(FRAMES as f64 / f64::from(RATE)),
             };
-            // An effect that follows the score (interface 1.8) is prepared
-            // with marked beats that play during the calls below, so what
-            // it does under a mark runs under the same rules.
-            let beats = marked_beats(FRAMES as f64 / f64::from(RATE));
-            let mut instance =
-                match plugins.prepare_effect_following(effect, prepare.clone(), &beats) {
-                    Ok(i) => {
-                        report.check(format!("effect {id}: it prepares"), Ok(()));
-                        i
-                    }
-                    Err(e) => {
-                        report.check(format!("effect {id}: it prepares"), Err(e.message));
-                        continue;
-                    }
-                };
+            let mut instance = match plugins.prepare_effect(effect, prepare.clone()) {
+                Ok(i) => {
+                    report.check(format!("effect {id}: it prepares"), Ok(()));
+                    i
+                }
+                Err(e) => {
+                    report.check(format!("effect {id}: it prepares"), Err(e.message));
+                    continue;
+                }
+            };
             let (mut l, mut r) = (vec![0.5f32; FRAMES], vec![-0.5f32; FRAMES]);
             let _ = instance.process(&mut l, &mut r, 0.0, 1.0 / f64::from(RATE));
             let before = instance.allocations();
@@ -1131,11 +1126,11 @@ fn not_a_crash(e: &Error) -> Result<(), String> {
     }
 }
 
-/// An audio exporter (interface 1.4) through a short export: it starts at
-/// a rate the player can render at, takes a second of sound in pieces of
-/// uneven sizes and finishes with what to write over the start no longer
-/// than the file; a cancelled export finishes too; and a finish with no
-/// export started answers (an error is fine), without crashing.
+/// An audio exporter through a short export: it starts at a rate the player
+/// can render at, takes a second of sound in pieces of uneven sizes and
+/// finishes with what to write over the start no longer than the file; a
+/// cancelled export finishes too; and a finish with no export started answers
+/// (an error is fine), without crashing.
 fn check_audio_export(plugins: &Plugins, exporter: ExporterRef<'_>, report: &mut Report) {
     let id = exporter.spec.id.clone();
     let run = |cancel: bool| -> Result<(), String> {

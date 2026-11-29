@@ -1,5 +1,5 @@
 {
-  "interface": "2.0",
+  "interface": "3.0",
   "id": "yourname.example",
   "name": "Example",
   "version": "0.1.0",

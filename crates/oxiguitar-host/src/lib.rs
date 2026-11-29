@@ -40,7 +40,7 @@ pub use oxiguitar_plugin_api as api;
 pub use plugins::{
     AudioExport, Core, DISABLED_KEY, ExportEnd, ExporterRef, FormatRef, Found, InstrumentRef,
     OpenError, OpenedFile, Plugins, ReadScore, SERVICES_KEY, SectionRef, ServiceRef, State,
-    UiSource, Unheard, Unrecognised, ViewId, ViewRef, WrittenFile, in_effect_order, is_https,
+    Unheard, Unrecognised, ViewId, ViewRef, WrittenFile, in_effect_order, is_https,
 };
 pub use settings::{Settings, SharedSettings};
 
@@ -199,8 +199,8 @@ fn begin(
     } else {
         plugins.use_folders_read_only(folders.clone());
     }
-    // The folders the plugins share with the user (interface 1.3), made at
-    // start so the user finds them before any plugin runs.
+    // The folders the plugins share with the user, made at start so the user
+    // finds them before any plugin runs.
     if app && !safe {
         match folders.ensure_shared(&plugins.shared_folders()) {
             Ok(created) if !created.is_empty() => notices.push(Notice::new(
@@ -224,10 +224,6 @@ fn begin(
             )),
         }
     }
-    // What a replaced plugin kept, carried to its successor (interface 1.4).
-    if app && !safe {
-        notices.extend(plugins.carry_over(&folders));
-    }
     let inventory = Inventory::of(searched, &plugins);
     if safe {
         notices.push(Notice::new(
@@ -244,9 +240,8 @@ fn begin(
             notices.extend(inventory.notices(&folders.user_plugins));
         }
     }
-    // The core's own check, asked of the window as advice (plugin
-    // interface 1.4): never in safe mode, where nothing is installed to
-    // speak of, and never without a window.
+    // The core's own check, asked of the window as advice: never in safe mode,
+    // where nothing is installed to speak of, and never without a window.
     let mut advice: Vec<advice::Asked> = last_crash
         .iter()
         .map(|report| advice::Asked::core(report.advice()))

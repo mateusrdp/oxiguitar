@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! An instrument plugin's prepared instance as one of the engine's
-//! sources, with the effects of each of its tracks after it (interface
-//! 1.3), and the instruments for a score's tracks, chosen and prepared
-//! ([`plan`], [`prepare`]), as the window and `oxiguitar-cli play` share
-//! them.
+//! An instrument plugin's prepared instance as one of the engine's sources,
+//! with the effects of each of its tracks after it, and the instruments for a
+//! score's tracks, chosen and prepared ([`plan`], [`prepare`]), as the window
+//! and `oxiguitar-cli play` share them.
 
 use oxiguitar_host::Plugins;
 use oxiguitar_host::realtime::{Instance, Updater};
@@ -35,11 +34,10 @@ pub struct Group {
     /// Each of them as the instrument is told about it.
     pub prepared: Vec<PreparedTrack>,
     /// The effects after each of them, in order: every installed effect
-    /// offered for the track's class (interface 1.3), in the order the
-    /// track sets ([`Plugins::effects_in_order`], #152), each with the track's
-    /// settings for its own plugin, so a change in the track dialog's
-    /// section makes a new plan. An effect its settings leave off passes
-    /// the sound through.
+    /// offered for the track's class, in the order the track sets
+    /// ([`Plugins::effects_in_order`], #152), each with the track's settings
+    /// for its own plugin, so a change in the track dialog's section makes a
+    /// new plan. An effect its settings leave off passes the sound through.
     pub effects: Vec<Vec<EffectPick>>,
 }
 
@@ -52,9 +50,9 @@ pub struct EffectPick {
     pub effect: String,
     /// The track's settings for that plugin, a JSON object as text.
     pub settings: String,
-    /// For an effect that follows the score (interface 1.8): the track's
-    /// marked beats as they are played ([`played_beats`]), so a change of
-    /// the marks makes a new plan; empty for any other effect.
+    /// For an effect that follows the score: the track's marked beats as they
+    /// are played ([`played_beats`]), so a change of the marks makes a new
+    /// plan; empty for any other effect.
     pub beats: Vec<PlayedBeat>,
 }
 
@@ -90,7 +88,11 @@ pub fn plan(plugins: &Plugins, score: &Score) -> Plan {
     // score.
     let mut map: Option<TimeMap> = None;
     for t in 0..score.tracks.len() {
-        let Some(i) = plugins.playable(class_of(score, t)).into_iter().next() else {
+        let Some(i) = plugins
+            .instruments_for(class_of(score, t))
+            .into_iter()
+            .next()
+        else {
             out.unplayed.push(t);
             continue;
         };
@@ -154,9 +156,9 @@ pub fn plan(plugins: &Plugins, score: &Score) -> Plan {
             })
             .collect();
         // The chord voice, when the track's chords are played: the same
-        // instrument and effects, prepared as a track of their own, less
-        // the effects that add sound of their own (interface 1.13), which
-        // the track itself already plays.
+        // instrument and effects, prepared as a track of their own, less the
+        // effects that add sound of their own, which the track itself already
+        // plays.
         let chords = plays_chords(track).then(|| {
             let mut voice = prepared.clone();
             voice.info.name = format!("{} (chords)", track.name);
@@ -195,10 +197,9 @@ pub fn plan(plugins: &Plugins, score: &Score) -> Plan {
     out
 }
 
-/// Every beat of `track` that carries a mark (an extension of the score,
-/// version 2: the notation's marks and what plugins keep on beats), each
-/// time it is played, in time order: what an effect that follows the score
-/// is prepared with (interface 1.8).
+/// Every beat of `track` that carries a mark (the notation's beyond its
+/// notes, and what plugins keep on beats), each time it is played, in time
+/// order: what an effect that follows the score is prepared with.
 pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<PlayedBeat> {
     let index = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
     let mut out = Vec::new();
@@ -216,8 +217,7 @@ pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<Played
                     let Some(len) = b.duration.length() else {
                         continue;
                     };
-                    let ext = oxiguitar_model::wire::beat_marks(b);
-                    if !ext.is_empty() {
+                    if oxiguitar_model::wire::beat_is_marked(b) {
                         out.push(PlayedBeat {
                             start: map.time(visit, pos),
                             end: map.time(visit, pos + len),
@@ -225,7 +225,7 @@ pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<Played
                             bar: index(v.visit.bar),
                             voice: index(vi),
                             beat: index(bi),
-                            ext,
+                            content: Box::new(oxiguitar_model::wire::beat_to_wire(b)),
                         });
                     }
                     pos = pos + len;
@@ -269,8 +269,8 @@ pub struct Prepared {
     pub live: Vec<LiveEffect>,
 }
 
-/// An effect as prepared on one route, which can be sent its track's
-/// settings while it runs (interface 1.5, [`follow`]).
+/// An effect as prepared on one route, which can be sent its track's settings
+/// while it runs ([`follow`]).
 #[derive(Debug)]
 pub struct LiveEffect {
     /// The route ([`Group::tracks`]).
@@ -282,13 +282,13 @@ pub struct LiveEffect {
     updater: Updater,
 }
 
-/// The song plays and `new` is the plan for the score as it now is,
-/// `old` the one its instruments and effects were prepared for: sends each
-/// effect whose track's settings changed its new ones (interface 1.5),
-/// without preparing anything. Returns whether what plays now follows
-/// `new`. False when anything else differs (an instrument, its settings,
-/// the effects or their order) or an effect can't follow its new settings
-/// while it runs: then `new` is to be prepared once the song stops.
+/// The song plays and `new` is the plan for the score as it now is, `old` the
+/// one its instruments and effects were prepared for: sends each effect whose
+/// track's settings changed its new ones, without preparing anything. Returns
+/// whether what plays now follows `new`. False when anything else differs (an
+/// instrument, its settings, the effects or their order) or an effect can't
+/// follow its new settings while it runs: then `new` is to be prepared once
+/// the song stops.
 pub fn follow(live: &mut [LiveEffect], old: &Plan, new: &Plan) -> bool {
     // Only the effects' settings may differ.
     if shape_of(new) != shape_of(old) {
@@ -383,7 +383,7 @@ pub fn prepare(
     let mut live = Vec::new();
     for g in &plan.groups {
         let class = class_of(score, track_of(g.tracks[0]));
-        let Some(instrument) = plugins.playable(class).into_iter().find(|i| {
+        let Some(instrument) = plugins.instruments_for(class).into_iter().find(|i| {
             i.spec.id == g.instrument
                 && i.plugin.manifest.as_ref().is_some_and(|m| m.id == g.plugin)
         }) else {
@@ -437,13 +437,20 @@ pub fn prepare(
                     settings: pick.settings.clone(),
                     ..g.prepared[k].clone()
                 };
+                // Updates while the song plays need no beats: they change
+                // only the settings.
                 let prepare = PrepareEffect {
                     effect: pick.effect.clone(),
                     rate,
                     frames: capacity as u32,
                     track,
+                    beats: Vec::new(),
                 };
-                match plugins.prepare_effect_following(effect, prepare.clone(), &pick.beats) {
+                let following = PrepareEffect {
+                    beats: pick.beats.clone(),
+                    ..prepare.clone()
+                };
+                match plugins.prepare_effect(effect, following) {
                     Ok(i) => {
                         live.push(LiveEffect {
                             route: t,
@@ -548,10 +555,10 @@ impl Source for PluginSource {
     }
 }
 
-/// The timeline of `score` as the performing plugins play it (interface
-/// 1.8): each track's notes given to each plugin whose manifest `performs`,
-/// in plugin order, and replaced with what it gives back. A plugin that
-/// can't leaves the notes as they were. Chord diagrams' notes aren't given.
+/// The timeline of `score` as the performing plugins play it: each track's
+/// notes given to each plugin whose manifest `performs`, in plugin order, and
+/// replaced with what it gives back. A plugin that can't leaves the notes as
+/// they were. Chord diagrams' notes aren't given.
 pub fn perform(plugins: &Plugins, score: &Score, timeline: &mut crate::Timeline) {
     let performers = plugins.performers();
     if performers.is_empty() {

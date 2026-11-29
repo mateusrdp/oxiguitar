@@ -1,6 +1,6 @@
 # Drawing on the page
 
-Since interface 1.8 a plugin can draw anything on the score's page, where it keeps data: over a staff's bar, a beat, or a beat whose notes carry its data. The core engraves what it draws with the rest of the page, so it shows on screen, prints, exports to PDF, scrolls and zooms like the music, and clicking it finds its beat. Since interface 1.13 a drawing can also run on for as long as some seconds of the music last (a run, below), and drawing needs 1.13: the request grew in place then, since no released plugin drew.
+A plugin can draw anything on the score's page, where it keeps data: over a staff's bar, a beat, or a beat whose notes carry its data. The core engraves what it draws with the rest of the page, so it shows on screen, prints, exports to PDF, scrolls and zooms like the music, and clicking it finds its beat. A drawing can also run on for as long as some seconds of the music last (a run, below), and drawing needs 1.13: the request grew in place then, since no released plugin drew.
 
 ## In the manifest
 
@@ -50,9 +50,9 @@ A `Drawn` is a box measured in **staff spaces** (the distance between two lines 
 
 OxiGuitar stands every box on the baseline of a lane of its own above the staff (above the tablature when the staff has one), the outermost of the lanes of marks, as tall as the tallest box in that line of music. A beat's boxes start at its column and go rightwards; a bar's are drawn at its first beat, before the beat's own. The column is made wide enough for them. Draw in the four colour roles; they follow the page's theme.
 
-- `run` (interface 1.13): `None`, or a line from the box's right edge onwards, at its middle height, for `seconds` of the music from the first time its place is played (`DrawnRun { seconds, width, paint, dashed, hook }`; more than 0 and at most a day; at most 1 staff space wide). OxiGuitar works out where that time falls, with tempo changes, and draws the line there across beats, bars and systems, with a short hook down at its end if you ask. Where the playing order jumps, or the song ends, before then, the line stops at the end of that bar, without its hook: tell the user yourself, from `times.bars`, if that matters to what you draw.
+- `run`: `None`, or a line from the box's right edge onwards, at its middle height, for `seconds` of the music from the first time its place is played (`DrawnRun { seconds, width, paint, dashed, hook }`; more than 0 and at most a day; at most 1 staff space wide). OxiGuitar works out where that time falls, with tempo changes, and draws the line there across beats, bars and systems, with a short hook down at its end if you ask. Where the playing order jumps, or the song ends, before then, the line stops at the end of that bar, without its hook: tell the user yourself, from `times.bars`, if that matters to what you draw.
 
-Besides the four colour roles, a drawing can use `Paint::Warning` (interface 1.13), a translucent red, for a shape laid under what it marks: something wrong the user should see.
+Besides the four colour roles, a drawing can use `Paint::Warning`, a translucent red, for a shape laid under what it marks: something wrong the user should see.
 
 A drawing larger than the limits, or at a place the plugin wasn't given, leaves all of that answer out, and the footer says why. The contract suite asks every plugin that draws to draw at a bar and a beat that carry an empty object as its data, and checks the answer keeps the limits.
 
@@ -85,7 +85,7 @@ A drawing's `items` are drawn in order, later ones over earlier ones (`oxiguitar
 | `Rect { at, width, height, paint }` | A filled rectangle, `at` its top-left corner |
 | `Path { cmds, fill, stroke }` | A shape of `MoveTo`, `LineTo`, `CubicTo` and `Close`, filled (non-zero winding), stroked (`(width, paint)`), or both |
 | `Text { text, at, size, font, anchor, paint }` | One line of text on its baseline at `at`, starting, centred or ending there (`Anchor::Start`, `Middle`, `End`); `size` is the font's em in the drawing's units |
-| `Image { at, width, height, columns, rows, pixels }` (interface 1.14) | A picture of `columns` × `rows` pixels (each side 1 to 4096), premultiplied RGBA a byte a channel, row by row from the top, scaled to fill the box. A drawing on the page leaves pictures out |
+| `Image { at, width, height, columns, rows, pixels }` | A picture of `columns` × `rows` pixels (each side 1 to 4096), premultiplied RGBA a byte a channel, row by row from the top, scaled to fill the box. A drawing on the page leaves pictures out |
 
 Colours are **roles**, resolved by the page's theme, so a drawing follows the dark interface by itself:
 

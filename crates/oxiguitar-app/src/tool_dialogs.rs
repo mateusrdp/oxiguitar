@@ -159,9 +159,9 @@ pub(crate) fn harmonize_dialog_done(app: &Shared, ok: bool) {
     harmonize_run(app, harmonize);
 }
 
-/// Harmonize as one change, as its dialog's OK does (or a plugin, interface
-/// 1.14). The footer says when nothing was found, and when the notes fit
-/// another key better than the key signature's.
+/// Harmonize as one change, as its dialog's OK does (or a plugin). The footer
+/// says when nothing was found, and when the notes fit another key better than
+/// the key signature's.
 pub(crate) fn harmonize_run(app: &Shared, harmonize: oxiguitar_edit::Harmonize) {
     let report = {
         let s = app.borrow();

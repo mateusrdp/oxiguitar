@@ -13,20 +13,18 @@
 //!   [`decode`]).
 //! - [`manifest`]: what a plugin declares, as JSON in its
 //!   [`MANIFEST_SECTION`], so the host learns it without loading any code.
-//! - [`score`] and [`score2`]: the score as plugins see it, versions 1 and
-//!   2 (interface 1.2). It mirrors the core's model but is versioned on its
-//!   own, so the model can keep changing without breaking plugins; version
-//!   2 grows through lists of extensions instead of new versions.
+//! - [`score`]: the score as plugins see it. It mirrors the core's model
+//!   but belongs to the interface, so the model can keep changing without
+//!   breaking plugins.
 //! - [`signature`] and [`class`]: how the host picks a format plugin for a
 //!   file and an instrument plugin for a track, from the manifest alone.
 //! - [`view`]: the plugin's own UI, components of its `.slint` file that
 //!   the core runs (#346), and [`display`]: what a plugin draws on the
 //!   page.
 //! - [`event`]: what the core pushes to plugins as it happens: the score
-//!   opened or changed, the selection, the playback position (interface
-//!   1.1).
+//!   opened or changed, the selection, the playback position.
 //! - [`realtime`]: the audio thread's plain C calls to instruments and
-//!   effects, with the notes as they cross (interface 1.3).
+//!   effects, with the notes as they cross.
 //!
 //! Plugin authors don't use this crate directly: the SDK, `oxiguitar-plugin`,
 //! wraps it in safe Rust. This crate holds no `unsafe` code; the tables'
@@ -35,39 +33,27 @@
 //!
 //! # Versions
 //!
-//! The interface has a major and a minor version ([`INTERFACE`]).
+//! The interface has a major and a minor version ([`INTERFACE`]). There is
+//! one interface: no layer keeps an older one working.
 //!
 //! - The major version is in the entry symbol's name
-//!   (`oxiguitar_plugin_v1`) and in the manifest. A host never loads a
-//!   plugin built for another major version.
-//! - A minor version only adds: new messages, new variants at the *end* of
-//!   an existing enum, new fields at the end of a C table (each table starts
-//!   with its own size), new manifest keys. Nothing that exists changes. A
-//!   plugin states the minor version it was built for; the host sends it
-//!   only what that minor version knows.
-//! - Interface 2.0 (OxiGuitar 0.24, mateusrdp/oxiguitar#346) is interface
-//!   1.16 without the plugin UI the core drew: tabs and dialogs made of
-//!   widget rows, the canvas and surfaces, track sections' widgets, and the
-//!   settings windows and named shared folders 1.9 and 1.10 had already
-//!   retired. A plugin's UI is its own `.slint` file ([`view`]). A host for
-//!   interface 2 loads no plugin built for interface 1.
-//! - What interface 2.0 holds from 1.x, by the minor version that brought
-//!   it. 1.0: formats, instruments (declared), services, footer messages
-//!   and settings. 1.1: pushed events, the open score. 1.2: the score
-//!   version 2, a selection that names voice, string and several tracks,
-//!   and edits a plugin submits as undoable commands, with plugin tools.
-//!   1.3: track sections, footer messages with a link, the plugin's own
-//!   folders and the shared ones, instruments, effects and audio devices
-//!   on the audio thread, and the `cpu` condition. 1.4: exporters in File
-//!   → Export, plugins that need or replace other plugins and advice
-//!   dialogs. 1.5: effects that follow their track's settings while the
-//!   song plays. 1.6 and 1.7: the score version 2's notation and XML
-//!   signatures. 1.8: tools on the palette, menus and toolbar, plugin
-//!   data, drawing and performing. 1.9: tools that don't edit the score.
-//!   1.11: an export's own choices. 1.12 and 1.13: performing and drawing
-//!   as they are now. 1.14: running tools, measuring text, copying. 1.15:
-//!   views in Slint and the plugin's files. 1.16: plugin files as
-//!   archives, with the `.slint` file and assets beside the manifest.
+//!   (`oxiguitar_plugin_v3`) and in the manifest. A host loads only plugins
+//!   built for its own major version; anything that changes what exists (a
+//!   message's fields, the score's, a table's layout, a manifest key's
+//!   meaning) is a new major version, and every plugin is built again.
+//! - A minor version adds messages at the end of their enums and manifest
+//!   keys. A message keeps its number ([`message`]); a side that gets one
+//!   it doesn't know refuses it, saying so. A host loads a plugin built for
+//!   its minor version or an earlier one, and refuses one built for a
+//!   later one ("update OxiGuitar").
+//! - Interface 3.0 (OxiGuitar 0.25) made everything one version: one score
+//!   with every notation in its fields, one message for each thing (a tool
+//!   run from its menu or by another plugin, a footer message with or
+//!   without a link, an effect with or without the score's marks), track
+//!   sections declared as views, and none of what interfaces 1 and 2 kept
+//!   for plugins built for older versions. Interface 2.0 (OxiGuitar 0.24)
+//!   took the plugin UI the core drew; interface 1 grew from 1.0 to 1.16
+//!   (OxiGuitar 0.6 to 0.23).
 //!
 //! # Licence
 //!
@@ -83,7 +69,6 @@ pub mod manifest;
 pub mod message;
 pub mod realtime;
 pub mod score;
-pub mod score2;
 pub mod signature;
 pub mod view;
 
@@ -93,11 +78,11 @@ pub use blob::Blob;
 pub use message::{DecodeError, decode, encode};
 
 /// The interface version this crate describes: (major, minor).
-pub const INTERFACE: (u32, u32) = (2, 0);
+pub const INTERFACE: (u32, u32) = (3, 0);
 
 /// The symbol a plugin exports. It returns a pointer to the plugin's
-/// [`abi::PluginTableV1`].
-pub const ENTRY_SYMBOL: &str = "oxiguitar_plugin_v2";
+/// [`abi::PluginTable`].
+pub const ENTRY_SYMBOL: &str = "oxiguitar_plugin_v3";
 
 /// The name of the section holding the manifest, on ELF (Linux, Android)
 /// and Mach-O (macOS; in the `__DATA` segment).

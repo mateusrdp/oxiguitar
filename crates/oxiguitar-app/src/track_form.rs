@@ -167,8 +167,7 @@ pub(crate) struct TrackForm {
     pub(crate) frets: i32,
     /// Keep the notes' pitches (else their frets) when the strings change.
     pub(crate) keep_pitches: bool,
-    /// What the plugins' sections of the dialog hold, by plugin id
-    /// (interface 1.3).
+    /// What the plugins' sections of the dialog hold, by plugin id.
     pub(crate) plugins: std::collections::BTreeMap<String, String>,
     /// The order of the track's effects, by plugin id (#152).
     pub(crate) effects: Vec<String>,
