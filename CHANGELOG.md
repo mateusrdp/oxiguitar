@@ -4,6 +4,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin guide's versions page says interface 3.0 came with OxiGuitar 0.25 and is the one to build for, where it still said the release was to come.
+
 ## [0.25.0] - 2026-11-29
 
 ### Changed

@@ -19,8 +19,8 @@ The score crosses the interface as its own types (`oxiguitar_plugin::score`), wh
 | --- | --- | --- |
 | 1.0 to 1.16 | OxiGuitar 0.2 to 0.23 | Grew by minor versions: a second score with extension lists, a second form of the selection, of tools with options and of footer messages with links, and plugin UI OxiGuitar drew from widget rows, each kept beside what it replaced |
 | 2.0 | OxiGuitar 0.24 | 1.16 without the UI OxiGuitar drew: a plugin's UI is its own `.slint` file ([Your own UI in Slint](ui.md)) |
-| 3.0 | The next OxiGuitar (not released yet) | One version of everything: the score version 2 became the only score, with plain fields; one `Read`, `Write`, `Tool` (with options), `Notify` (with a link), `Score` and `Selection`; an effect that follows the score is prepared with its beats in `PrepareEffect`; track sections are views of place `track`; `replaces` and the UI source in the library are gone ([ADR 0016](https://github.com/mateusrdp/oxiguitar/blob/develop/docs/adr/0016-interface-3.md)) |
+| 3.0 | OxiGuitar 0.25 | One version of everything: the score version 2 became the only score, with plain fields; one `Read`, `Write`, `Tool` (with options), `Notify` (with a link), `Score` and `Selection`; an effect that follows the score is prepared with its beats in `PrepareEffect`; track sections are views of place `track`; `replaces` and the UI source in the library are gone ([ADR 0016](https://github.com/mateusrdp/oxiguitar/blob/develop/docs/adr/0016-interface-3.md)) |
 
-**Interface 3.0 is not frozen yet**: it is on `develop` and comes with the next release (the SDK crates are at 3.0.0); a plugin that needs it depends on a commit of `develop` until the tag exists.
+**Interface 3.0 is the one to build for** (OxiGuitar 0.25 and later): depend on the SDK at the tag `v0.25.0` or a later one, and ask for `"interface": "3.0"`. New messages come at the ends of their lists ([How it grows](#how-it-grows)).
 
 If your plugin needs something the interface doesn't have, [open an issue](https://github.com/mateusrdp/oxiguitar/issues/new) saying what.
