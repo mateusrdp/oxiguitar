@@ -7,13 +7,12 @@
 //! `manifest.json` beside its `Cargo.toml`. The SDK's `export_plugin!`
 //! puts the file's bytes in the plugin's manifest section
 //! ([`crate::MANIFEST_SECTION`]), where the host reads them with the
-//! `object` crate. Keys a host doesn't know are ignored, so a newer plugin
-//! still loads in an older host; the SDK's checks reject unknown keys at
-//! build time, so typing mistakes don't go unnoticed.
+//! `object` crate. The SDK's checks reject keys they don't know at build
+//! time, so typing mistakes don't go unnoticed.
 //!
 //! ```json
 //! {
-//!   "interface": "2.0",
+//!   "interface": "3.0",
 //!   "id": "oxiguitar.gp5",
 //!   "name": "Guitar Pro 5",
 //!   "version": "0.2.0",
@@ -28,12 +27,9 @@
 //! }
 //! ```
 //!
-//! Interface 1.1 added `tabs` and `events`, 1.2 `tools`, 1.3
-//! `settings_window` (retired in 1.9: a key the host now ignores),
-//! `track_sections` and `folders` (and brought
-//! `instruments` to life). Later minor
-//! versions add keys for exporters and toolbar sections when plugins need
-//! them (docs/design/plugins.md, "What plugins contribute").
+//! A minor version of the interface may add keys; a key's meaning changes
+//! only with a major version (docs/design/plugins.md, "What plugins
+//! contribute").
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -80,88 +76,71 @@ pub struct Manifest {
     /// The file formats it reads or writes.
     #[serde(default)]
     pub formats: Vec<FormatSpec>,
-    /// The instruments it offers the player. The player uses them from
-    /// interface 1.3 on, and ignores instruments declared by a plugin built
-    /// for an older interface.
+    /// The instruments it offers the player.
     #[serde(default)]
     pub instruments: Vec<InstrumentSpec>,
     /// The services it implements.
     #[serde(default)]
     pub services: Vec<ServiceSpec>,
-    /// The kinds of event it wants pushed to it. Since interface 1.1.
+    /// The kinds of event it wants pushed to it.
     #[serde(default)]
     pub events: Vec<EventKind>,
-    /// The tools it adds to the Tools menu. Since interface 1.2.
+    /// The tools it adds to the Tools menu.
     #[serde(default)]
     pub tools: Vec<ToolSpec>,
     /// Whether it draws on the page at the bars and beats that carry its
     /// data or marks (`Request::Draw`), each time the score is engraved.
-    /// Since interface 1.8.
+    ///
     #[serde(default)]
     pub draws: bool,
     /// Whether it plays the notes its own way (`Request::Perform`): it is
     /// given each track's notes as played and gives them back as they
-    /// should sound. Performing plugins take turns in plugin order. Since
-    /// interface 1.12 (1.8 to 1.11 had a shorter request, which no released
-    /// plugin used; the host asks only 1.12 plugins).
+    /// should sound. Performing plugins take turns in plugin order.
     #[serde(default)]
     pub performs: bool,
-    /// The sections it adds to the track dialog. Since interface 1.3.
-    #[serde(default)]
-    pub track_sections: Vec<TrackSectionSpec>,
     /// The folders it shares with the user and other plugins, by name
     /// ([`is_folder_name`]): each sits beside `plugins` in the user's
     /// OxiGuitar folder, where the host creates it at start, and may also
     /// sit beside a system plugin folder or the program. The plugin asks
-    /// where one is by its name (`HostRequest::Folder`, interface 1.8): the
-    /// core knows no folder's name (ADR 0012; interface 1.3's two named
-    /// folders were retired in 1.10).
+    /// where one is by its name (`HostRequest::Folder`): the core knows no
+    /// folder's name (ADR 0012).
     #[serde(default)]
     pub folders: Vec<String>,
-    /// The effects it offers a track's sound, after its instrument. Since
-    /// interface 1.3.
+    /// The effects it offers a track's sound, after its instrument.
     #[serde(default)]
     pub effects: Vec<InstrumentSpec>,
-    /// The exports it adds to File → Export. Since interface 1.4.
+    /// The exports it adds to File → Export.
     #[serde(default)]
     pub exporters: Vec<ExporterSpec>,
     /// The plugins it can't work without, each at a lowest version. When
     /// one is missing, the host doesn't use this plugin and the footer says
-    /// why. Since interface 1.4.
+    /// why.
     #[serde(default)]
     pub needs: Vec<Need>,
-    /// The ids of plugins this one succeeds: their files count as older
-    /// versions of this plugin, and what the host keeps under their id
-    /// (settings, the data folder, the tracks' sections) is carried over
-    /// to this one's, once. Since interface 1.4.
-    #[serde(default)]
-    pub replaces: Vec<String>,
     /// Its own UI: components of its `.slint` file and where the core
-    /// shows them (#346). Since interface 1.15.
+    /// shows them (#346). A section of the Track tab is a view whose place
+    /// is `track`.
     #[serde(default)]
     pub views: Vec<crate::view::ViewSpec>,
     /// The `.slint` file its views' components are in, a path inside its
     /// `.oxp` file (`ui/main.slint`): compiled from where the file is
     /// unpacked, so it can import the plugin's other `.slint` files and use
-    /// its pictures (#347). Since interface 1.16; before, the plugin
-    /// handed over its file's text ([`crate::message::Request::Ui`]).
+    /// its pictures (#347). Needed when the plugin has views.
     #[serde(default)]
     pub ui: Option<String>,
 }
 
-/// A plugin another plugin can't work without (`needs`). Since interface
-/// 1.4.
+/// A plugin another plugin can't work without (`needs`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Need {
-    /// The plugin's id. A plugin that `replaces` this id meets the need
-    /// too.
+    /// The plugin's id.
     pub id: String,
     /// The lowest version that will do.
     pub version: Version,
 }
 
 /// An export, as the manifest declares it: an entry of File → Export that
-/// writes the open score to a file of another kind. Since interface 1.4.
+/// writes the open score to a file of another kind.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExporterSpec {
     /// The id requests name it by, unique in the plugin.
@@ -177,13 +156,12 @@ pub struct ExporterSpec {
     /// the list of formats while this export is picked. OK on the export
     /// dialog tells the plugin before the export starts
     /// (`Request::ViewClosed` with `accepted`), so the plugin has saved the
-    /// choices when it is asked to start. Since interface 1.11, a view
-    /// since 2.0.
+    /// choices when it is asked to start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<String>,
 }
 
-/// What an exporter is handed to write. Since interface 1.4.
+/// What an exporter is handed to write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ExportKind {
@@ -192,33 +170,6 @@ pub enum ExportKind {
     /// the exporter asks for, and hands it over as stereo samples in
     /// pieces (`Request::ExportStart`, `ExportSamples`, `ExportFinish`).
     Audio,
-}
-
-/// A section of the track dialog, as the manifest declares it: rows of
-/// widgets under a heading, for the tracks of the classes it names. What the
-/// user sets in it is kept per track, saved beside the score
-/// (`song.gp.oxg`), and handed to the plugin with every request about that
-/// track. Since interface 1.3.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrackSectionSpec {
-    /// The id requests name it by, unique in the plugin.
-    pub id: String,
-    /// The section's heading: a word or two.
-    pub title: String,
-    /// The classes of track it shows for; absent means every class.
-    #[serde(default)]
-    pub plays: Option<Vec<InstrumentClass>>,
-    /// Classes taken out of `plays`.
-    #[serde(default)]
-    pub does_not_play: Vec<InstrumentClass>,
-}
-
-impl TrackSectionSpec {
-    /// Whether this section shows for tracks of class `class`.
-    pub fn shows_for(&self, class: InstrumentClass) -> bool {
-        self.plays.as_ref().is_none_or(|p| p.contains(&class))
-            && !self.does_not_play.contains(&class)
-    }
 }
 
 /// The most characters a shared folder's name may have.
@@ -248,7 +199,7 @@ pub struct ToolSpec {
     #[serde(default)]
     pub description: String,
     /// Where the tool is in the editing palette, when it is a palette
-    /// button. Since interface 1.8.
+    /// button.
     #[serde(default)]
     pub palette: Option<PaletteSpec>,
     /// The menu the tool is an entry of (letter case aside): one of the
@@ -257,39 +208,36 @@ pub struct ToolSpec {
     /// menus of the page and of a track's row; or any other name, which
     /// makes a menu of that name in the menu bar, before Help. Absent, a
     /// tool that is no palette or toolbar button is in the Plugins menu,
-    /// the menu the plugins share, and a button is in no menu. Since
-    /// interface 1.8.
+    /// the menu the plugins share, and a button is in no menu.
     #[serde(default)]
     pub menu: Option<String>,
     /// The tool's button in the toolbar's Plugins section, the one
     /// section every plugin's toolbar buttons share, after the core's.
-    /// Since interface 1.8.
+    ///
     #[serde(default)]
     pub toolbar: Option<ButtonFace>,
     /// The keys that run the tool, as `Ctrl+Shift+W` ([`Shortcut`]): with
     /// Ctrl or Alt, so it never takes a key that enters notes. OxiGuitar's
-    /// own keys come first, then the plugins' in plugin order. Since
-    /// interface 1.8.
+    /// own keys come first, then the plugins' in plugin order.
     #[serde(default)]
     pub shortcut: Option<String>,
     /// Whether the tool edits the open score (the default). A tool that
     /// doesn't, `"edits": false`, such as one opening the plugin's
     /// settings in its dialog, can be used with no score open and while
-    /// the song plays. Since interface 1.9.
+    /// the song plays.
     #[serde(default = "yes")]
     pub edits: bool,
     /// The JSON Schema of the tool's options, an object, for a tool that
     /// other plugins can run as told, without asking the user
     /// (`HostRequest::RunTool` with options, answered by
     /// `Request::Tool2`); absent for one that runs only as from its menu.
-    /// Since interface 1.14.
+    ///
     #[serde(default)]
     pub options: Option<serde_json::Value>,
 }
 
 /// A tool's keys ([`ToolSpec::shortcut`]): Ctrl, Shift and Alt as held, and
-/// one character key, a letter, a digit or a punctuation mark. Since
-/// interface 1.8.
+/// one character key, a letter, a digit or a punctuation mark.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Shortcut {
     /// Ctrl (Command on macOS) is held.
@@ -362,7 +310,7 @@ impl Shortcut {
     }
 }
 
-/// What a plugin's toolbar button shows (interface 1.8): a symbol of the
+/// What a plugin's toolbar button shows: a symbol of the
 /// music font or a short text, one of the two. Its tooltip is the tool's
 /// name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -432,7 +380,7 @@ impl ToolSpec {
     }
 }
 
-/// A tool's place and face in the editing palette (interface 1.8). The
+/// A tool's place and face in the editing palette. The
 /// button's tooltip is the tool's name; clicking it runs the tool, as the
 /// Tools menu would.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -633,22 +581,6 @@ impl Manifest {
                 out.push(format!("effect {:?}: plays nothing", e.id));
             }
         }
-        let mut sections: Vec<&str> = Vec::new();
-        for s in &self.track_sections {
-            if !is_id(&s.id) || sections.contains(&s.id.as_str()) {
-                out.push(format!(
-                    "track section {:?}: not a valid or unique id",
-                    s.id
-                ));
-            }
-            sections.push(&s.id);
-            if s.title.trim().is_empty() {
-                out.push(format!("track section {:?}: the title is empty", s.id));
-            }
-            if InstrumentClass::ALL.iter().all(|&c| !s.shows_for(c)) {
-                out.push(format!("track section {:?}: shows for no track", s.id));
-            }
-        }
         for (i, f) in self.folders.iter().enumerate() {
             if self.folders[..i].contains(f) {
                 out.push(format!("folder {f:?}: listed twice"));
@@ -708,13 +640,18 @@ impl Manifest {
             if named && v.title.trim().is_empty() {
                 out.push(format!("{at}: a panel or a track section needs a title"));
             }
-            if v.place == crate::view::Place::Track
-                && !self.track_sections.iter().any(|t| t.id == v.id)
-            {
+            if v.place == crate::view::Place::Track {
+                if InstrumentClass::ALL.iter().all(|&c| !v.shows_for(c)) {
+                    out.push(format!("{at}: a track section that shows for no track"));
+                }
+            } else if v.plays.is_some() || !v.does_not_play.is_empty() {
                 out.push(format!(
-                    "{at}: a track section's view needs a track section of the same id, which says the tracks it shows for"
+                    "{at}: only a track section (place \"track\") names the tracks it shows for"
                 ));
             }
+        }
+        if !self.views.is_empty() && self.ui.is_none() {
+            out.push("views need the .slint file they are in: the manifest's ui".into());
         }
         if let Some(ui) = &self.ui
             && (!is_packed_path(ui) || !ui.ends_with(".slint"))
@@ -732,29 +669,10 @@ impl Manifest {
             }
             needs.push(&n.id);
         }
-        let mut replaces: Vec<&str> = Vec::new();
-        for r in &self.replaces {
-            if !is_id(r) || replaces.contains(&r.as_str()) {
-                out.push(format!("replaces {r:?}: not a valid or unique plugin id"));
-            } else if *r == self.id {
-                out.push(format!("replaces {r:?}: a plugin can't replace itself"));
-            } else if needs.contains(&r.as_str()) {
-                out.push(format!(
-                    "replaces {r:?}: a plugin can't need what it replaces"
-                ));
-            }
-            replaces.push(r);
-        }
         if self.instruments.iter().any(|i| i.follows_score) {
             out.push("only an effect can follow the score (follows_score)".into());
         }
         out
-    }
-
-    /// Whether the plugin knows minor version `minor` of interface 2 and
-    /// what came before it. Everything of interface 1 is in 2.0.
-    pub fn knows_minor(&self, minor: u32) -> bool {
-        self.interface.minor >= minor
     }
 
     /// Whether the plugin wants events of `kind`.
@@ -838,20 +756,19 @@ pub struct InstrumentSpec {
     /// For an effect: it follows the score, so it is prepared with its
     /// track's marked beats as they will be played
     /// ([`crate::message::PrepareFollowing`]) and prepared again when they
-    /// change. Since interface 1.8.
+    /// change.
     #[serde(default)]
     pub follows_score: bool,
     /// For an effect: where it runs on a track whose effects the user
     /// hasn't ordered, lower first (a pedal before the amp: 100; an amp:
     /// 200; what shapes the amp's sound, such as an equalizer: 300).
-    /// Effects without one run after those with one, as found. Since
-    /// interface 1.8.
+    /// Effects without one run after those with one, as found.
     #[serde(default)]
     pub order: Option<i32>,
     /// For an effect: whether it also runs on its track's chord voice (the
     /// track's chord diagrams played, a copy of the track's effects). An
     /// effect that adds sound of its own says `false`, or the sound would
-    /// be heard twice. Since interface 1.13.
+    /// be heard twice.
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub chord_voice: bool,
 }
@@ -910,7 +827,7 @@ pub struct Conditions {
     /// another file of the same plugin, built without them, is used. A
     /// name this OxiGuitar doesn't know counts as missing. When two usable
     /// files hold the same plugin at the same version, the one needing
-    /// more features is used. Since interface 1.3.
+    /// more features is used.
     #[serde(default)]
     pub cpu: Vec<String>,
 }
@@ -1151,7 +1068,7 @@ mod tests {
     use super::*;
 
     const GP5: &str = r#"{
-        "interface": "2.0",
+        "interface": "3.0",
         "id": "oxiguitar.gp5",
         "name": "Guitar Pro 5",
         "version": "0.2.0",
@@ -1192,7 +1109,7 @@ mod tests {
         bytes.extend([0; 300]);
         let m = Manifest::parse(&bytes).unwrap();
         assert_eq!(m.id, "oxiguitar.gp5");
-        assert_eq!(m.interface, InterfaceVersion { major: 2, minor: 0 });
+        assert_eq!(m.interface, InterfaceVersion { major: 3, minor: 0 });
         assert_eq!(m.version.to_string(), "0.2.0");
         let file = Sniff::new(b"\x18FICHIER GUITAR PRO v5.10 and so on");
         assert_eq!(m.format_for(&file).map(|f| f.id.as_str()), Some("gp5"));
@@ -1210,7 +1127,7 @@ mod tests {
                 .contains("UTF-8")
         );
         assert!(err(&GP5.replace("0.2.0", "0.2")).contains("not a version"));
-        assert!(err(&GP5.replace("\"2.0\"", "\"2\"")).contains("interface version"));
+        assert!(err(&GP5.replace("\"3.0\"", "\"3\"")).contains("interface version"));
         assert!(err(&GP5.replace("oxiguitar.gp5", "OxiGuitar GP5")).contains("id"));
         assert!(
             err(&GP5
@@ -1258,14 +1175,13 @@ mod tests {
         }
     }
 
-    /// A tool edits the score unless it says otherwise; the settings
-    /// window interface 1.9 retired is a key like any unknown one.
+    /// A tool edits the score unless it says otherwise.
     #[test]
     fn a_tool_edits_unless_it_says_otherwise() {
         let json = |tool: &str| {
             format!(
-                r#"{{"interface": "2.0", "id": "me.sets", "name": "Sets",
-                    "version": "0.1.0", "settings_window": true,
+                r#"{{"interface": "3.0", "id": "me.sets", "name": "Sets",
+                    "version": "0.1.0",
                     "tools": [{{"id": "sets", "name": "Sound Sets…" {tool}}}]}}"#
             )
         };
@@ -1281,7 +1197,7 @@ mod tests {
     #[test]
     fn performing_is_declared() {
         let m: Manifest = serde_json::from_str(
-            r#"{"interface": "2.0", "id": "me.tunes", "name": "Tunes",
+            r#"{"interface": "3.0", "id": "me.tunes", "name": "Tunes",
                 "version": "0.1.0", "performs": true}"#,
         )
         .unwrap();
@@ -1292,7 +1208,7 @@ mod tests {
     #[test]
     fn drawing_and_chord_voice_are_declared() {
         let m: Manifest = serde_json::from_str(
-            r#"{"interface": "2.0", "id": "me.clips", "name": "Clips",
+            r#"{"interface": "3.0", "id": "me.clips", "name": "Clips",
                 "version": "0.1.0", "draws": true,
                 "effects": [{"id": "play", "name": "Play", "chord_voice": false}]}"#,
         )
@@ -1309,7 +1225,7 @@ mod tests {
     fn a_tools_options_are_a_schema() {
         let json = |options: &str| {
             format!(
-                r#"{{"interface": "2.0", "id": "me.tools", "name": "Tools",
+                r#"{{"interface": "3.0", "id": "me.tools", "name": "Tools",
                     "version": "0.1.0",
                     "tools": [{{"id": "up", "name": "Up", "options": {options}}}]}}"#
             )
@@ -1353,7 +1269,7 @@ mod tests {
     fn an_exports_options_are_an_export_view() {
         let json = |place: &str, options: &str| {
             format!(
-                r#"{{"interface": "2.0", "id": "me.export", "name": "Export",
+                r#"{{"interface": "3.0", "id": "me.export", "name": "Export",
                     "version": "0.1.0", "ui": "ui/export.slint",
                     "views": [{{"id": "flac-options", "component": "Flac", "place": "{place}",
                         "title": "FLAC"}}],
@@ -1383,7 +1299,7 @@ mod tests {
             format!(
                 r#"{{"interface": "{interface}", "id": "a.b", "name": "A", "version": "1.0.0",
                     "description": "", "authors": [], "license": "MIT", "homepage": "",
-                    "track_sections": [{{"id": "amp", "title": "Amp"}}],
+                    "ui": "ui/main.slint",
                     "exporters": [{{"id": "ogg", "name": "Ogg", "extension": "ogg",
                         "kind": "audio", "options": "ogg-options"}}],
                     "views": [{views}]}}"#
@@ -1391,28 +1307,41 @@ mod tests {
         };
         let good = r#"{"id": "m", "component": "ManagerWindow", "place": "window"},
             {"id": "chat", "component": "Chat", "place": "right", "title": "Chat"},
-            {"id": "amp", "component": "AmpSection", "place": "track", "title": "Amp"},
+            {"id": "amp", "component": "AmpSection", "place": "track", "title": "Amp",
+                "plays": ["fretted"]},
             {"id": "ogg-options", "component": "OggOptions", "place": "export"}"#;
-        let m: Manifest = serde_json::from_str(&json("2.0", good)).unwrap();
+        let m: Manifest = serde_json::from_str(&json("3.0", good)).unwrap();
         assert!(m.problems().is_empty(), "{:?}", m.problems());
+        assert!(m.views[2].shows_for(InstrumentClass::Fretted));
+        assert!(!m.views[2].shows_for(InstrumentClass::Drums));
+        // Only a track section shows for tracks.
+        assert!(!m.views[1].shows_for(InstrumentClass::Fretted));
         let bad = r#"{"id": "m", "component": "9 lives", "place": "window"},
             {"id": "m", "component": "Chat", "place": "left"},
-            {"id": "tone", "component": "Tone", "place": "track", "title": "Tone"},
-            {"id": "ogg-options", "component": "OggOptions", "place": "export"}"#;
-        let m: Manifest = serde_json::from_str(&json("2.0", bad)).unwrap();
+            {"id": "tone", "component": "Tone", "place": "track", "title": "Tone", "plays": []},
+            {"id": "ogg-options", "component": "OggOptions", "place": "export",
+                "plays": ["fretted"]}"#;
+        let m: Manifest = serde_json::from_str(&json("3.0", bad)).unwrap();
         assert_eq!(
             m.problems(),
             [
                 "view \"m\": the component \"9 lives\" is not a Slint component's name",
                 "view \"m\": not a valid or unique id",
                 "view \"m\": a panel or a track section needs a title",
-                "view \"tone\": a track section's view needs a track section of the same id, which says the tracks it shows for",
+                "view \"tone\": a track section that shows for no track",
+                "view \"ogg-options\": only a track section (place \"track\") names the tracks it shows for",
             ]
+        );
+        let mut m: Manifest = serde_json::from_str(&json("3.0", good)).unwrap();
+        m.ui = None;
+        assert_eq!(
+            m.problems(),
+            ["views need the .slint file they are in: the manifest's ui"]
         );
     }
 
     #[test]
-    fn folders_track_sections_and_cpu_are_checked() {
+    fn folders_and_cpu_are_checked() {
         let json = |interface: &str, extra: &str| {
             format!(
                 r#"{{"interface": "{interface}", "id": "me.nam", "name": "NAM",
@@ -1420,9 +1349,8 @@ mod tests {
             )
         };
         let keys = r#", "folders": ["nam", "soundfonts"],
-            "track_sections": [{"id": "amp", "title": "Amp", "plays": ["fretted"]}],
             "conditions": {"arch": ["x86_64"], "cpu": ["avx2", "fma"]}"#;
-        let m: Manifest = serde_json::from_str(&json("2.0", keys)).unwrap();
+        let m: Manifest = serde_json::from_str(&json("3.0", keys)).unwrap();
         assert!(m.problems().is_empty(), "{:?}", m.problems());
         assert_eq!(m.folders, ["nam", "soundfonts"]);
         // A folder of the plugin's own needs a name
@@ -1433,26 +1361,23 @@ mod tests {
                     .unwrap();
             m.problems()
         };
-        assert!(own("2.0", "impulses").is_empty());
-        assert!(own("2.0", "my-captures2").is_empty());
+        assert!(own("3.0", "impulses").is_empty());
+        assert!(own("3.0", "my-captures2").is_empty());
         for bad in [
             "plugins", "data", "cache", "a.b", "../x", "Up", "", "a/b", "a--b",
         ] {
             assert!(
-                own("2.0", bad)
+                own("3.0", bad)
                     .iter()
                     .any(|p| p.contains("a folder's name")),
                 "{bad}"
             );
         }
         assert!(!is_folder_name(&"a".repeat(FOLDER_NAME_MAX + 1)));
-        assert!(m.track_sections[0].shows_for(InstrumentClass::Fretted));
-        assert!(!m.track_sections[0].shows_for(InstrumentClass::Drums));
         assert_eq!(m.conditions.cpu, ["avx2", "fma"]);
-        let bad = r#", "folders": ["nam", "nam"],
-            "track_sections": [{"id": "Amp", "title": " ", "plays": []}]"#;
-        let m: Manifest = serde_json::from_str(&json("2.0", bad)).unwrap();
-        assert_eq!(m.problems().len(), 4, "{:?}", m.problems());
+        let bad = r#", "folders": ["nam", "nam"]"#;
+        let m: Manifest = serde_json::from_str(&json("3.0", bad)).unwrap();
+        assert_eq!(m.problems(), ["folder \"nam\": listed twice"]);
     }
 
     #[test]
@@ -1523,7 +1448,7 @@ mod tests {
     }
 
     #[test]
-    fn needs_and_replaces_are_checked() {
+    fn needs_are_checked() {
         let m = |interface: &str, rest: &str| -> Manifest {
             serde_json::from_str(&format!(
                 r#"{{"interface": "{interface}", "id": "me.amp", "name": "Amp",
@@ -1531,29 +1456,25 @@ mod tests {
             ))
             .unwrap()
         };
-        let good = r#", "needs": [{"id": "oxiguitar.midi", "version": "1.0.0"}],
-            "replaces": ["me.old-amp"]"#;
-        assert!(m("2.0", good).problems().is_empty());
+        let good = r#", "needs": [{"id": "oxiguitar.midi", "version": "1.0.0"}]"#;
+        assert!(m("3.0", good).problems().is_empty());
         assert_eq!(
             m(
                 "2.0",
                 r#", "needs": [{"id": "me.amp", "version": "1.0.0"},
                                {"id": "Bad Id", "version": "1.0.0"},
-                               {"id": "oxiguitar.midi", "version": "1.0.0"}],
-                    "replaces": ["me.amp", "oxiguitar.midi"]"#
+                               {"id": "oxiguitar.midi", "version": "1.0.0"}]"#
             )
             .problems(),
             [
                 "needs \"me.amp\": a plugin can't need itself",
                 "needs \"Bad Id\": not a valid or unique plugin id",
-                "replaces \"me.amp\": a plugin can't replace itself",
-                "replaces \"oxiguitar.midi\": a plugin can't need what it replaces",
             ]
         );
         // A need's version is a version.
         assert!(
             serde_json::from_str::<Manifest>(
-                r#"{"interface": "2.0", "id": "me.amp", "name": "Amp", "version": "1.0.0",
+                r#"{"interface": "3.0", "id": "me.amp", "name": "Amp", "version": "1.0.0",
             "needs": [{"id": "oxiguitar.midi", "version": "one"}]}"#
             )
             .is_err()

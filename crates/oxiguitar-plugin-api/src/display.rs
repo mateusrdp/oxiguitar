@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The display list as plugins draw with it, version 1: what a plugin
+//! The display list as plugins draw with it, what a plugin
 //! draws on the page ([`crate::message::Request::Draw`]).
 //!
 //! It mirrors the core's own display list (`oxiguitar-display`), which
@@ -53,7 +53,7 @@ pub enum Paint {
     /// Secondary marks.
     Muted,
     /// What needs the user's attention: a translucent red, for a shape
-    /// laid under what it marks. Since interface 1.13; the engraving
+    /// laid under what it marks. The engraving
     /// ([`crate::message::Engraving`]) never holds it.
     Warning,
 }
@@ -144,8 +144,7 @@ pub enum Item {
     /// A picture of the plugin's own: `columns` × `rows` pixels, scaled to
     /// fill the box `width` × `height` at `at`. For what the other items
     /// can't draw; it doesn't follow the window's theme, so prefer them
-    /// where they do. Since interface 1.14: the core sends no plugin built
-    /// for less an engraving holding one, and never holds one itself.
+    /// where they do. The engraving never holds one.
     Image {
         /// Its top-left corner.
         at: Point,

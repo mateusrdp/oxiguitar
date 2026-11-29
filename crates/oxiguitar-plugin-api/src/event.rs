@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Events the core pushes to plugins (interface 1.1), as they happen.
+//! Events the core pushes to plugins, as they happen.
 //!
 //! A plugin lists the kinds it wants under `events` in its manifest
 //! ([`EventKind`]); the host sends it each such [`Event`]
@@ -44,15 +44,11 @@ pub enum Event {
     },
     /// No score is open any more.
     ScoreClosed,
-    /// The selection changed; `None` when nothing is selected.
+    /// The selection changed, as the editor has it: the caret (with its
+    /// voice and string) or a range; `None` when no score is open.
     Selection(Option<Selection>),
     /// Playback started, stopped, or the cursor reached another beat.
     Playback(Playback),
-    /// The selection changed, as the editor has it: the caret (with its
-    /// voice and string) or a range; `None` when no score is open. Sent
-    /// instead of [`Event::Selection`] to plugins built for interface 1.2
-    /// or later. Since interface 1.2.
-    Selection2(Option<Selection2>),
 }
 
 impl Event {
@@ -62,36 +58,26 @@ impl Event {
             Event::ScoreOpened { .. } | Event::ScoreChanged { .. } | Event::ScoreClosed => {
                 EventKind::Score
             }
-            Event::Selection(_) | Event::Selection2(_) => EventKind::Selection,
+            Event::Selection(_) => EventKind::Selection,
             Event::Playback(_) => EventKind::Playback,
         }
     }
 }
 
-/// A place in a track: a beat of a bar.
+/// A beat of a bar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Position {
     /// The bar, from 0.
     pub bar: u32,
-    /// The beat in the bar's first voice, from 0.
+    /// The beat in its voice (the first voice for the playback cursor),
+    /// from 0.
     pub beat: u32,
 }
 
-/// The selection: a run of beats in one track.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Selection {
-    /// The track, from 0.
-    pub track: u32,
-    /// The first beat selected.
-    pub from: Position,
-    /// The last beat selected (the same as `from` for one beat).
-    pub to: Position,
-}
-
-/// The selection as the editor has it (interface 1.2). Tracks, staves,
+/// The selection as the editor has it. Tracks, staves,
 /// voices, bars and beats count from 0; a beat counts in its own voice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum Selection2 {
+pub enum Selection {
     /// Nothing selected: the caret, on a beat of one voice, and on a
     /// string of the tablature (from 1, the highest; 0 on a staff without
     /// strings).
@@ -162,17 +148,7 @@ mod tests {
             Event::ScoreOpened { revision: 1 },
             Event::ScoreChanged { revision: 2 },
             Event::ScoreClosed,
-            Event::Selection(Some(Selection {
-                track: 1,
-                from: Position { bar: 2, beat: 0 },
-                to: Position { bar: 3, beat: 4 },
-            })),
-            Event::Playback(Playback {
-                playing: true,
-                at: Position { bar: 7, beat: 1 },
-                seconds: 12.5,
-            }),
-            Event::Selection2(Some(Selection2::Caret {
+            Event::Selection(Some(Selection::Caret {
                 track: 0,
                 staff: 0,
                 voice: 1,
@@ -180,6 +156,11 @@ mod tests {
                 beat: 3,
                 string: 4,
             })),
+            Event::Playback(Playback {
+                playing: true,
+                at: Position { bar: 7, beat: 1 },
+                seconds: 12.5,
+            }),
         ];
         for (i, e) in events.iter().enumerate() {
             let bytes = encode(e).unwrap();
@@ -195,7 +176,6 @@ mod tests {
                 EventKind::Score,
                 EventKind::Selection,
                 EventKind::Playback,
-                EventKind::Selection
             ]
         );
         assert_eq!(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The audio thread's side of the interface (1.3): plain C calls, no
+//! The audio thread's side of the interface: plain C calls, no
 //! messages, nothing allocated, nothing locked (docs/design/player.md).
 //!
 //! Everything else about instruments, effects and audio devices goes
@@ -20,7 +20,7 @@
 //!                                             buffer in place
 //!  device plugin, in its audio callback:
 //!  host.render(stream, out, frames, …) ─────▶ the core fills the device's
-//!                                             buffer (HostTableV1::render)
+//!                                             buffer (HostTable::render)
 //! ```
 //!
 //! A note crosses by value, as an [`RtNote`]: plain data an instrument may
@@ -209,23 +209,22 @@ pub struct ProcessCall {
     pub buffer_count: u32,
     /// The score's time at the first frame, in seconds at 100 % speed, as
     /// the times an effect that follows the score was prepared with
-    /// ([`crate::message::PlayedBeat`]). Since 1.8, as the field after it:
-    /// a plugin built for an older interface reads neither.
+    /// ([`crate::message::PlayedBeat`]).
     pub time: f64,
     /// The score's seconds per frame (the speed over the sample rate), and
     /// 0 while the score isn't playing (stopped, paused, the count-in).
     pub step: f64,
 }
 
-/// The plugin's real-time functions, which its [`crate::abi::PluginTableV1`]
-/// points to (interface 1.3). Each may be called only on the audio thread
+/// The plugin's real-time functions, which its [`crate::abi::PluginTable`]
+/// points to. Each may be called only on the audio thread
 /// with an instance the plugin made, never for one instance from two
 /// threads at once, and must return without allocating, locking, waiting
 /// or making a system call.
 #[repr(C)]
 #[derive(Debug)]
-pub struct RealtimeTableV1 {
-    /// `size_of::<RealtimeTableV1>()` in the plugin's build.
+pub struct RealtimeTable {
+    /// `size_of::<RealtimeTable>()` in the plugin's build.
     pub size: u32,
     /// Renders an instrument instance. [`crate::abi::Status::OK`], or
     /// [`crate::abi::Status::PANICKED`] once it panicked (the host then
@@ -242,7 +241,7 @@ pub struct RealtimeTableV1 {
 }
 
 /// The audio device's request to the core from its callback
-/// ([`crate::abi::HostTableV1`]'s `render`, interface 1.3): fill `out`
+/// ([`crate::abi::HostTable`]'s `render`): fill `out`
 /// with `frames` interleaved frames of `channels` channels for `stream`
 /// (the number the host gave the device when it opened the stream), which
 /// reach the speaker `delay_ns` nanoseconds after the call. `ctx` is the
