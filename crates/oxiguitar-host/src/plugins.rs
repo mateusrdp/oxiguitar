@@ -1087,7 +1087,7 @@ impl Plugins {
         )
     }
 
-    /// Prepares `instrument` (one of [`Plugins::playable`]) for
+    /// Prepares `instrument` (one of [`Plugins::instruments_for`]) for
     /// `prepare.tracks`, loading its plugin if needed: off the audio
     /// thread, since the plugin loads its sounds now.
     pub fn prepare(
