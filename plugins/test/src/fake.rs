@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The audio device `fake` (interface 1.3): an output with no speaker, so
-//! the contract tests can drive a whole stream (the host's `render`, the
-//! engine, an instrument) without a sound card.
+//! The audio device `fake`: an output with no speaker, so the contract tests
+//! can drive a whole stream (the host's `render`, the engine, an instrument)
+//! without a sound card.
 //!
 //! `open` starts a thread that asks the core for [`BUFFERS`] buffers of
 //! [`FRAMES`] stereo frames, as fast as it can, as a device's callback
@@ -73,7 +73,7 @@ impl Service for Fake {
                 let out = self
                     .host
                     .audio_out()
-                    .ok_or_else(|| failed("the host has no render (interface 1.3)"))?;
+                    .ok_or_else(|| failed("the host has no render"))?;
                 self.join(None);
                 let stream = open.stream;
                 let thread = std::thread::spawn(move || {

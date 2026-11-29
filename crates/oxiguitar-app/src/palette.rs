@@ -366,9 +366,8 @@ impl Palette {
     }
 }
 
-/// A tool a plugin adds to the palette (plugin interface 1.8): its
-/// manifest says where it goes and what its button shows, and a click runs
-/// the plugin's tool.
+/// A tool a plugin adds to the palette: its manifest says where it goes and
+/// what its button shows, and a click runs the plugin's tool.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PluginTool {
     /// The plugin's id.

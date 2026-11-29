@@ -78,10 +78,10 @@ pub(crate) enum Request {
     ConfirmSave { keep: bool },
     /// The user declined it.
     CancelSave,
-    /// A plugin handed back the score changed, made from `revision`
-    /// (interface 1.2): one change the user can undo, named `name`.
-    /// `reply`, when there is one, hears whether it was made (interface
-    /// 1.14: the plugin then reads the score as changed).
+    /// A plugin handed back the score changed, made from `revision`: one
+    /// change the user can undo, named `name`. `reply`, when there is one,
+    /// hears whether it was made (the plugin then reads the score as
+    /// changed).
     PluginEdit {
         plugin: String,
         revision: u64,
@@ -92,26 +92,25 @@ pub(crate) enum Request {
     /// Run a plugin's tool from the Tools menu: the plugin's id, the
     /// tool's id.
     PluginTool(String, String),
-    /// Run a plugin's tool for another plugin (interface 1.14): with
-    /// `options` (JSON text) as told, without as from its menu; `reply`
-    /// hears its report, or why it didn't run.
+    /// Run a plugin's tool for another plugin: with `options` (JSON text) as
+    /// told, without as from its menu; `reply` hears its report, or why it
+    /// didn't run.
     RunPluginTool {
         plugin: String,
         tool: String,
         options: Option<String>,
         reply: Sender<Result<String, String>>,
     },
-    /// Every request before this one is done: `reply` hears whether the
-    /// score changed since revision `before`, as the report of the core's
-    /// tool `name`, which a plugin ran (interface 1.14).
+    /// Every request before this one is done: `reply` hears whether the score
+    /// changed since revision `before`, as the report of the core's tool
+    /// `name`, which a plugin ran.
     Fence {
         before: u64,
         name: String,
         reply: Sender<Result<String, String>>,
     },
-    /// A click on what a plugin drew on the page (interface 1.8): the
-    /// drawing's tag and place, where in its box (staff spaces) and
-    /// whether it was a double click.
+    /// A click on what a plugin drew on the page: the drawing's tag and place,
+    /// where in its box (staff spaces) and whether it was a double click.
     DrawingClicked {
         tag: u32,
         at: oxiguitar_layout::DrawnAt,
@@ -383,8 +382,8 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
             | Request::Redo
             | Request::PluginEdit { .. }
             | Request::DrawingClicked { .. } => true,
-            // A tool that says it doesn't edit the score (interface 1.9),
-            // such as one opening a plugin's settings, runs while it plays.
+            // A tool that says it doesn't edit the score, such as one opening
+            // a plugin's settings, runs while it plays.
             Request::PluginTool(plugin, tool) | Request::RunPluginTool { plugin, tool, .. } => {
                 st.plugins.tools().iter().any(|t| {
                     t.spec.id == *tool
@@ -829,7 +828,7 @@ fn engrave(st: &mut State, sink: &dyn Fn(Event)) {
         return;
     };
     st.stale = false;
-    // What plugins draw, asked of them first (interface 1.8).
+    // What plugins draw, asked of them first.
     let drawings = crate::drawings::of(&st.plugins, &doc.score);
     let engraved = st.engraver.engrave(
         &doc.score,
@@ -841,7 +840,7 @@ fn engrave(st: &mut State, sink: &dyn Fn(Event)) {
     st.sheets = Sheets::stack(engraved.pages);
     st.engraving += 1;
     let hits = Arc::new(engraved.hits);
-    // Plugins read the engraving too (interface 1.8).
+    // Plugins read the engraving too.
     st.open
         .set_engraved(st.revision, st.sheets.lists.clone(), hits.clone());
     sink(Event::Engraved {
@@ -1014,8 +1013,8 @@ mod tests {
         };
         assert_eq!(sheets.len(), 1);
 
-        // Plugins read the same page (interface 1.8): its drawing, in the
-        // text and the music font, and every beat's place on it.
+        // Plugins read the same page: its drawing, in the text and the music
+        // font, and every beat's place on it.
         {
             use oxiguitar_host::api::display::{Font, Item};
             let read = open.engraving().expect("the engraving");
@@ -1303,9 +1302,9 @@ mod tests {
                 break;
             }
         }
-        // A change with a reply (interface 1.14) is heard once it is made,
-        // and the score plugins read is the changed one; a fence then says
-        // the score changed since the revision before it.
+        // A change with a reply is heard once it is made, and the score
+        // plugins read is the changed one; a fence then says the score changed
+        // since the revision before it.
         let (revision, mut score) = open.wire().unwrap();
         score.info.title = "Answered".into();
         let (reply, done) = channel();

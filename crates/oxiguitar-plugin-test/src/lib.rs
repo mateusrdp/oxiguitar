@@ -936,7 +936,7 @@ fn notes(instance: &mut Instance, pieces: &mut Pieces, resolution: usize) -> Res
 fn realtime_checks(plugins: &Plugins, report: &mut Report, settings: &str, own: Option<&Path>) {
     let ours = |i: &oxiguitar_host::InstrumentRef<'_>| own.is_none_or(|p| i.plugin.path == p);
     for class in InstrumentClass::ALL {
-        for instrument in plugins.playable(class).into_iter().filter(ours) {
+        for instrument in plugins.instruments_for(class).into_iter().filter(ours) {
             // Each instrument once, for the first class it plays.
             if InstrumentClass::ALL
                 .iter()

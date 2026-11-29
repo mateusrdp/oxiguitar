@@ -181,14 +181,14 @@ struct Shared {
     edits: Option<std::sync::mpsc::Sender<crate::worker::Request>>,
     /// The sound runs: no editing while playing (Mateus, 25 Oct 2026).
     playing: bool,
-    /// The score as last engraved for the window, for the plugins that
-    /// read it (interface 1.8): the revision it is of, its pages and the
-    /// map of where everything is.
+    /// The score as last engraved for the window, for the plugins that read
+    /// it: the revision it is of, its pages and the map of where everything
+    /// is.
     engraved: Option<(u64, Arc<Vec<DisplayList>>, Arc<Hits>)>,
-    /// The caret or the selection as the window last told it, for the
-    /// plugins that ask (interface 1.8).
+    /// The caret or the selection as the window last told it, for the plugins
+    /// that ask.
     selection: Option<oxiguitar_host::api::event::Selection>,
-    /// The open score's file, once it has one (interface 1.13).
+    /// The open score's file, once it has one.
     file: Option<PathBuf>,
 }
 
@@ -235,7 +235,7 @@ impl OpenScore {
         self.lock().file = file;
     }
 
-    /// The open score's file, as plugins ask for it (interface 1.13).
+    /// The open score's file, as plugins ask for it.
     pub(crate) fn file(&self) -> Option<PathBuf> {
         self.lock().file.clone()
     }
@@ -245,13 +245,13 @@ impl OpenScore {
         self.lock().selection = selection;
     }
 
-    /// The caret or the selection, as plugins ask for it (interface 1.8).
+    /// The caret or the selection, as plugins ask for it.
     pub(crate) fn selection(&self) -> Option<oxiguitar_host::api::event::Selection> {
         self.lock().selection
     }
 
-    /// The open score as engraved (interface 1.8); `None` when no score is
-    /// open or it isn't engraved yet.
+    /// The open score as engraved; `None` when no score is open or it isn't
+    /// engraved yet.
     pub(crate) fn engraving(&self) -> Option<oxiguitar_host::api::message::Engraving> {
         // Converted outside the lock: the pages are shared, not copied.
         let (revision, pages, hits) = self.lock().engraved.clone()?;
@@ -268,8 +268,8 @@ impl OpenScore {
         self.lock().revision
     }
 
-    /// Hands `request` to the worker, for a plugin's thread (interface
-    /// 1.14). The error is a sentence for the plugin.
+    /// Hands `request` to the worker, for a plugin's thread. The error is a
+    /// sentence for the plugin.
     pub(crate) fn send(&self, request: crate::worker::Request) -> Result<(), String> {
         let s = self.lock();
         let Some(edits) = &s.edits else {

@@ -162,7 +162,7 @@ const PX_PER_PT: f32 = 96.0 / 72.0;
 const CANVAS_PAD: f32 = 48.0;
 
 struct App {
-    /// The plugins' tools' keys (interface 1.8): keys, plugin and tool.
+    /// The plugins' tools' keys: keys, plugin and tool.
     plugin_keys: Vec<(oxiguitar_host::api::manifest::Shortcut, String, String)>,
     ui: Weak<AppWindow>,
     worker: Worker,
@@ -177,8 +177,7 @@ struct App {
     /// The palette's icons, measured on a thread of their own at start so
     /// the window never waits for them; `None` until they are.
     palette_icons: Option<Arc<icons::IconSet>>,
-    /// The palette as shown: the core's groups with the plugins' tools
-    /// (interface 1.8).
+    /// The palette as shown: the core's groups with the plugins' tools.
     palette_shown: Arc<Vec<palette::ShownGroup>>,
     /// Which palette groups are collapsed.
     palette: palette::Palette,
@@ -261,7 +260,7 @@ struct App {
     save_formats: Vec<SaveFormat>,
     /// The question over the window, if one shows.
     question: Option<Asked>,
-    /// The advice dialog over the window, if one shows (interface 1.4).
+    /// The advice dialog over the window, if one shows.
     advice: Option<oxiguitar_host::advice::Asked>,
     /// The bend or whammy-bar editor, while it is open.
     bend_dialog: Option<bend_form::BendForm>,
@@ -307,10 +306,10 @@ struct App {
     followed: Option<(i32, i32)>,
     /// Where Pause put the caret: moved from there, the pause ends.
     paused_at: Option<oxiguitar_edit::Caret>,
-    /// File → Export Audio…'s exporters; the one picked while its dialog
-    /// is open, and its options shown there (interface 1.11); the export
-    /// waiting for its options to be kept before its file is asked for;
-    /// the stop switch of the export under way.
+    /// File → Export Audio…'s exporters; the one picked while its dialog is
+    /// open, and its options shown there; the export waiting for its options
+    /// to be kept before its file is asked for; the stop switch of the export
+    /// under way.
     exporters: Vec<audio_export::Target>,
     export_with: Option<usize>,
     export_options: Option<oxiguitar_host::ViewId>,
@@ -620,8 +619,8 @@ fn main() -> Result<(), slint::PlatformError> {
     ];
     about.extend(about_folders(&startup.inventory.folders, args.safe_mode));
     ui.set_about_lines(lines(&about.iter().map(String::as_str).collect::<Vec<_>>()));
-    // The plugins' menu entries (interface 1.8): the Tools menu's after
-    // the core's tools, the others in the menus their manifests name.
+    // The plugins' menu entries: the Tools menu's after the core's tools, the
+    // others in the menus their manifests name.
     let mut menus = PluginMenus::default();
     let mut tools_menu = Vec::new();
     for (menu, t) in startup.plugins.menu_tools() {
@@ -1050,8 +1049,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 send_typed(&a, t);
                 true
             }
-            // Last, plugins' tools' keys (interface 1.8): OxiGuitar's own
-            // keys come first.
+            // Last, plugins' tools' keys: OxiGuitar's own keys come first.
             None => {
                 let tool = a
                     .borrow()
@@ -1157,7 +1155,7 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             _ => {}
         }
-        // A plugin's tool (interface 1.8) runs as from the Tools menu.
+        // A plugin's tool runs as from the Tools menu.
         if let Some((plugin, tool)) = palette::plugin_tool_of(id.as_str()) {
             a.borrow()
                 .worker

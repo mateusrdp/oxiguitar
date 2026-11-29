@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The test plugin's instrument (interface 1.3): a sine per note, at the
-//! note's pitch (its curve followed), starting on the frame of its event
-//! with no fade in and stopping on the frame of its end, so the contract
-//! suite can find every note's first and last frame exactly. And the
-//! effect `gain`, which halves a track, and follows the score (interface
-//! 1.8): it is silent while a beat the tool `stamp` marked plays.
+//! The test plugin's instrument: a sine per note, at the note's pitch (its
+//! curve followed), starting on the frame of its event with no fade in and
+//! stopping on the frame of its end, so the contract suite can find every
+//! note's first and last frame exactly. And the effect `gain`, which halves a
+//! track, and follows the score: it is silent while a beat the tool `stamp`
+//! marked plays.
 //!
 //! For the suite's own tests, a track whose settings hold `"misbehave":
 //! true` breaks the real-time rules on purpose (it allocates and yields its
@@ -133,9 +133,9 @@ impl Renderer for Sines {
     }
 }
 
-/// The effect `gain`: scales the track by its section's `level` (0 to 1),
-/// half when the track has none. It follows a new level while it runs
-/// (interface 1.5): the change ramps over [`RAMP`] frames.
+/// The effect `gain`: scales the track by its section's `level` (0 to 1), half
+/// when the track has none. It follows a new level while it runs: the change
+/// ramps over [`RAMP`] frames.
 #[derive(Debug)]
 pub struct Gain;
 
@@ -161,8 +161,8 @@ struct Scale {
     target: f32,
     /// What the gain changes by a frame until it reaches the target.
     step: f32,
-    /// When the stamped beats play, in the score's seconds (interface
-    /// 1.8): the track is silent then.
+    /// When the stamped beats play, in the score's seconds: the track is
+    /// silent then.
     stamped: Vec<(f64, f64)>,
 }
 

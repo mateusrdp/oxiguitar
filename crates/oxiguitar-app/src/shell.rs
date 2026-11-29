@@ -236,9 +236,9 @@ impl Default for Shell {
 pub(crate) const PLUGINS_SECTION: &str = "plugins";
 
 impl Shell {
-    /// Puts the plugins' toolbar buttons (interface 1.8) in the Plugins
-    /// section, the toolbar's last: each `(id, name)` a button whose icon
-    /// the window draws under its id. Without buttons there is no section.
+    /// Puts the plugins' toolbar buttons in the Plugins section, the toolbar's
+    /// last: each `(id, name)` a button whose icon the window draws under its
+    /// id. Without buttons there is no section.
     pub(crate) fn set_plugin_tools(&mut self, tools: &[(String, String)]) {
         self.toolbar.retain(|s| s.id != PLUGINS_SECTION);
         if tools.is_empty() {

@@ -1059,17 +1059,6 @@ impl Plugins {
             .collect()
     }
 
-    /// The instruments the player can use for tracks of `class`: those of
-    /// plugins built for interface 1.3 or later (Mateus, 19 Oct 2026: the
-    /// player ignores instruments declared before the instrument
-    /// interface), in plugin order.
-    pub fn playable(&self, class: InstrumentClass) -> Vec<InstrumentRef<'_>> {
-        self.instruments_for(class)
-            .into_iter()
-            .filter(|i| i.plugin.manifest.as_ref().is_some())
-            .collect()
-    }
-
     /// The effects the ready plugins offer tracks of `class`, in plugin order.
     pub fn effects_for(&self, class: InstrumentClass) -> Vec<InstrumentRef<'_>> {
         self.ready()
@@ -1294,13 +1283,7 @@ impl Plugins {
         self.tools()
             .into_iter()
             .filter_map(|t| {
-                let newer = t.plugin.manifest.as_ref().is_some();
-                let menu = if newer {
-                    t.spec.menu_key()?
-                } else {
-                    // A plugin built before interface 1.8 names no place.
-                    crate::api::manifest::PLUGINS_PLACE.to_lowercase()
-                };
+                let menu = t.spec.menu_key()?;
                 Some((menu, t))
             })
             .collect()
@@ -1324,8 +1307,7 @@ impl Plugins {
             .collect()
     }
 
-    /// Every tool the ready plugins add, in plugin order. Only plugins
-    /// built for interface 1.2 or later have tools.
+    /// Every tool the ready plugins add, in plugin order.
     pub fn tools(&self) -> Vec<ToolRef<'_>> {
         self.ready()
             .flat_map(|(index, plugin, m)| {
@@ -1608,7 +1590,7 @@ impl Plugins {
     }
 
     /// Every export the ready plugins add to File → Export, in plugin
-    /// order. Only plugins built for interface 1.4 or later have them.
+    /// order.
     pub fn exporters(&self) -> Vec<ExporterRef<'_>> {
         self.ready()
             .flat_map(|(index, plugin, m)| {
@@ -1858,12 +1840,9 @@ impl Plugins {
 
     fn deliver(&self, event: &Event) {
         let kind = event.kind();
-        // The selection comes in two forms: plugins built for interface 2
-        // get the editor's, never the one interface 1.1 knew.
-        let for_version = |_: &Manifest| !matches!(event, Event::Selection(_));
         let subscribers: Vec<usize> = self
             .ready()
-            .filter(|(_, _, m)| m.wants(kind) && for_version(m))
+            .filter(|(_, _, m)| m.wants(kind))
             .map(|(index, _, _)| index)
             .collect();
         for index in subscribers {
@@ -2603,7 +2582,7 @@ impl Plugins {
             })?;
         }
         // The shared folders are asked for by name (`HostRequest::Folder`):
-        // the core knows none (interface 1.10, ADR 0012).
+        // the core knows none (ADR 0012).
         Ok(PluginFolders {
             data: text(&data)?,
             cache: text(&cache)?,
@@ -2808,7 +2787,7 @@ mod missing {
             Some("@rpath/libfoo.dylib")
         );
         assert_eq!(
-            super::missing_library("it has no oxiguitar_plugin_v2 entry"),
+            super::missing_library("it has no oxiguitar_plugin_v3 entry"),
             None
         );
     }

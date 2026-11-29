@@ -16,30 +16,27 @@
 //!   though its priority is the highest that can run) and `elsewhere`
 //!   (only on Plan 9, so never chosen);
 //! - two instruments, one playing only drums and one everything but drums,
-//!   both a sine per note (interface 1.3: [`sine`]), and the effect `gain`,
-//!   which scales a track by its section's level (half by default) and
-//!   follows a new level while it runs (interface 1.5);
-//! - its own UI, `ui/test.slint` (interface 2.0): the window `window`,
-//!   the panels `slint-panel` and `panel` (the events it heard, and the
-//!   open score's title when its button asks the host for it), the track
-//!   sections `test` and `slint-section` (a level and a nickname per
-//!   track), the window `settings` and the exporter `raw`'s options;
+//!   both a sine per note ([`sine`]), and the effect `gain`,
+//!   which scales a track by its section's level (half by default) and follows
+//!   a new level while it runs;
+//! - its own UI, `ui/test.slint`: the window `window`, the panels
+//!   `slint-panel` and `panel` (the events it heard, and the open score's
+//!   title when its button asks the host for it), the track sections `test`
+//!   and `slint-section` (a level and a nickname per track), the window
+//!   `settings` and the exporter `raw`'s options;
 //! - every kind of event (score, selection, playback): each is written down
 //!   and shown in `panel`. It hears the editor's selection
 //!   (`Event::Selection`);
-//! - the tool `mark` (interface 1.2), "Mark the Title": it asks for the
-//!   score (version 2), adds `!` to its title and hands it back as one
-//!   change;
-//! - interface 1.3: the track sections, for every track but drums, the tool
+//! - the tool `mark`, "Mark the Title": it asks for the score, adds `!` to its title and hands it back as one change;
+//! - the track sections, for every track but drums, the tool
 //!   `link`, "Show a Footer Link" (a warning in the footer with a link to
 //!   the plugin guide), and the shared folder `soundfonts`;
-//! - the audio device `fake` (interface 1.3, [`fake`]): an output with no
-//!   speaker, priority -100, so a real device always wins;
-//! - interface 1.9: the tool `settings`, "Test Settings…", which doesn't
+//! - the audio device `fake` ([`fake`]): an output with no speaker, priority
+//!   -100, so a real device always wins;
+//! - the tool `settings`, "Test Settings…", which doesn't
 //!   edit the score and opens the window `settings` (a toggle and a field,
 //!   kept in the plugin's settings with OK, forgotten with Cancel).
-//! - interface 1.14: `mark` has
-//!   an options schema (`suffix`, what to add to the title), so other
+//! - `mark` has an options schema (`suffix`, what to add to the title), so other
 //!   plugins can run it as told; and the service methods `tools`,
 //!   `run-tool`, `measure`, `copy` and `select` call the host's new
 //!   requests.
@@ -334,8 +331,8 @@ pub const RAW_MAGIC: &[u8; 8] = b"OXGRAW1\n";
 /// so tests see the host render at the rate asked.
 pub const RAW_RATE: u32 = 44_100;
 
-/// The rates the exporter `raw` offers in its options (interface 1.11),
-/// kept in the plugin's settings as `raw-rate`; the first is the default.
+/// The rates the exporter `raw` offers in its options, kept in the plugin's
+/// settings as `raw-rate`; the first is the default.
 pub const RAW_RATES: [u32; 2] = [RAW_RATE, 22_050];
 
 /// The rate the plugin's settings name for `raw`, or the default.
@@ -347,9 +344,9 @@ fn raw_rate(settings: &serde_json::Map<String, serde_json::Value>) -> u32 {
         .unwrap_or(RAW_RATE)
 }
 
-/// The exporter `raw` (interface 1.4): the samples as they come, after a
-/// header whose frame count is written over when the export finishes. Its
-/// rate is the one its options saved (interface 1.11).
+/// The exporter `raw`: the samples as they come, after a header whose frame
+/// count is written over when the export finishes. Its rate is the one its
+/// options saved.
 #[derive(Debug)]
 struct Raw {
     host: Host,
@@ -417,9 +414,9 @@ impl Tool for LinkTool {
     }
 }
 
-/// The tool `settings` (interface 1.9): it doesn't edit the score, so it
-/// runs with no score open and while the song plays, and opens the window
-/// `settings` with what is saved.
+/// The tool `settings`: it doesn't edit the score, so it runs with no score
+/// open and while the song plays, and opens the window `settings` with what is
+/// saved.
 #[derive(Debug)]
 struct SettingsTool {
     ui: Arc<TestUi>,
@@ -472,16 +469,15 @@ impl Tool for Mark {
 /// This plugin's id, under which it keeps its data on beats.
 pub const ID: &str = "oxiguitar.test";
 
-/// What the tool `stamp` keeps on a beat (interface 1.8).
+/// What the tool `stamp` keeps on a beat.
 pub const STAMP: &str = r#"{"stamped":true}"#;
 
 /// The mark the tool `stamp` has the core draw at that beat.
 pub const MARK: &str = "T!";
 
-/// The tool `stamp`, a palette button and an entry of a menu of its own
-/// (interface 1.8): keeps the plugin's data on the first beat with notes
-/// of the first track, as one change. The effect `gain` is silent while
-/// that beat plays.
+/// The tool `stamp`, a palette button and an entry of a menu of its own: keeps
+/// the plugin's data on the first beat with notes of the first track, as one
+/// change. The effect `gain` is silent while that beat plays.
 #[derive(Debug)]
 struct Stamp {
     host: Host,
@@ -545,22 +541,21 @@ impl Tool for AskTool {
     }
 }
 
-/// Draws a stamp over each stamped beat (interface 1.8): a box with an S in
-/// it, 2.4 by 1.6 staff spaces, and from it a dashed run of one second of
-/// the music, with a hook, where the beat is played (interface 1.13).
-/// Counts the requests, for the contract suite's test that the same places
-/// aren't asked about twice.
+/// Draws a stamp over each stamped beat: a box with an S in it, 2.4 by 1.6
+/// staff spaces, and from it a dashed run of one second of the music, with a
+/// hook, where the beat is played. Counts the requests, for the contract
+/// suite's test that the same places aren't asked about twice.
 #[derive(Debug, Default)]
 struct StampDrawer {
     asked: std::sync::atomic::AtomicU32,
 }
 
-/// Plays the notes of stamped beats an octave up (interface 1.8), as a
-/// plugin that plays the notes its own way would; others as they are.
-/// Plays a stamped beat's notes an octave up (interface 1.8), and detunes
-/// every fretted note by the track's `detune` setting plus the plugin's own
-/// `perform-detune`, in cents (interface 1.12: the strings, the track's
-/// settings, and the cache dropped when the plugin's settings change).
+/// Plays the notes of stamped beats an octave up, as a plugin that plays the
+/// notes its own way would; others as they are. Plays a stamped beat's notes
+/// an octave up, and detunes every fretted note by the track's `detune`
+/// setting plus the plugin's own `perform-detune`, in cents (the
+/// strings, the track's settings, and the cache dropped when the plugin's
+/// settings change).
 #[derive(Debug)]
 struct StampPerformer {
     host: Host,
@@ -929,10 +924,10 @@ impl Service for TestPlugin {
                 })?;
                 Ok(Vec::new())
             }
-            // What its views were told, a line each (interface 1.15).
+            // What its views were told, a line each.
             "views-heard" => Ok(self.ui.heard.lock().unwrap().join("\n").into_bytes()),
             // `show VIEW`, `close VIEW`, `set VIEW TEXT` (the property
-            // `said`): asked of the host (interface 1.15).
+            // `said`): asked of the host.
             "view" => {
                 let text = String::from_utf8_lossy(input).into_owned();
                 let mut words = text.splitn(3, ' ');
@@ -947,14 +942,14 @@ impl Service for TestPlugin {
                 }
                 Ok(Vec::new())
             }
-            // The open score's file, or nothing (interface 1.13).
+            // The open score's file, or nothing.
             "score-file" => Ok(self
                 .host
                 .score_file()?
                 .map(|p| p.to_string_lossy().into_owned().into_bytes())
                 .unwrap_or_default()),
             // The folder its file was unpacked in, then what its
-            // assets/hello.txt holds (interface 1.16).
+            // assets/hello.txt holds.
             "own-files" => {
                 let dir = self.host.own_files()?;
                 let hello = std::fs::read_to_string(dir.join("assets").join("hello.txt"))
@@ -962,7 +957,7 @@ impl Service for TestPlugin {
                 Ok(format!("{}\n{hello}", dir.display()).into_bytes())
             }
             // The user's plugin folder, then a line a plugin file: its
-            // folder's kind, state, id and path (interface 1.15).
+            // folder's kind, state, id and path.
             "plugin-files" => {
                 let found = self.host.plugin_files()?;
                 let mut out = format!("{}\n", found.user_folder);
@@ -984,9 +979,8 @@ impl Service for TestPlugin {
                 }
                 Ok(out.into_bytes())
             }
-            // How many times it was asked to draw (interface 1.8).
-            // How many times it was asked to play a track (interface 1.8).
-            // Sets the plugin's own detune for playing (interface 1.12).
+            // How many times it was asked to draw. How many times it was asked
+            // to play a track. Sets the plugin's own detune for playing.
             "perform-detune" => {
                 let cents: i64 = std::str::from_utf8(input)
                     .ok()
@@ -1064,8 +1058,8 @@ impl Service for TestPlugin {
                 )
                 .into_bytes())
             }
-            // A folder of the plugin's own, by its name in the manifest
-            // (interface 1.8): every place it is, the user's first.
+            // A folder of the plugin's own, by its name in the manifest: every
+            // place it is, the user's first.
             "folder" => {
                 let name = std::str::from_utf8(input)
                     .map_err(|e| Error::new(ErrorKind::Invalid, e.to_string()))?;

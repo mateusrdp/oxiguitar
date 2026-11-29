@@ -29,8 +29,8 @@ pub(crate) struct Opened {
 /// Plugins' messages go to the standard error.
 struct Stderr;
 
-/// The score file the command plays or exports, for plugins that keep
-/// paths relative to it (interface 1.13).
+/// The score file the command plays or exports, for plugins that keep paths
+/// relative to it.
 static SCORE_FILE: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
 /// The command works on the score file `path`.
@@ -146,9 +146,9 @@ pub(crate) fn level_word(level: PluginLevel) -> &'static str {
 }
 
 /// Gives `score` what the file beside `path` keeps (FILE.oxg): the tracks'
-/// plugin settings and effect order, played chords, and what plugins keep
-/// on the score, its bars, beats and notes (interface 1.8), as the window
-/// reads them. The error is a sentence.
+/// plugin settings and effect order, played chords, and what plugins keep on
+/// the score, its bars, beats and notes, as the window reads them. The error
+/// is a sentence.
 pub(crate) fn apply_sidecar(path: &str, score: &mut Score) -> Result<(), String> {
     let Some(sidecar) = oxiguitar_host::sidecar::Sidecar::read_for(Path::new(path))? else {
         return Ok(());

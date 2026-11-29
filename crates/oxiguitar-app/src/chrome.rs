@@ -23,7 +23,7 @@ pub(crate) struct ShortcutData {
     pub(crate) editing: Vec<(String, String)>,
     pub(crate) note_entry: Vec<(String, String)>,
     pub(crate) effects: Vec<(String, String)>,
-    /// Plugins' tools' keys (interface 1.8).
+    /// Plugins' tools' keys.
     pub(crate) plugins: Vec<(String, String)>,
 }
 
@@ -96,7 +96,7 @@ pub(crate) fn reason_phrase(why: &str) -> String {
     }
 }
 
-/// The entries plugins add to menus other than Tools (interface 1.8).
+/// The entries plugins add to menus other than Tools.
 #[derive(Default)]
 pub(crate) struct PluginMenus {
     pub(crate) file: Vec<PluginMenuItem>,
@@ -166,7 +166,7 @@ impl PluginMenus {
     }
 }
 
-/// The Tools menu: the core's tools, then the plugins' (interface 1.2).
+/// The Tools menu: the core's tools, then the plugins'.
 pub(crate) fn set_tools(ui: &AppWindow, rows: &[ToolRow]) {
     let mut rows = rows.to_vec();
     PLUGIN_TOOLS.with(|t| {
@@ -179,9 +179,8 @@ pub(crate) fn set_tools(ui: &AppWindow, rows: &[ToolRow]) {
     ui.set_tools(ModelRc::new(VecModel::from(rows)));
 }
 
-/// A message for the footer.
-/// A plugin's link (interface 1.4) opens in the browser when clicked, in
-/// whichever window shows it; `links::open` takes only `https://`.
+/// A message for the footer. A plugin's link opens in the browser when
+/// clicked, in whichever window shows it; `links::open` takes only `https://`.
 pub(crate) fn install_plugin_links(links: &PluginLinks<'_>, app: &Shared) {
     let a = app.clone();
     links.on_open(move |url| {

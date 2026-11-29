@@ -59,7 +59,7 @@ unsafe impl Send for Loaded {}
 unsafe impl Sync for Loaded {}
 
 /// The entry symbol's name, with the terminating zero `libloading` wants.
-const ENTRY: &[u8] = b"oxiguitar_plugin_v2\0";
+const ENTRY: &[u8] = b"oxiguitar_plugin_v3\0";
 
 /// Loads the plugin library at `path`, checks its table against `manifest`
 /// (the bytes of its manifest section) and starts it, handing it a host
@@ -414,5 +414,15 @@ unsafe extern "C" fn host_render(
     .is_err()
     {
         out.fill(0.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_entry_is_the_interface_s() {
+        assert_eq!(ENTRY, format!("{}\0", crate::api::ENTRY_SYMBOL).as_bytes());
     }
 }

@@ -179,8 +179,8 @@ pub struct Options {
     /// they apply to the current track only (`SetTrackBarColor` → read
     /// `track_bar_colors`).
     pub bar_colour_global: bool,
-    /// What plugins draw at bars and beats (interface 1.8), in staff
-    /// spaces: drawn in a lane of their own above the staff.
+    /// What plugins draw at bars and beats, in staff spaces: drawn in a lane
+    /// of their own above the staff.
     pub drawings: Drawings,
 }
 

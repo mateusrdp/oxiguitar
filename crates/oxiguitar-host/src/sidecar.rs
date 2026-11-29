@@ -78,8 +78,7 @@ pub struct TrackEntry {
     /// Index of another track whose chord diagrams to show above this
     /// track; `None` for none.
     pub chords_from: Option<usize>,
-    /// What plugins keep on the track's bars, beats and notes (plugin
-    /// interface 1.8).
+    /// What plugins keep on the track's bars, beats and notes.
     pub kept: Vec<KeptEntry>,
 }
 

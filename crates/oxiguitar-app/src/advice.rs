@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Advice, as the window holds it: the dialogs plugins (interface 1.4) and
-//! the core ask for, waiting for their turn. Plugins ask from any thread,
-//! at any time, even before the window exists, so the waiting line is a
-//! plain queue behind a lock; the window takes from it on its own thread,
-//! one dialog at a time, once it is up.
+//! Advice, as the window holds it: the dialogs plugins and the core ask for,
+//! waiting for their turn. Plugins ask from any thread, at any time, even
+//! before the window exists, so the waiting line is a plain queue behind a
+//! lock; the window takes from it on its own thread, one dialog at a time,
+//! once it is up.
 
 use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};

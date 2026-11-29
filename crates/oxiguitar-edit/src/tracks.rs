@@ -33,7 +33,7 @@ pub struct TrackSettings {
     /// (true) or their frets (false).
     pub keep_pitches: bool,
     /// What plugins keep for the track, by plugin id (their sections of the
-    /// track dialog, plugin interface 1.3).
+    /// track dialog).
     pub plugins: std::collections::BTreeMap<String, String>,
     /// The order of the track's effects, by plugin id; empty for the
     /// default (#152).

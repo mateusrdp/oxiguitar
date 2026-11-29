@@ -130,13 +130,12 @@ fn the_test_plugin_passes_the_contract() {
     let report = oxiguitar_plugin_test::check(test_oxp());
     assert!(report.ok(), "failed: {:#?}", report.failed);
     // 12 for formats and services; its .slint file compiling and its 7 views'
-    // components and showing them; 3 kinds of event, the selection in both its
-    // forms; 5 tools; 2 instruments, 4 real-time checks each, and an effect
+    // components and showing them; 3 kinds of event; 5 tools; 2 instruments, 4 real-time checks each, and an effect
     // with those and its 3 checks of an update; the exporter's 3 checks; its
     // drawing and its playing of a track.
     assert_eq!(
         report.passed.len(),
-        12 + 1 + 7 * 2 + 4 + 5 + 4 * 2 + 4 + 3 + 3 + 1 + 1,
+        12 + 1 + 7 * 2 + 3 + 5 + 4 * 2 + 4 + 3 + 3 + 1 + 1,
         "{:#?}",
         report.passed
     );
@@ -1233,7 +1232,7 @@ fn engine_on_the_test_song(
         score.tracks[0].instrument.midi_program,
         score.tracks[0].instrument.percussion,
     );
-    let instrument = plugins.playable(class)[0];
+    let instrument = plugins.instruments_for(class)[0];
     let prepared: Vec<PreparedTrack> = (0..tracks)
         .map(|i| PreparedTrack {
             info: TrackInfo {

@@ -529,8 +529,8 @@ impl Caret {
     }
 
     /// The caret's beat counted in the bar's first voice, as plugins see a
-    /// position (interface 1.1's `Position`): the first voice's beat
-    /// sounding when the caret's beat starts.
+    /// position (`Position`): the first voice's beat sounding when the caret's
+    /// beat starts.
     pub fn beat_in_first_voice(self, score: &Score) -> usize {
         let onset = self.onset(score);
         Caret { voice: 0, ..self }

@@ -3,14 +3,13 @@
 
 //! The footer's messages: one line at the bottom of the window shows the
 //! latest; clicking it expands the whole list for this session. It holds
-//! errors and warnings: it isn't a log (Mateus, 19 Oct 2026), so messages
-//! that are only worth knowing (`Level::Info`: the plugins found, a file
-//! exported) aren't kept. A plugin's report of what the user just asked it
-//! to do (a tool's run, a click on its drawing) is kept, at the info level
-//! (Mateus, 16 Nov 2026: easier to remove later than to add). A message may
-//! end with a
-//! link (plugin interface 1.3), which opens in the system's browser when
-//! clicked. No window code here.
+//! errors and warnings: it isn't a log (Mateus, 19 Oct 2026), so messages that
+//! are only worth knowing (`Level::Info`: the plugins found, a file exported)
+//! aren't kept. A plugin's report of what the user just asked it to do (a
+//! tool's run, a click on its drawing) is kept, at the info level (Mateus, 16
+//! Nov 2026: easier to remove later than to add). A message may end with a
+//! link, which opens in the system's browser when clicked. No window code
+//! here.
 
 use oxiguitar_host::{Level, Notice};
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! A plugin's canvas (`oxiguitar_plugin_api::display`, interface 1.1) as a
-//! display list, which the core's renderers draw like an engraved page.
+//! A plugin's canvas (`oxiguitar_plugin_api::display`) as a display list,
+//! which the core's renderers draw like an engraved page.
 //!
 //! The two lists match item for item, except text: a plugin sends text, and
 //! the core places its glyphs with its own fonts here, keeping only the

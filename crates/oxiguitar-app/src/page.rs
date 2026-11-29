@@ -43,7 +43,7 @@ pub(crate) fn page_pressed(app: &Shared, x: f32, y: f32, shift: bool) {
 }
 
 /// Tells a plugin the user clicked what it drew at (`x`, `y`) of the page
-/// view, if anything (interface 1.8). Returns whether there was a drawing.
+/// view, if anything. Returns whether there was a drawing.
 pub(crate) fn drawing_clicked(app: &Shared, x: f32, y: f32, double: bool) -> bool {
     let Some((sheet, sx, sy)) = on_sheet(app, x, y) else {
         return false;

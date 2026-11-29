@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Plugins' own UI in Slint (plugin interface 1.15; #346): each plugin's
+//! Plugins' own UI in Slint (#346): each plugin's
 //! `.slint` file, compiled with Slint's interpreter and shown with the
 //! window's own Slint, widgets and style. The core draws nothing of its
 //! own in a plugin's views; it only puts them where the manifest says.

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The engraved score as plugins read it (plugin interface 1.8): the
-//! window's own pages and its map of where everything is drawn, in the
-//! interface's types. A page's drawing becomes a canvas's items: text runs
-//! in the text font or the music font, lines, rectangles and paths, colours
-//! as the four roles a plugin can name (a warning's red and a track's own
-//! colour are ink there).
+//! The engraved score as plugins read it: the window's own pages and its map
+//! of where everything is drawn, in the interface's types. A page's drawing
+//! becomes a canvas's items: text runs in the text font or the music font,
+//! lines, rectangles and paths, colours as the four roles a plugin can name (a
+//! warning's red and a track's own colour are ink there).
 
 use oxiguitar_display::{DisplayList, FontSet, Item, Paint, PathCmd};
 use oxiguitar_host::api::display as wire;
@@ -26,8 +25,8 @@ fn paint(p: Paint) -> wire::Paint {
     }
 }
 
-/// An item of a page as plugins read it; `None` for a picture, which no
-/// page holds and no engraving carries (interface 1.14).
+/// An item of a page as plugins read it; `None` for a picture, which no page
+/// holds and no engraving carries.
 fn item(item: &Item) -> Option<wire::Item> {
     Some(match item {
         Item::Glyphs(run) => wire::Item::Text {

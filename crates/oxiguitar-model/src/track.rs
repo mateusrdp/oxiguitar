@@ -35,7 +35,7 @@ pub struct Track {
     /// Lyrics lines.
     pub lyrics: Vec<LyricLine>,
     /// What plugins keep for this track (the sections they add to the
-    /// track dialog, plugin interface 1.3): a JSON object as text, by
+    /// track dialog): a JSON object as text, by
     /// plugin id. No score format holds it: it is saved beside the score,
     /// in `FILE.oxg` (`song.gp3.oxg`).
     pub plugins: BTreeMap<String, String>,
@@ -247,11 +247,10 @@ impl Kept {
 }
 
 impl Track {
-    /// What plugins keep in this track (plugin interface 1.8), each with
-    /// its place: `[staff, bar]` for a staff's bar, `[staff, bar, voice,
-    /// beat]` for a beat, `[staff, bar, voice, beat, note]` for a note,
-    /// counted from 0. What the file beside the score keeps, since no score
-    /// format holds it.
+    /// What plugins keep in this track, each with its place: `[staff, bar]`
+    /// for a staff's bar, `[staff, bar, voice, beat]` for a beat, `[staff,
+    /// bar, voice, beat, note]` for a note, counted from 0. What the file
+    /// beside the score keeps, since no score format holds it.
     pub fn kept(&self) -> Vec<(Vec<usize>, Kept)> {
         let mut out = Vec::new();
         for (si, staff) in self.staves.iter().enumerate() {

@@ -14,13 +14,13 @@ use super::*;
 /// so the first two are handed to the event loop.
 pub(crate) struct WindowCore {
     pub(crate) open: OpenScore,
-    /// The fonts plugins measure their surfaces' text with (interface
-    /// 1.14): the ones their text is drawn in.
+    /// The fonts plugins measure their surfaces' text with: the ones their
+    /// text is drawn in.
     pub(crate) fonts: Arc<oxiguitar_display::FontSet>,
 }
 
-/// The window's thread: a plugin asking from it to run a tool or select
-/// would wait on itself (interface 1.14).
+/// The window's thread: a plugin asking from it to run a tool or select would
+/// wait on itself.
 pub(crate) static UI_THREAD: std::sync::OnceLock<std::thread::ThreadId> =
     std::sync::OnceLock::new();
 
@@ -287,10 +287,10 @@ impl oxiguitar_host::Core for WindowCore {
     }
 }
 
-/// Runs one of the core's tools as a plugin asked (interface 1.14), as its
-/// menu entry would: with options at once, as one change the user can
-/// undo; without, its dialog opens for the user. `reply` hears the report
-/// once the worker has made the change.
+/// Runs one of the core's tools as a plugin asked, as its menu entry would:
+/// with options at once, as one change the user can undo; without, its dialog
+/// opens for the user. `reply` hears the report once the worker has made the
+/// change.
 pub(crate) fn run_core_tool(
     app: &Shared,
     run: automation::CoreRun,

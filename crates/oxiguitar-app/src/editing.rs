@@ -1719,13 +1719,12 @@ impl Editing {
             .collect()
     }
 
-    /// The selection as plugins see it: the caret
-    /// with its voice and string, a run of beats of one voice, or bars
-    /// across tracks.
-    /// A plugin moves the caret or the selection (interface 1.14) to
-    /// `wanted`, as the user would: a run of beats puts the caret on its
-    /// last beat, whole bars on the first bar's first beat of the first
-    /// track. The error, for the plugin, names what the score doesn't have.
+    /// The selection as plugins see it: the caret with its voice and string, a
+    /// run of beats of one voice, or bars across tracks. A plugin moves the
+    /// caret or the selection to `wanted`, as the user would: a run of beats
+    /// puts the caret on its last beat, whole bars on the first bar's first
+    /// beat of the first track. The error, for the plugin, names what the
+    /// score doesn't have.
     pub(crate) fn select_for_plugin(&mut self, wanted: PluginSelection) -> Result<(), String> {
         let score = self.score.clone().ok_or("no score is open")?;
         let u = |n: u32| usize::try_from(n).unwrap_or(usize::MAX);
