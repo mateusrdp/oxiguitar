@@ -116,8 +116,8 @@ impl Raster {
                     paint,
                 } => {
                     let mut pb = PathBuilder::new();
-                    pb.move_to(from.x, from.y);
-                    pb.line_to(to.x, to.y);
+                    pb.move_to(coordinate(from.x), coordinate(from.y));
+                    pb.line_to(coordinate(to.x), coordinate(to.y));
                     if let Some(path) = pb.finish() {
                         let stroke = Stroke {
                             width: *width,
@@ -222,13 +222,26 @@ impl OutlinePen for SkiaPen {
     }
 }
 
+/// A coordinate as tiny-skia is given it: one nearer 0 than 10⁻³⁰ point is
+/// 0. tiny-skia's stroker can't turn a vector shorter than about 3·10⁻³⁹
+/// (`f32` underflows) into a direction, and asserts it can in debug builds
+/// (`set_cubic_end_normal`); a plugin's drawing can hold such numbers
+/// (`fuzz/` found one). Nothing drawn is that small, and two coordinates
+/// that are 0 or farther from it are 0 or more than 10⁻³⁷ apart.
+fn coordinate(v: f32) -> f32 {
+    if v.abs() < 1e-30 { 0.0 } else { v }
+}
+
 fn to_skia_path(path: &Path) -> Option<tiny_skia::Path> {
     let mut pb = PathBuilder::new();
+    let c = coordinate;
     for cmd in &path.cmds {
         match *cmd {
-            PathCmd::MoveTo(p) => pb.move_to(p.x, p.y),
-            PathCmd::LineTo(p) => pb.line_to(p.x, p.y),
-            PathCmd::CubicTo(a, b, c) => pb.cubic_to(a.x, a.y, b.x, b.y, c.x, c.y),
+            PathCmd::MoveTo(p) => pb.move_to(c(p.x), c(p.y)),
+            PathCmd::LineTo(p) => pb.line_to(c(p.x), c(p.y)),
+            PathCmd::CubicTo(a, b, d) => {
+                pb.cubic_to(c(a.x), c(a.y), c(b.x), c(b.y), c(d.x), c(d.y));
+            }
             PathCmd::Close => pb.close(),
         }
     }
@@ -300,6 +313,36 @@ mod tests {
         let at = |x: u32, y: u32| px.pixel(x, y).unwrap().red();
         assert!(at(13, 20) < 64, "notehead centre should be dark");
         assert!(at(30, 30) > 250, "elsewhere is page");
+    }
+
+    /// A cubic whose last control points are 10⁻⁴⁰ apart, from a plugin's
+    /// drawing the fuzz target `plugin_drawing` found: tiny-skia asserted
+    /// in debug builds while stroking it.
+    #[test]
+    fn a_stroke_of_vanishing_length_is_drawn() {
+        let fonts = FontSet::bundled();
+        let mut list = DisplayList::new(2.4, 1.6);
+        list.items.push(Item::Path {
+            path: oxiguitar_display::Path {
+                cmds: vec![
+                    PathCmd::MoveTo(Point::new(2.394_385, 9.765_625e-5)),
+                    PathCmd::CubicTo(
+                        Point::new(2.5e-44, 2.109_484_4),
+                        Point::new(7.346_84e-40, 0.0),
+                        Point::new(0.0, 0.0),
+                    ),
+                    PathCmd::Close,
+                ],
+            },
+            fill: None,
+            stroke: Some((0.064, Paint::Accent)),
+        });
+        let view = View::page(&list, 26.0);
+        assert!(
+            Raster::new()
+                .render(&list, &fonts, &Theme::DARK, &view)
+                .is_some()
+        );
     }
 
     #[test]
