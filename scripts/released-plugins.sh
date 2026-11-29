@@ -91,11 +91,12 @@ for name in "$@"; do
     # OxiGuitar 0.24) the releases before it can't be loaded, and a
     # pre-release built for the new one serves until the plugin's release.
     found=""
-    for tag in $(api "https://api.github.com/repos/$repo/releases?per_page=10" \
+    # One line, newest first: Python on Windows ends each line it prints
+    # with a carriage return, which would stay in all but the last tag.
+    tags="$(api "https://api.github.com/repos/$repo/releases?per_page=10" \
         | "$py" -c 'import json,sys
-for r in json.load(sys.stdin):
-    if not r["draft"]:
-        print(r["tag_name"])'); do
+print(" ".join(r["tag_name"] for r in json.load(sys.stdin) if not r["draft"]))' | tr -d '\r')"
+    for tag in $tags; do
         version="${tag#v}"
         zip="oxiguitar-$name-$version-$target.zip"
         base="https://github.com/$repo/releases/download/$tag"
