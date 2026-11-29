@@ -32,7 +32,9 @@ fuzz_target!(|data: &[u8]| {
         }
         let list = oxiguitar_display::wire::canvas(d.width, d.height, &d.items, fonts());
         // At most 64 pixels a side: the drawing, not its size, is tested.
-        let scale = 64.0 / d.width.max(d.height).max(f32::MIN_POSITIVE);
+        // At most 64 pixels a unit too, or a drawing a hair across would
+        // ask for an infinite scale (and an image of 2^32 pixels a side).
+        let scale = (64.0 / d.width.max(d.height)).min(64.0);
         let view = View::page(&list, scale);
         let _ = Raster::new().render(&list, fonts(), &Theme::DARK, &view);
     }

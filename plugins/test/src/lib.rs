@@ -1208,10 +1208,16 @@ mod tests {
             fill: None,
             stroke: Some((0.064, Paint::Accent)),
         }];
+        // A drawing a hair across, for which the fuzz target once asked an
+        // infinite scale, and so an image of 2^32 pixels a side (29 Nov 2026).
+        let mut hair = stamp.clone();
+        hair[0].width = 0.0;
+        hair[0].height = 2.938_736e-39;
         for (name, answer) in [
             ("stamp", answer.clone()),
             ("far-line", Answer::Drawn(far)),
             ("vanishing-stroke", Answer::Drawn(vanishing)),
+            ("hair", Answer::Drawn(hair)),
         ] {
             let bytes = oxiguitar_plugin::api::encode(&answer).unwrap();
             let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

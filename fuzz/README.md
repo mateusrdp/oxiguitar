@@ -8,7 +8,7 @@ This folder is its own Cargo workspace, outside the main one, and needs nightly 
 
 | Target | What it reads | Seeds |
 | --- | --- | --- |
-| `plugin_drawing` | a plugin's answer with what it draws on the page (interface 1.8), as the core takes it: decoded, checked, and each drawing turned into a display list and drawn | `fixtures/plugin/*.answer`: the test plugin's stamp, the far line the earlier `plugin_tab` target found in a tab's canvas, and the stroke of vanishing length this one found |
+| `plugin_drawing` | a plugin's answer with what it draws on the page (interface 1.8), as the core takes it: decoded, checked, and each drawing turned into a display list and drawn | `fixtures/plugin/*.answer`: the test plugin's stamp, the far line the earlier `plugin_tab` target found in a tab's canvas, and the stroke of vanishing length and the drawing a hair across this one found |
 
 Seeds come from the public fixtures only (`seeds.sh`), never from the private corpus.
 
