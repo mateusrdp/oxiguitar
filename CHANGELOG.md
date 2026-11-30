@@ -13,6 +13,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **The pick strokes and right-hand fingering moved to the picking plugin** (#364): Downward and Upward Pickstroke and Right-Hand Fingering are no longer the core palette's; oxiguitar-picking puts the pick strokes and one button for each of p, i, m and a there, and plays them. Shift + D, Shift + U and the Note tab still write pick strokes and fingers, and the page still draws them.
 - The .deb and .rpm recommend `oxiguitar-picking` (#364).
 
+### Fixed
+
+- A performing plugin's new settings (such as the picking plugin's calibration) are heard at the next Play: the song is played again and its instruments prepared again, as for an instrument's or an effect's settings. They waited for the next edit.
+
 ## [0.25.2] - 2026-11-30
 
 ### Fixed
