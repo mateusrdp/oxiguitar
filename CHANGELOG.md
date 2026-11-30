@@ -4,6 +4,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Documentation
+
+- **The NAM plugin's second build is for Windows too** (oxiguitar-nam#36): the player and plugin designs say that NeuralAmpModeler-rs 4.0 plays on Windows (ARM64 always, x86_64 through `nam-x86-64-v3.oxp`, as on Linux), and that nam-rs stays for Intel Macs and x86_64 processors without the x86-64-v3 level. The host needed no change: it already picks the build needing more processor features on any system.
+
 ## [0.26.0] - 2026-11-30
 
 ### Added
