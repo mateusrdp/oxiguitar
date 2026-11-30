@@ -174,6 +174,9 @@ struct App {
     mixer: Mixer,
     /// The track rows' toggles (notation, mute, solo), measured at start.
     toggles: icons::IconSet,
+    /// The Bar tab's symbols (segno, coda), by key, drawn at start large
+    /// enough for any scale.
+    inspector_icons: HashMap<&'static str, Image>,
     /// The palette's icons, measured on a thread of their own at start so
     /// the window never waits for them; `None` until they are.
     palette_icons: Option<Arc<icons::IconSet>>,
@@ -465,6 +468,12 @@ fn main() -> Result<(), slint::PlatformError> {
         tracks: Tracks::default(),
         mixer: Mixer::default(),
         toggles: icons::IconSet::new(&icons::toggles(), icons::Fill::TOGGLES),
+        inspector_icons: icons::IconSet::new(&icons::inspector(), icons::Fill::TOGGLES)
+            .draw(48)
+            .iter()
+            .zip(icons::INSPECTOR)
+            .map(|(icon, key)| (key, palette_view::image_of(icon)))
+            .collect(),
         palette_icons: None,
         palette_shown: Arc::new(palette::shown(&plugin_palette_tools(&startup.plugins))),
         palette: palette::Palette::default(),

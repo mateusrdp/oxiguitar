@@ -24,6 +24,7 @@ None of the rest was in the score model. The Guitar Pro readers warned and dropp
 - **Sound: play what we can.** Rasgueado plays as fast strokes by its pattern; golpe and dead slap as muted percussive hits; wah and pick scrape are shown only (no wah filter or scrape sample in our sets; Guitar Pro plays neither pick scrape nor dead slap). Since #250 the wah is the wah plugin's (mateusrdp/oxiguitar-wah): it puts the Closed and Open Wah-Wah tools on the palette, which the core no longer has, edits each mark's curve and Q, and plays them (docs/design/plugins.md, "Interface 1.8"). The core still holds, reads, writes and draws the mark.
 - **Spellings: keep the file's.** A note keeps the spelling its file gives where it differs from the one OxiGuitar would work out, so scores look as their authors wrote them.
 - **Multivoice and Design Mode are both in v0.17.**
+- **A button engraves or opens a dialog (#353, 30 Nov 2026):** "In order to have an icon in the palette, clicking the icon must either open a dialog or engrave something in the canvas." Rhythmic Interpretation, Alternate Endings, Directions and Section only showed the Bar tab, so they left the palette (their keys still show it); `palette::tests::every_tool_engraves_opens_a_dialog_or_switches_a_mode` keeps it so. The Bar tab shows the segno, coda, their doubles and the double bar line as symbols (`icons::INSPECTOR`).
 
 ## The model
 

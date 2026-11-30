@@ -62,6 +62,21 @@ pub(crate) const DIRECTIONS: [(&str, Direction); 19] = [
     ("D.S.S. al fine", Direction::DalSegnoSegnoAlFine),
 ];
 
+/// The words and symbol a direction shows in place of its name, as the page
+/// draws it (#353): the signs alone, "To" and the coda; `None` for the
+/// jumps, which are words on the page too.
+fn sign_of(d: Direction) -> Option<(&'static str, &'static str)> {
+    Some(match d {
+        Direction::Segno => ("", "segno"),
+        Direction::SegnoSegno => ("", "segno-segno"),
+        Direction::Coda => ("", "coda"),
+        Direction::DoubleCoda => ("", "double-coda"),
+        Direction::ToCoda => ("To", "coda"),
+        Direction::ToDoubleCoda => ("To", "double-coda"),
+        _ => return None,
+    })
+}
+
 /// How many alternate endings the dialog offers.
 pub(crate) const ENDINGS: usize = 8;
 
@@ -132,8 +147,8 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
     let f = BarForm::of(b);
     let pick = |i: i32| usize::try_from(i).unwrap_or(0);
     let mut rows = vec![
-        // Bar colour swatches: Auto + 7 vibrant colours.
-        effect_form::heading("Bar Colour".to_owned()),
+        // Bar colour swatches: Auto + 7 vibrant colours, without a
+        // caption (#353).
         Field {
             options: vec![
                 "#CCCCCC".to_owned(),
@@ -168,8 +183,8 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
             ..effect_form::choice("feel", "Feel", &[], pick(f.feel))
         },
         effect_form::heading("Repeats".to_owned()),
-        effect_form::switch("repeat-start", "Repeat opens", f.repeat_start),
-        effect_form::switch("repeat-end", "Repeat closes", f.repeat_count >= 2),
+        effect_form::switch("repeat-start", "Opens", f.repeat_start),
+        effect_form::switch("repeat-end", "Closes", f.repeat_count >= 2),
     ];
     if f.repeat_count >= 2 {
         rows.push(effect_form::number_in(
@@ -188,7 +203,7 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
         .fold(0, |bits, (i, _)| bits | 1 << i);
     rows.push(effect_form::ticks(
         "endings",
-        "Alternate endings",
+        "Alt. ending",
         (1..=ENDINGS).map(|n| n.to_string()).collect(),
         bits,
     ));
@@ -196,14 +211,20 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
     rows.push(effect_form::text("letter", "Letter", &f.letter));
     rows.push(effect_form::text("section", "Name", &f.section));
     rows.push(effect_form::heading("Bar line".to_owned()));
-    rows.push(effect_form::switch(
-        "double-bar",
-        "Double bar line",
-        f.double_bar,
-    ));
+    rows.push(Field {
+        icon: Some("double-bar"),
+        ..effect_form::switch("double-bar", "", f.double_bar)
+    });
     rows.push(effect_form::heading("Directions".to_owned()));
-    for (i, (name, _)) in DIRECTIONS.iter().enumerate() {
-        rows.push(effect_form::switch(DIRECTION_IDS[i], name, f.directions[i]));
+    for (i, (name, d)) in DIRECTIONS.iter().enumerate() {
+        let (label, icon) = match sign_of(*d) {
+            Some(sign) => (sign.0, Some(sign.1)),
+            None => (*name, None),
+        };
+        rows.push(Field {
+            icon,
+            ..effect_form::switch(DIRECTION_IDS[i], label, f.directions[i])
+        });
     }
     rows
 }

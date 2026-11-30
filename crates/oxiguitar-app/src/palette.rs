@@ -99,8 +99,6 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
         "repeat-start" => "[",
         "repeat-close" => "]",
         "free-time" => "|",
-        "rhythmic-interpretation" => "Ctrl + /",
-        "directions" => "D",
         "bend" => "B",
         "chord" => "A",
         "text" => "Shift + T",
@@ -136,7 +134,6 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
         "semitone-up" => "Alt + Shift + Up",
         "semitone-down" => "Alt + Shift + Down",
         "multiple-ties" => "Shift + L",
-        "section" => "Shift + Insert",
         _ if command_of(id).is_some() || dialog_of(id).is_some() => return Some(None),
         _ => return None,
     }))
@@ -261,12 +258,12 @@ pub(crate) fn effect_of(id: &str) -> Option<Effect> {
     })
 }
 
-/// The dialog a tool opens at the caret: the bar's tools open the Bar
-/// dialog, Custom N-tuplet its own.
+/// The dialog a tool opens at the caret. No tool only shows a tab of the
+/// Inspector (#353): Rhythmic Interpretation, Alternate Endings, Directions
+/// and Section left the palette; their keys still show the Bar tab.
 pub(crate) fn dialog_of(id: &str) -> Option<crate::editing::Dialog> {
     use crate::editing::Dialog;
     Some(match id {
-        "rhythmic-interpretation" | "alternate-endings" | "directions" | "section" => Dialog::Bar,
         "tuplet" => Dialog::Tuplet,
         "nested-tuplet" => Dialog::NestedTuplet,
         "bend" => Dialog::Bend,
@@ -516,7 +513,6 @@ const REPEAT_LEFT: Glyph = glyph("repeatLeft", '\u{E040}');
 const REPEAT_RIGHT: Glyph = glyph("repeatRight", '\u{E041}');
 const REPEAT_1_BAR: Glyph = glyph("repeat1Bar", '\u{E500}');
 const REPEAT_2_BARS: Glyph = glyph("repeat2Bars", '\u{E501}');
-const SEGNO: Glyph = glyph("segno", '\u{E047}');
 const OTTAVA_ALTA: Glyph = glyph("ottavaAlta", '\u{E511}');
 const OTTAVA_BASSA_VB: Glyph = glyph("ottavaBassaVb", '\u{E51C}');
 const QUINDICESIMA_ALTA: Glyph = glyph("quindicesimaAlta", '\u{E515}');
@@ -566,11 +562,6 @@ pub(crate) const GROUPS: &[Group] = &[
     Group {
         title: "Bar",
         tools: &[
-            tool(
-                "rhythmic-interpretation",
-                "Rhythmic Interpretation (Triplet Feel)",
-                Face::Drawn(triplet_feel),
-            ),
             tool("free-time", "Free Time", Face::Drawn(free_time)),
             tool("double-bar", "Double Bar Line", Face::Drawn(double_bar)),
             tool(
@@ -585,12 +576,6 @@ pub(crate) const GROUPS: &[Group] = &[
             ),
             tool("repeat-start", "Repeat Start", Face::Drawn(repeat_start)),
             tool("repeat-close", "Repeat Close", Face::Drawn(repeat_close)),
-            tool(
-                "alternate-endings",
-                "Alternate Endings",
-                Face::Drawn(alternate_endings),
-            ),
-            tool("directions", "Directions", Face::Symbol(SEGNO)),
             tool("8va", "8va Octaviation", Face::Symbol(OTTAVA_ALTA)),
             tool("8vb", "8vb Octaviation", Face::Symbol(OTTAVA_BASSA_VB)),
             tool("15ma", "15ma Octaviation", Face::Symbol(QUINDICESIMA_ALTA)),
@@ -802,7 +787,6 @@ pub(crate) const GROUPS: &[Group] = &[
             tool("slash", "Slash", Face::Drawn(slash)),
             tool("barre", "Extended Barre", Face::Drawn(barre)),
             tool("text", "Text", Face::Text("Aa")),
-            tool("section", "Section", Face::Drawn(section)),
             tool("beams-auto", "Automatic Beaming", Face::Drawn(beams_auto)),
             tool("beams-force", "Force Beaming", Face::Drawn(beams_force)),
             tool("beams-break", "Break Beaming", Face::Drawn(beams_break)),
@@ -1006,14 +990,6 @@ fn free_time(p: &mut Pen<'_>) {
     p.line(-0.2 * S, 0.4 * S, 2.2 * S, -4.4 * S, 1.5 * LINE);
 }
 
-fn triplet_feel(p: &mut Pen<'_>) {
-    beamed(p, 2, 0.0, 1.8 * S, 1);
-    let mid = (stem_x(0.0) + stem_x(1.8 * S)) / 2.0;
-    three(p, mid, -3.9 * S, 0.8);
-    p.text_centred("(", mid - 0.95 * S, -3.6 * S, 1.6 * S);
-    p.text_centred(")", mid + 0.95 * S, -3.6 * S, 1.6 * S);
-}
-
 fn double_bar(p: &mut Pen<'_>) {
     staff(p, -S, 1.6 * S);
     for x in [0.0, 0.6 * S] {
@@ -1040,11 +1016,6 @@ fn repeat_close(p: &mut Pen<'_>) {
     staff(p, -S, 1.6 * S);
     let w = p.advance(REPEAT_RIGHT);
     p.sym(REPEAT_RIGHT, 1.6 * S - w, 0.0);
-}
-
-fn alternate_endings(p: &mut Pen<'_>) {
-    p.polyline(&[(0.0, 1.4 * S), (0.0, 0.0), (3.4 * S, 0.0)], LINE);
-    p.text("1.", 0.4 * S, 1.75 * S, LABEL);
 }
 
 // Note.
@@ -1438,12 +1409,6 @@ fn barre(p: &mut Pen<'_>) {
     p.line(end, y - LINE / 2.0, end, y + 0.8 * S, LINE);
 }
 
-fn section(p: &mut Pen<'_>) {
-    let side = 2.6 * S;
-    p.frame(0.0, 0.0, side, side, LINE * 0.9);
-    label(p, "A", side / 2.0, side / 2.0, LABEL);
-}
-
 fn beams_auto(p: &mut Pen<'_>) {
     beamed(p, 2, 0.0, 1.5 * S, 1);
     beamed(p, 2, 3.3 * S, 1.5 * S, 1);
@@ -1488,6 +1453,28 @@ pub(crate) fn speaker(p: &mut Pen<'_>, x: f32, y: f32, k: f32) {
 
 #[cfg(test)]
 mod tests {
+
+    /// A palette button engraves something, opens a dialog or switches a
+    /// mode (#353, Mateus: "In order to have an icon in the palette,
+    /// clicking the icon must either open a dialog or engrave something in
+    /// the canvas"); none only shows a tab of the Inspector.
+    #[test]
+    fn every_tool_engraves_opens_a_dialog_or_switches_a_mode() {
+        let modes = ["multivoice", "design-mode"];
+        let idle: Vec<&str> = GROUPS
+            .iter()
+            .flat_map(|g| g.tools)
+            .filter(|t| {
+                command_of(t.id).is_none()
+                    && voice_of(t.id).is_none()
+                    && !modes.contains(&t.id)
+                    && dialog_of(t.id).is_none()
+            })
+            .map(|t| t.id)
+            .collect();
+        assert!(idle.is_empty(), "{idle:?}");
+    }
+
     use super::*;
     use crate::icons::{Fill, IconSet, glyphs_of, tests as icon_tests};
 
@@ -1549,9 +1536,10 @@ mod tests {
             ["Voices and modes", "Bar", "Note", "Effects", "Notation"]
         );
         // As many tools as the GP8 guide lists for each group, less the
-        // automation group, Timer and both stem-direction tools.
+        // automation group, Timer, both stem-direction tools, and the four
+        // that only showed the Bar tab (#353).
         let counts: Vec<usize> = GROUPS.iter().map(|g| g.tools.len()).collect();
-        assert_eq!(counts, [8, 13, 34, 54, 10]);
+        assert_eq!(counts, [8, 10, 34, 54, 9]);
         let mut ids: Vec<&str> = tools().map(|(_, t)| t.id).collect();
         ids.sort_unstable();
         ids.dedup();
@@ -1634,9 +1622,6 @@ mod tests {
             "repeat-close",
             "free-time",
             "double-bar",
-            "rhythmic-interpretation",
-            "alternate-endings",
-            "directions",
         ] {
             assert!(tools().any(|(_, t)| t.id == id), "{id}");
             assert!(working(id).is_some(), "{id} works");

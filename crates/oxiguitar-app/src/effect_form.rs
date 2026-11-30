@@ -58,6 +58,9 @@ pub(crate) struct Field {
     pub(crate) max: i32,
     /// A text's text.
     pub(crate) text: String,
+    /// A symbol shown after the label, by its key in
+    /// [`crate::icons::INSPECTOR`] (#353: a sign in place of its name).
+    pub(crate) icon: Option<&'static str>,
 }
 
 pub(crate) fn heading(label: String) -> Field {
@@ -70,6 +73,7 @@ pub(crate) fn heading(label: String) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -83,6 +87,7 @@ pub(crate) fn switch(id: &'static str, label: &str, on: bool) -> Field {
         min: 0,
         max: 1,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -96,6 +101,7 @@ pub(crate) fn choice(id: &'static str, label: &str, options: &[&str], picked: us
         min: 0,
         max: 0,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -114,6 +120,7 @@ pub(crate) fn number_in(id: &'static str, label: &str, value: i32, min: i32, max
         min,
         max,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -128,6 +135,7 @@ pub(crate) fn text(id: &'static str, label: &str, text: &str) -> Field {
         min: 0,
         max: 0,
         text: text.to_owned(),
+        icon: None,
     }
 }
 
@@ -142,6 +150,7 @@ pub(crate) fn info(text: &str, error: bool) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -156,6 +165,7 @@ pub(crate) fn ticks(id: &'static str, label: &str, names: Vec<String>, bits: i32
         min: 0,
         max: 0,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -171,6 +181,7 @@ pub(crate) fn swatches(id: &'static str, label: &str, picked: i32) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -184,6 +195,7 @@ pub(crate) fn button(id: &'static str, label: &str, summary: String) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
+        icon: None,
     }
 }
 
@@ -333,16 +345,19 @@ fn curve_summary(b: Option<&oxiguitar_model::Bend>) -> String {
     if far < 0 { format!("−{name}") } else { name }
 }
 
+/// A note value as the Note tab's heading names it: in numbers, "16th"
+/// (#353), and in words where a number reads oddly (a whole note isn't a
+/// "1st").
 fn note_value_name(v: NoteValue) -> &'static str {
     match v {
-        NoteValue::DoubleWhole => "double whole note",
-        NoteValue::Whole => "whole note",
-        NoteValue::Half => "half note",
-        NoteValue::Quarter => "quarter note",
-        NoteValue::Eighth => "eighth note",
-        NoteValue::Sixteenth => "sixteenth note",
-        NoteValue::ThirtySecond => "thirty-second note",
-        NoteValue::SixtyFourth => "sixty-fourth note",
+        NoteValue::DoubleWhole => "double whole",
+        NoteValue::Whole => "whole",
+        NoteValue::Half => "2nd",
+        NoteValue::Quarter => "4th",
+        NoteValue::Eighth => "8th",
+        NoteValue::Sixteenth => "16th",
+        NoteValue::ThirtySecond => "32nd",
+        NoteValue::SixtyFourth => "64th",
         _ => "note",
     }
 }
@@ -360,7 +375,8 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
     if let Some(n) = note {
         let fx = &n.effects;
         out.push(heading(match n.place {
-            NotePlace::Fretted { string, fret } => format!("Note · string {string}, fret {fret}"),
+            // The string and fret are on the page already (#353).
+            NotePlace::Fretted { .. } => "Note".to_owned(),
             NotePlace::Pitched(p) if drums => {
                 let e = oxiguitar_model::drums::element(p);
                 format!("Note · {} ({})", e.name, e.key)
@@ -431,7 +447,7 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
                 "Let ring",
                 fx.let_ring || beat.effects.let_ring,
             ));
-            out.push(switch("lh-tap", "Left-hand tapping", fx.left_hand_tap));
+            out.push(switch("lh-tap", "Tapping", fx.left_hand_tap));
             let (h, value) = match fx.harmonic {
                 None => (0, None),
                 Some(Harmonic::Natural) => (1, None),
@@ -882,13 +898,13 @@ mod tests {
     fn the_caret_s_note_and_beat_as_rows() {
         let mut s = with_note();
         let f = fields(&s, at(0, 2), None);
-        assert_eq!(f[0].label, "Note · string 2, fret 5");
+        assert_eq!(f[0].label, "Note");
         assert_eq!(f[0].kind, Kind::Heading);
         assert_eq!(field(&f, "bend").options, ["None"]);
-        assert!(f.iter().any(|f| f.label == "Beat · quarter note"));
+        assert!(f.iter().any(|f| f.label == "Beat · 4th"));
         // No note on string 3: only the beat.
         let f = fields(&s, at(0, 3), None);
-        assert_eq!(f[0].label, "Beat · quarter note");
+        assert_eq!(f[0].label, "Beat · 4th");
         // A trill shows its fret.
         let mut h = History::new();
         let c = at(0, 2);
@@ -916,7 +932,7 @@ mod tests {
         // A rest: its dynamic only.
         apply(&mut s, &mut h, at(1, 2), None, Command::Rest).unwrap();
         let f = fields(&s, at(1, 2), None);
-        assert_eq!(f[0].label, "Rest · quarter note");
+        assert_eq!(f[0].label, "Rest · 4th");
         assert_eq!(f.len(), 5, "dynamic, chord, text and fermata");
     }
 

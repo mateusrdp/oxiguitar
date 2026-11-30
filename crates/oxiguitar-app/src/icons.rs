@@ -514,6 +514,36 @@ pub(crate) fn toggles() -> [(Face, Fit); 4] {
     ]
 }
 
+const SEGNO: Glyph = glyph("segno", '\u{E047}');
+const CODA: Glyph = glyph("coda", '\u{E048}');
+const CODA_SQUARE: Glyph = glyph("codaSquare", '\u{E049}');
+const BARLINE_DOUBLE: Glyph = glyph("barlineDouble", '\u{E031}');
+
+/// The symbols the Bar tab shows in place of words (#353, Mateus: "Segno
+/// should be the Segno symbol, same with Coda and whatever has a music
+/// notation symbol"), by key, in the order of [`inspector`].
+pub(crate) const INSPECTOR: [&str; 5] =
+    ["segno", "segno-segno", "coda", "double-coda", "double-bar"];
+
+/// The faces of [`INSPECTOR`]'s symbols.
+pub(crate) fn inspector() -> [(Face, Fit); 5] {
+    [
+        (Face::Symbol(SEGNO), Fit::Own),
+        (Face::Drawn(segno_segno), Fit::Own),
+        (Face::Symbol(CODA), Fit::Own),
+        (Face::Symbol(CODA_SQUARE), Fit::Own),
+        (Face::Symbol(BARLINE_DOUBLE), Fit::Own),
+    ]
+}
+
+/// Two segni side by side, as the page sets them (the double coda is a
+/// glyph of its own, the square coda, as on the page).
+fn segno_segno(p: &mut Pen<'_>) {
+    let w = p.advance(SEGNO);
+    p.sym(SEGNO, 0.0, 0.0);
+    p.sym(SEGNO, w * 1.15, 0.0);
+}
+
 /// A loudspeaker, crossed out.
 fn mute(p: &mut Pen<'_>) {
     crate::palette::speaker(p, 0.0, 0.0, 1.2);

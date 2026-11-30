@@ -694,6 +694,8 @@ export struct InspectorField {
     max: int,
     text: string,
     global: bool,
+    // A symbol after the label (a segno, a coda); empty for none (#353).
+    icon: image,
 }
 
 // The rows of the Bar and Note tabs, each as its kind says: label on the
@@ -720,12 +722,23 @@ component FieldRows inherits VerticalLayout {
                 font-weight: 700;
             }
         }
-        if f.kind == 1 : CheckBox {
-            property <int> wanted: f.value;
-            changed wanted => { self.checked = self.wanted == 1; }
-            text: f.label;
-            checked: f.value == 1;
-            toggled => { root.changed(f.id, self.checked ? 1 : 0); }
+        if f.kind == 1 : HorizontalLayout {
+            spacing: 4px;
+            alignment: start;
+            CheckBox {
+                property <int> wanted: f.value;
+                changed wanted => { self.checked = self.wanted == 1; }
+                text: f.label;
+                checked: f.value == 1;
+                toggled => { root.changed(f.id, self.checked ? 1 : 0); }
+            }
+            if f.icon.width > 0 : Image {
+                source: f.icon;
+                width: 20px;
+                height: 20px;
+                y: (parent.height - self.height) / 2;
+                colorize: Palette.foreground;
+            }
         }
         if f.kind == 2 : HorizontalLayout {
             spacing: 6px;

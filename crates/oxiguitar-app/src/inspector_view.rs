@@ -215,6 +215,10 @@ pub(crate) fn show_rows(
         max: f.max,
         text: f.text.as_str().into(),
         global: f.kind == effect_form::Kind::Swatches && app.borrow().editing.bar_colour_global(),
+        icon: f
+            .icon
+            .and_then(|k| app.borrow().inspector_icons.get(k).cloned())
+            .unwrap_or_default(),
     };
     let same_shape = shown.len() == rows.len()
         && model.row_count() == rows.len()
@@ -325,16 +329,16 @@ pub(crate) fn track_changed(app: &Shared, id: &str, value: i32, text: &str) {
             let s = app.borrow();
             (s.editing.score(), s.editing.track(), s.ui.upgrade())
         };
-        let (Some(_score), Some(_t)) = (score, t) else {
+        let (Some(_score), Some(t)) = (score, t) else {
             return;
         };
         let Some(ui) = ui else {
             return;
         };
-        let chords_from = if value == 0 {
-            usize::MAX
-        } else {
-            usize::try_from(value - 1).unwrap_or(usize::MAX)
+        // The list holds every track; the track itself means none (#353).
+        let chords_from = match usize::try_from(value) {
+            Ok(i) if i != t => i,
+            _ => usize::MAX,
         };
         let typed = app
             .borrow_mut()
