@@ -127,8 +127,6 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
         "slap" => "$",
         "brush-down" => "Ctrl + D",
         "brush-up" => "Ctrl + U",
-        "pickstroke-down" => "Shift + D",
-        "pickstroke-up" => "Shift + U",
         "grace-before" => "G",
         "grace-on" => "Ctrl + Alt + G",
         "semitone-up" => "Alt + Shift + Up",
@@ -180,7 +178,6 @@ pub(crate) fn command_of(id: &str) -> Option<Command> {
         "double-sharp" => Command::Spell(2),
         "change-accidental" => Command::Respell,
         "left-hand-fingering" => Command::NextFinger { right: false },
-        "right-hand-fingering" => Command::NextFinger { right: true },
         _ => return effect_of(id).map(Command::Effect),
     })
 }
@@ -218,8 +215,6 @@ pub(crate) fn effect_of(id: &str) -> Option<Effect> {
         "wide-bridge-vibrato" => Effect::WideVibrato,
         "brush-down" => Effect::Brush(StrokeDirection::Down),
         "brush-up" => Effect::Brush(StrokeDirection::Up),
-        "pickstroke-down" => Effect::PickStroke(StrokeDirection::Down),
-        "pickstroke-up" => Effect::PickStroke(StrokeDirection::Up),
         "tapping" => Effect::Technique(BeatTechnique::Tap),
         "slap" => Effect::Technique(BeatTechnique::Slap),
         "pop" => Effect::Technique(BeatTechnique::Pop),
@@ -538,8 +533,6 @@ const TURN_INVERTED: Glyph = glyph("ornamentTurnInverted", '\u{E568}');
 const TRILL: Glyph = glyph("ornamentTrill", '\u{E566}');
 const VIBRATO: Glyph = glyph("guitarVibratoStroke", '\u{EAB2}');
 const VIBRATO_WIDE: Glyph = glyph("guitarWideVibratoStroke", '\u{EAB3}');
-const DOWN_BOW: Glyph = glyph("stringsDownBow", '\u{E610}');
-const UP_BOW: Glyph = glyph("stringsUpBow", '\u{E612}');
 
 // ---------------------------------------------------------------------------
 // The groups.
@@ -750,18 +743,7 @@ pub(crate) const GROUPS: &[Group] = &[
                 "Left-Hand Fingering",
                 Face::Drawn(left_hand_fingering),
             ),
-            tool(
-                "right-hand-fingering",
-                "Right-Hand Fingering",
-                Face::Drawn(right_hand_fingering),
-            ),
             tool("string-number", "String Number", Face::Drawn(string_number)),
-            tool(
-                "pickstroke-down",
-                "Downward Pickstroke",
-                Face::Symbol(DOWN_BOW),
-            ),
-            tool("pickstroke-up", "Upward Pickstroke", Face::Symbol(UP_BOW)),
             tool("tapping", "Tapping", Face::Text("T")),
             tool("slap", "Slap", Face::Text("S")),
             tool("pop", "Pop", Face::Text("P")),
@@ -1321,10 +1303,6 @@ fn left_hand_fingering(p: &mut Pen<'_>) {
     fingered(p, "1");
 }
 
-fn right_hand_fingering(p: &mut Pen<'_>) {
-    fingered(p, "p");
-}
-
 fn string_number(p: &mut Pen<'_>) {
     p.circle(0.0, 0.0, 1.2 * S, LINE * 0.8);
     label(p, "3", 0.0, 0.0, 1.7 * S);
@@ -1536,10 +1514,11 @@ mod tests {
             ["Voices and modes", "Bar", "Note", "Effects", "Notation"]
         );
         // As many tools as the GP8 guide lists for each group, less the
-        // automation group, Timer, both stem-direction tools, and the four
-        // that only showed the Bar tab (#353).
+        // automation group, Timer, both stem-direction tools, the four
+        // that only showed the Bar tab (#353), and the pick strokes and
+        // right-hand fingering, which the picking plugin puts there (#364).
         let counts: Vec<usize> = GROUPS.iter().map(|g| g.tools.len()).collect();
-        assert_eq!(counts, [8, 10, 34, 54, 9]);
+        assert_eq!(counts, [8, 10, 34, 51, 9]);
         let mut ids: Vec<&str> = tools().map(|(_, t)| t.id).collect();
         ids.sort_unstable();
         ids.dedup();

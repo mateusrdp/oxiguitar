@@ -1333,7 +1333,7 @@ mod tests {
         );
         // A plugin built for interface 2 is told it needs rebuilding.
         let old = ECHO.replace("\"3.0\"", "\"2.0\"");
-        assert!(check::<Echo>(&old, "0.1.0")[0].contains("this SDK is 3.0"));
+        assert!(check::<Echo>(&old, "0.1.0")[0].contains(&format!("this SDK is {major}.{minor}")));
     }
 
     /// A plugin with a reader, a writer and a tool.

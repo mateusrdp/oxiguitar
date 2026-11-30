@@ -17,10 +17,10 @@ note 5.833333 6.041667 t1 s1 v1 b3 string 2 D4 vel 79
 note 6.041667 6.250000 t1 s1 v1 b4 string 2 E4 vel 79 pitch 6.041667:0 6.145833:200 6.250000:0
 note 6.250000 7.500000 t1 s1 v1 b5 string 3 A3 vel 79
 note 7.500000 8.750000 t1 s1 v1 b1 string 6 E2 vel 79 dead
-note 10.000000 12.062500 t1 s1 v1 b1 string 6 E2 vel 79 palm-mute
+note 10.000000 12.062500 t1 s1 v1 b1 string 6 E2 vel 79 palm-mute downstroke
 note 10.000000 10.625000 t1 s1 v2 b1 string 1 E4 vel 79
-note 10.026042 12.062500 t1 s1 v1 b1 string 5 B2 vel 79 palm-mute
-note 10.052083 12.062500 t1 s1 v1 b1 string 4 E3 vel 79 palm-mute
+note 10.026042 12.062500 t1 s1 v1 b1 string 5 B2 vel 79 palm-mute downstroke
+note 10.052083 12.062500 t1 s1 v1 b1 string 4 E3 vel 79 palm-mute downstroke
 note 10.625000 11.312500 t1 s1 v2 b2 string 1 F4 vel 79
 note 11.312500 12.062500 t1 s1 v2 b3 string 1 G4 vel 79
 click 0.000000 strong

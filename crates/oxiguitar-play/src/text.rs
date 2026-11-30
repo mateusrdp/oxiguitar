@@ -8,13 +8,13 @@
 //!
 //! ```text
 //! bar 3 pass 2 4.000000 6.000000
-//! note 4.000000 4.500000 t1 s1 v1 b2 string 6 E2 vel 95 palm-mute legato bend 4.250000:100 4.500000:200
+//! note 4.000000 4.500000 t1 s1 v1 b2 string 6 E2 vel 95 palm-mute legato downstroke finger-p pitch 4.250000:100 4.500000:200
 //! click 4.000000 strong
 //! ```
 
 use std::fmt::Write;
 
-use oxiguitar_model::Pitch;
+use oxiguitar_model::{Pitch, StrokeDirection};
 
 use crate::{Attack, HarmonicKind, NoteEvent, Sound, Timeline, Vibrato};
 
@@ -68,6 +68,23 @@ pub fn note_line(n: &NoteEvent) -> String {
         Vibrato::None => {}
         Vibrato::Normal => s.push_str(" vibrato"),
         Vibrato::Wide => s.push_str(" vibrato-wide"),
+    }
+    let strike = &n.strike;
+    match strike.direction {
+        None => {}
+        Some(StrokeDirection::Down) => s.push_str(" downstroke"),
+        Some(StrokeDirection::Up) => s.push_str(" upstroke"),
+    }
+    if let Some(finger) = strike
+        .finger
+        .and_then(|f| "pimac".chars().nth(usize::from(f)))
+    {
+        let _ = write!(s, " finger-{finger}");
+    }
+    for (flag, word) in [(strike.restrike, " restrike"), (strike.glide, " glide")] {
+        if flag {
+            s.push_str(word);
+        }
     }
     if !n.pitch.is_empty() {
         s.push_str(" pitch");

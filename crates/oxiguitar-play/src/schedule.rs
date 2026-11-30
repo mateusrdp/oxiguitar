@@ -8,9 +8,9 @@
 //! file opens or after edits (never while playing: Mateus, 25 Oct 2026),
 //! and handed to the engine whole; the audio thread only reads it.
 
-use oxiguitar_plugin_api::realtime::{PitchPoint, RtNote, attack, flags, harmonic, sound};
+use oxiguitar_plugin_api::realtime::{PitchPoint, RtNote, attack, harmonic, sound};
 
-use crate::events::{Attack, HarmonicKind, Sound, Vibrato};
+use crate::events::{Attack, HarmonicKind, Sound};
 use crate::{Click, Timeline};
 
 /// Where a track's notes go: the source that plays it and the track's
@@ -90,20 +90,6 @@ impl Schedule {
                         },
                     ),
                 };
-                let mut f = 0;
-                for (on, bit) in [
-                    (n.ghost, flags::GHOST),
-                    (n.let_ring, flags::LET_RING),
-                    (n.fade_in, flags::FADE_IN),
-                    (n.fade_out, flags::FADE_OUT),
-                    (n.grace, flags::GRACE),
-                    (n.vibrato == Vibrato::Normal, flags::VIBRATO),
-                    (n.vibrato == Vibrato::Wide, flags::WIDE_VIBRATO),
-                ] {
-                    if on {
-                        f |= bit;
-                    }
-                }
                 Some(Routed {
                     note: RtNote {
                         id: u32::try_from(i).unwrap_or(u32::MAX),
@@ -120,7 +106,7 @@ impl Schedule {
                             Attack::Slapped => attack::SLAPPED,
                             Attack::Popped => attack::POPPED,
                         },
-                        flags: f,
+                        flags: n.flags(),
                         start: n.start,
                         end: n.end.max(n.start),
                         pitch_start: start,
