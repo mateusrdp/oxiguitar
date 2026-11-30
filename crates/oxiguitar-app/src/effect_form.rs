@@ -58,9 +58,17 @@ pub(crate) struct Field {
     pub(crate) max: i32,
     /// A text's text.
     pub(crate) text: String,
-    /// A symbol shown after the label, by its key in
-    /// [`crate::icons::INSPECTOR`] (#353: a sign in place of its name).
-    pub(crate) icon: Option<&'static str>,
+    /// What a tickbox reads in place of its label: words and symbols, a
+    /// symbol by its key in [`crate::icons::INSPECTOR`] (#353: "Da", the
+    /// segno, "al", the coda); empty for the label.
+    pub(crate) parts: Vec<Part>,
+}
+
+/// A piece of a tickbox's reading.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Part {
+    Text(&'static str),
+    Symbol(&'static str),
 }
 
 pub(crate) fn heading(label: String) -> Field {
@@ -73,7 +81,7 @@ pub(crate) fn heading(label: String) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -87,7 +95,7 @@ pub(crate) fn switch(id: &'static str, label: &str, on: bool) -> Field {
         min: 0,
         max: 1,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -101,7 +109,7 @@ pub(crate) fn choice(id: &'static str, label: &str, options: &[&str], picked: us
         min: 0,
         max: 0,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -120,7 +128,7 @@ pub(crate) fn number_in(id: &'static str, label: &str, value: i32, min: i32, max
         min,
         max,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -135,7 +143,7 @@ pub(crate) fn text(id: &'static str, label: &str, text: &str) -> Field {
         min: 0,
         max: 0,
         text: text.to_owned(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -150,7 +158,7 @@ pub(crate) fn info(text: &str, error: bool) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -165,7 +173,7 @@ pub(crate) fn ticks(id: &'static str, label: &str, names: Vec<String>, bits: i32
         min: 0,
         max: 0,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -181,7 +189,7 @@ pub(crate) fn swatches(id: &'static str, label: &str, picked: i32) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 
@@ -195,7 +203,7 @@ pub(crate) fn button(id: &'static str, label: &str, summary: String) -> Field {
         min: 0,
         max: 0,
         text: String::new(),
-        icon: None,
+        parts: Vec::new(),
     }
 }
 

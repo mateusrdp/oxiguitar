@@ -6,10 +6,11 @@
 //! carries as the tab shows it, as rows of fields, and what a change to a
 //! row makes of the bar.
 
-use crate::effect_form::{self, Field};
+use crate::effect_form::{self, Field, Part};
 use oxiguitar_edit::BarState;
 use oxiguitar_model::{
-    Clef, Direction, KeyMode, KeySignature, Marker, TimeSignature, TripletFeel, Tuplet,
+    Clef, Direction, DirectionSign, DirectionWord, KeyMode, KeySignature, Marker, TimeSignature,
+    TripletFeel, Tuplet,
 };
 
 /// The bottom numbers a time signature offers.
@@ -62,19 +63,18 @@ pub(crate) const DIRECTIONS: [(&str, Direction); 19] = [
     ("D.S.S. al fine", Direction::DalSegnoSegnoAlFine),
 ];
 
-/// The words and symbol a direction shows in place of its name, as the page
-/// draws it (#353): the signs alone, "To" and the coda; `None` for the
-/// jumps, which are words on the page too.
-fn sign_of(d: Direction) -> Option<(&'static str, &'static str)> {
-    Some(match d {
-        Direction::Segno => ("", "segno"),
-        Direction::SegnoSegno => ("", "segno-segno"),
-        Direction::Coda => ("", "coda"),
-        Direction::DoubleCoda => ("", "double-coda"),
-        Direction::ToCoda => ("To", "coda"),
-        Direction::ToDoubleCoda => ("To", "double-coda"),
-        _ => return None,
-    })
+/// How a direction reads in its tickbox: as on the page
+/// (`Direction::reading`), its signs as symbols (#353).
+fn parts_of(d: Direction) -> Vec<Part> {
+    d.reading()
+        .iter()
+        .map(|w| match *w {
+            DirectionWord::Text(t) => Part::Text(t),
+            DirectionWord::Sign(DirectionSign::Segno) => Part::Symbol("segno"),
+            DirectionWord::Sign(DirectionSign::Coda) => Part::Symbol("coda"),
+            DirectionWord::Sign(DirectionSign::DoubleCoda) => Part::Symbol("double-coda"),
+        })
+        .collect()
 }
 
 /// How many alternate endings the dialog offers.
@@ -212,18 +212,14 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
     rows.push(effect_form::text("section", "Name", &f.section));
     rows.push(effect_form::heading("Bar line".to_owned()));
     rows.push(Field {
-        icon: Some("double-bar"),
-        ..effect_form::switch("double-bar", "", f.double_bar)
+        parts: vec![Part::Symbol("double-bar")],
+        ..effect_form::switch("double-bar", "Double bar line", f.double_bar)
     });
     rows.push(effect_form::heading("Directions".to_owned()));
     for (i, (name, d)) in DIRECTIONS.iter().enumerate() {
-        let (label, icon) = match sign_of(*d) {
-            Some(sign) => (sign.0, Some(sign.1)),
-            None => (*name, None),
-        };
         rows.push(Field {
-            icon,
-            ..effect_form::switch(DIRECTION_IDS[i], label, f.directions[i])
+            parts: parts_of(*d),
+            ..effect_form::switch(DIRECTION_IDS[i], name, f.directions[i])
         });
     }
     rows

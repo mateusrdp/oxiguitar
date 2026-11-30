@@ -211,7 +211,7 @@ pub fn references() -> Vec<Reference> {
             song.bars[6].section = Some(("C".to_owned(), "Outro".to_owned()));
             reference(
                 "sections-and-directions",
-                "Rehearsal letters with section names; segno and coda signs at the start of their bars, To Coda, Fine and D.S. al Coda at the end of theirs.",
+                "Rehearsal letters with section names; segno and coda signs at the start of their bars, Al and a coda, Fine, and Da, a segno, al and a coda at the end of theirs.",
                 song,
             )
         },

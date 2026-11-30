@@ -110,7 +110,7 @@ The **Bar** tab on the right (Ctrl + K, Ctrl + /, D and Shift + Insert show it t
 - **Clef** changes the caret's track from this bar until its next clef. A guitar's staff sounds an octave below the written notes, and it keeps doing so in any clef (its bass clef has the small 8 too). Drum tracks keep the drums' clef.
 - **BPM** is the tempo from the start of the bar: in the first bar, the song's tempo.
 - **Repeats**: **Opens** and **Closes** (and how many times it is played).
-- **Alt. ending** 1 to 8, **Section** (a letter and a name; empty for none), the double bar line (its symbol), **Free time**, and the **Directions**: the segno, double segno, coda and double coda as their symbols, "To" and a coda, then Fine and the jumps (D.C., D.S. and the rest) in words.
+- **Alt. ending** 1 to 8, **Section** (a letter and a name; empty for none), the double bar line (its symbol), **Free time**, and the **Directions**, read as the page draws them: the segno, double segno, coda and double coda as their symbols; Fine; "Al" and a coda (to the coda); "D.C." and "D.C. al" a coda or Fine; "Da" and a segno, alone or "al" a coda or Fine.
 - The coloured squares at the top colour the bar on the page.
 
 The palette's **Repeat Start**, **Repeat Close**, **Free Time** and **Double Bar Line** switch those at once, and light up when the caret's bar has them; **Triplet** lights up on a triplet beat.

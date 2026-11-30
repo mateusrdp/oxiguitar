@@ -215,10 +215,24 @@ pub(crate) fn show_rows(
         max: f.max,
         text: f.text.as_str().into(),
         global: f.kind == effect_form::Kind::Swatches && app.borrow().editing.bar_colour_global(),
-        icon: f
-            .icon
-            .and_then(|k| app.borrow().inspector_icons.get(k).cloned())
-            .unwrap_or_default(),
+        parts: {
+            let s = app.borrow();
+            let parts: Vec<FieldPart> = f
+                .parts
+                .iter()
+                .map(|p| match *p {
+                    effect_form::Part::Text(t) => FieldPart {
+                        text: t.into(),
+                        icon: Image::default(),
+                    },
+                    effect_form::Part::Symbol(k) => FieldPart {
+                        text: SharedString::new(),
+                        icon: s.inspector_icons.get(k).cloned().unwrap_or_default(),
+                    },
+                })
+                .collect();
+            ModelRc::new(VecModel::from(parts))
+        },
     };
     let same_shape = shown.len() == rows.len()
         && model.row_count() == rows.len()

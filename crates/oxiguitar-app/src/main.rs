@@ -120,7 +120,7 @@ mod ui {
     slint::include_modules!();
 }
 use ui::{
-    AdviceLink, AppWindow, AreaState, BoxItem, FooterRow, GridPoint, InspectorField,
+    AdviceLink, AppWindow, AreaState, BoxItem, FieldPart, FooterRow, GridPoint, InspectorField,
     InspectorVoice, ManagerRow, PaletteGroupRow, PaletteToolRow, PluginLinks, PluginManagerWindow,
     PluginMenu, PluginMenuItem, PluginSection, ShortcutLine, SongField, TileItem, ToolRow,
     ToolbarItemRow, ToolbarSectionRow, TrackRow,

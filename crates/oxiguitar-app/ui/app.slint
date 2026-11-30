@@ -679,6 +679,12 @@ export struct InspectorVoice {
 }
 
 // One row of the Bar and Note tabs (effect_form.rs).
+// A piece of a tickbox's reading: a symbol, or words when it has none.
+export struct FieldPart {
+    text: string,
+    icon: image,
+}
+
 export struct InspectorField {
     id: string,
     label: string,
@@ -694,9 +700,11 @@ export struct InspectorField {
     max: int,
     text: string,
     global: bool,
-    // A symbol after the label (a segno, a coda); empty for none (#353).
-    icon: image,
+    // What a tickbox reads in place of its label, words and symbols ("Da",
+    // a segno, "al", a coda); empty for the label (#353).
+    parts: [FieldPart],
 }
+
 
 // The rows of the Bar and Note tabs, each as its kind says: label on the
 // left (40 %), control filling the rest.
@@ -728,16 +736,23 @@ component FieldRows inherits VerticalLayout {
             CheckBox {
                 property <int> wanted: f.value;
                 changed wanted => { self.checked = self.wanted == 1; }
-                text: f.label;
+                text: f.parts.length > 0 ? "" : f.label;
+                accessible-label: f.label;
                 checked: f.value == 1;
                 toggled => { root.changed(f.id, self.checked ? 1 : 0); }
             }
-            if f.icon.width > 0 : Image {
-                source: f.icon;
-                width: 20px;
-                height: 20px;
-                y: (parent.height - self.height) / 2;
-                colorize: Palette.foreground;
+            for part in f.parts : HorizontalLayout {
+                if part.icon.width > 0 : Image {
+                    source: part.icon;
+                    width: 20px;
+                    height: 20px;
+                    y: (parent.height - self.height) / 2;
+                    colorize: Palette.foreground;
+                }
+                if part.icon.width == 0 : Text {
+                    text: part.text;
+                    vertical-alignment: center;
+                }
             }
         }
         if f.kind == 2 : HorizontalLayout {
