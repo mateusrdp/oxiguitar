@@ -4,6 +4,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Fixed
+
+- The plugin contract's real-time check waits the whole limit before it calls a render stuck; it could give up a fraction of a millisecond early (poll(2) counts whole milliseconds), which failed `renders_that_never_end_are_stuck` on an ARM64 runner.
+
 ### Changed
 
 - **Fewer words in the sidebar** (#353). The Track, Bar, Note and Song tabs, and the Tracks area, are empty until a score is open (no "Open a file or start a new one" text). The Bar tab drops "Beats are quarter notes" and each voice's count of notes and rests, says "Caret: 2" for where the caret's beat starts, "BPM" for the tempo, and "Bars 3–6" alone for a selection. The Note tab's whammy bar is "Whammy" with its curve's row just after it. The Track tab says "If strings change" (Keep pitches, Keep frets), "Six strings only" and "No strings". The Song tab's Structure says nothing when there are no sections.
