@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-11-30
+
 ### Fixed
 
 - The plugin contract's real-time check waits the whole limit before it calls a render stuck; it could give up a fraction of a millisecond early (poll(2) counts whole milliseconds), which failed `renders_that_never_end_are_stuck` on an ARM64 runner.
