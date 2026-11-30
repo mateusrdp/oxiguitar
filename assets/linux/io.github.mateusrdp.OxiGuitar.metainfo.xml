@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.25.1" date="2026-11-30" type="development">
+      <description>
+        <p>A plugin's panel fills its area and follows it as the window or the area is resized; it was only as large as its component's preferred size (oxiguitar-ai#19, where the AI chat was as narrow as its New Chat button).</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v0.25.1</url>
+    </release>
     <release version="0.25.0" date="2026-11-29" type="development">
       <description>
         <p>Plugin interface 3.0 (#358, ADR 0016; the SDK crates are at 3.0.0): one version of every message, type and table, with nothing kept for older plugins. The score version 2 is the only score (oxiguitarplugin::score), with plain fields where it had extension lists; one Read, Write, Tool (with ...</p>

@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-11-30
+
 ### Fixed
 
 - A plugin's panel fills its area and follows it as the window or the area is resized; it was only as large as its component's preferred size (oxiguitar-ai#19, where the AI chat was as narrow as its New Chat button).
