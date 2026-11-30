@@ -159,7 +159,6 @@ pub(crate) fn sync_inspector(app: &Shared, ui: &AppWindow) {
         return;
     };
     ui.set_inspector_heading(v.heading.into());
-    ui.set_inspector_unit(v.unit.into());
     ui.set_inspector_caret(v.caret.into());
     let rows: Vec<InspectorVoice> = v
         .voices
@@ -174,7 +173,6 @@ pub(crate) fn sync_inspector(app: &Shared, ui: &AppWindow) {
                 inspector::Fill::Long => 2,
                 inspector::Fill::Unknown => 3,
             },
-            entered: i32::try_from(r.entered).unwrap_or(i32::MAX),
             current: r.current,
         })
         .collect();

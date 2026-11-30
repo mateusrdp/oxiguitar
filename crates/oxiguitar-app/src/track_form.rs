@@ -254,7 +254,8 @@ impl TrackForm {
         }
         let key = u8::try_from(self.key.rem_euclid(12)).unwrap_or(4);
         tuning::tuning(pattern, key, strings, instrument.is_bass()).ok_or_else(|| {
-            "Open tunings are for six-string guitars: choose Other for these strings".to_owned()
+            // Short for the sidebar (#353); Other is the way out.
+            "Six strings only".to_owned()
         })
     }
 
@@ -262,7 +263,7 @@ impl TrackForm {
     /// lowest string and its name, or why it is wrong.
     pub(crate) fn preview(&self) -> String {
         match self.tuning() {
-            Ok(t) if t.is_empty() => "No strings: the notes are shown on the staff only".to_owned(),
+            Ok(t) if t.is_empty() => "No strings".to_owned(),
             Ok(t) => format!(
                 "{} · {}",
                 notes_text(&t),
@@ -376,11 +377,8 @@ pub(crate) fn fields(
     rows.push(effect_form::info(message, error));
     rows.push(effect_form::choice(
         "keep",
-        "If the strings change",
-        &[
-            "Keep the notes' pitches (new frets)",
-            "Keep the frets (the notes change)",
-        ],
+        "If strings change",
+        &["Keep pitches", "Keep frets"],
         usize::from(!f.keep_pitches),
     ));
     rows

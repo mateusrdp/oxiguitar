@@ -4,6 +4,11 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed
+
+- **Fewer words in the sidebar** (#353). The Track, Bar, Note and Song tabs, and the Tracks area, are empty until a score is open (no "Open a file or start a new one" text). The Bar tab drops "Beats are quarter notes" and each voice's count of notes and rests, says "Caret: 2" for where the caret's beat starts, "BPM" for the tempo, and "Bars 3–6" alone for a selection. The Note tab's whammy bar is "Whammy" with its curve's row just after it. The Track tab says "If strings change" (Keep pitches, Keep frets), "Six strings only" and "No strings". The Song tab's Structure says nothing when there are no sections.
+- **Tablature on, standard notation off, by default** (#353): a fretted track opens showing its tab alone, whatever the file shows; every other track shows standard notation. The clef button adds standard notation above the tab.
+
 ## [0.25.1] - 2026-11-30
 
 ### Fixed

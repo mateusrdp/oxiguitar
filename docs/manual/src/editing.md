@@ -108,7 +108,7 @@ The **Bar** tab on the right (the palette's Clef, Key Signature, Time Signature,
 
 - **Time signature**, **key** and **feel** change from this bar until the next bar that had another, as Guitar Pro changes them. A tempo change inside a bar stays at the same point of the bar when its time signature changes.
 - **Clef** changes the caret's track from this bar until its next clef. A guitar's staff sounds an octave below the written notes, and it keeps doing so in any clef (its bass clef has the small 8 too). Drum tracks keep the drums' clef.
-- **Tempo** is the tempo from the start of the bar: in the first bar, the song's tempo.
+- **BPM** is the tempo from the start of the bar: in the first bar, the song's tempo.
 - **Repeat**: whether a repeat opens here, and whether one closes here and how many times it is played.
 - **Alternate endings** 1 to 8, **Section** (a letter and a name; empty for none), **Double bar line**, **Free time**, and the **Directions**: segno, coda, fine and the jumps (D.C., D.S., "to coda" and the rest).
 
@@ -336,6 +336,6 @@ The **Song** tab, the first of the tabs on the right, holds the score's informat
 
 ## Bars that don't add up
 
-The **Bar** tab, on the right, shows the caret's bar: its time signature, and for each voice how much it holds against it, as Guitar Pro 8 shows a bar, counted in the time signature's own unit (quarter notes in 4/4, eighth notes in 6/8): "2/4" for two quarters in 2/4 (green), "1.5/4" for a dotted quarter (red), then *Full*, *½ beat short* or *1 beat too long*, and how many notes and rests were entered. The caret's voice is highlighted, and the last line says on which beat the caret's beat starts. It follows every move and every change, so it is the quickest way to see what a bar still needs while composing.
+The **Bar** tab, on the right, shows the caret's bar: its time signature, and for each voice how much it holds against it, as Guitar Pro 8 shows a bar, counted in the time signature's own unit (quarter notes in 4/4, eighth notes in 6/8): "2/4" for two quarters in 2/4 (green), "1.5/4" for a dotted quarter (red), then *Full*, *½ beat short* or *1 beat too long*. The caret's voice is highlighted, and **Caret** says on which beat the caret's beat starts. It follows every move and every change, so it is the quickest way to see what a bar still needs while composing.
 
 A bar whose beats are longer or shorter than its time signature is laid in translucent red on the page. Such bars are allowed (many files have a few); after a change of time signature, [Fit Bars to Time Signature](#fitting-bars-to-a-new-time-signature) fits them. The PDF export shows the music without the red. When a file has any, the line at the bottom of the window says how many and where the first is. **Tools → Next Bar That Doesn't Add Up** (F4, as Guitar Pro's "Check bar duration") moves the caret to the next one in the tracks shown, going round to the start. A voice that holds nothing (Guitar Pro fills unused voices with empty beats) doesn't count.

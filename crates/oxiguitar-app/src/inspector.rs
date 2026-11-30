@@ -8,7 +8,7 @@
 //! voice is full, short or too long, and by how much. Without window code.
 
 use oxiguitar_edit::{Caret, onsets};
-use oxiguitar_model::{BeatKind, Ratio, Score};
+use oxiguitar_model::{Ratio, Score};
 
 /// How a voice fills its bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,8 +36,6 @@ pub(crate) struct VoiceRow {
     /// long", "Empty".
     pub(crate) state: String,
     pub(crate) fill: Fill,
-    /// How many beats (notes, chords and rests) were entered.
-    pub(crate) entered: usize,
     /// The caret is in this voice.
     pub(crate) current: bool,
 }
@@ -47,11 +45,10 @@ pub(crate) struct VoiceRow {
 pub(crate) struct BarView {
     /// "Bar 5 · 4/4".
     pub(crate) heading: String,
-    /// What a beat is here: "Beats are quarter notes".
-    pub(crate) unit: String,
     /// One row per voice that has beats, and the caret's voice.
     pub(crate) voices: Vec<VoiceRow>,
-    /// Where the caret's beat starts: "The caret's beat starts on beat 2½".
+    /// Where the caret's beat starts, in beats: "Caret: 2½" (#353: short
+    /// enough for a sidebar; the beat unit row already names the unit).
     pub(crate) caret: String,
 }
 
@@ -81,7 +78,6 @@ pub(crate) fn bar_view(score: &Score, c: Caret) -> Option<BarView> {
         if empty && i != c.voice {
             continue;
         }
-        let entered = v.beats.iter().filter(|b| b.kind != BeatKind::Empty).count();
         let have = (!empty).then(|| v.length().and_then(beats)).flatten();
         let (count, state, fill) = match have {
             None if empty => (
@@ -124,7 +120,6 @@ pub(crate) fn bar_view(score: &Score, c: Caret) -> Option<BarView> {
             count,
             state,
             fill,
-            entered,
             current: i == c.voice,
         });
     }
@@ -135,7 +130,6 @@ pub(crate) fn bar_view(score: &Score, c: Caret) -> Option<BarView> {
             count: format!("0/{}", ts.denominator),
             state: "Empty".to_owned(),
             fill: Fill::Unknown,
-            entered: 0,
             current: true,
         });
         voices.sort_by(|a, b| a.name.cmp(&b.name));
@@ -152,15 +146,11 @@ pub(crate) fn bar_view(score: &Score, c: Caret) -> Option<BarView> {
             };
             let n = beats(at)?;
             let one = Ratio::ONE;
-            Some(format!(
-                "The caret's beat starts on beat {}",
-                amount(n.checked_add(one)?)
-            ))
+            Some(format!("Caret: {}", amount(n.checked_add(one)?)))
         })
-        .unwrap_or_else(|| "The caret's beat starts on beat 1".to_owned());
+        .unwrap_or_else(|| "Caret: 1".to_owned());
     Some(BarView {
         heading,
-        unit: format!("Beats are {}", unit_name(ts.denominator)),
         voices,
         caret,
     })
@@ -182,20 +172,6 @@ fn plural(n: Ratio, word: &str) -> String {
         word.to_owned()
     } else {
         format!("{word}s")
-    }
-}
-
-/// What a time signature's bottom number counts.
-fn unit_name(denominator: u8) -> &'static str {
-    match denominator {
-        1 => "whole notes",
-        2 => "half notes",
-        4 => "quarter notes",
-        8 => "eighth notes",
-        16 => "sixteenth notes",
-        32 => "thirty-second notes",
-        64 => "sixty-fourth notes",
-        _ => "the time signature's unit",
     }
 }
 
@@ -312,7 +288,6 @@ mod tests {
         apply(&mut s, &mut h, at(0, 1, 1), None, Command::Dot).unwrap();
         let v = bar_view(&s, at(0, 3, 0)).unwrap();
         assert_eq!(v.heading, "Bar 1 · 4/4");
-        assert_eq!(v.unit, "Beats are quarter notes");
         assert_eq!(v.voices.len(), 2);
         assert_eq!(
             (v.voices[0].count.as_str(), v.voices[0].state.as_str()),
@@ -320,12 +295,11 @@ mod tests {
         );
         assert_eq!(v.voices[0].fill, Fill::Short);
         assert!(v.voices[0].current);
-        assert_eq!(v.voices[0].entered, 3);
         assert_eq!(
             (v.voices[1].count.as_str(), v.voices[1].state.as_str()),
             ("5/4", "1 beat too long")
         );
-        assert_eq!(v.caret, "The caret's beat starts on beat 4");
+        assert_eq!(v.caret, "Caret: 4");
 
         // A triplet eighth: ⅓ of a beat.
         apply(
@@ -365,7 +339,6 @@ mod tests {
             denominator: 8,
         };
         let v = bar_view(&s, at(0, 0, 2)).unwrap();
-        assert_eq!(v.unit, "Beats are eighth notes");
         assert_eq!(v.voices.len(), 3);
         assert_eq!(v.voices[2].state, "Empty");
         assert!(v.voices[2].current);

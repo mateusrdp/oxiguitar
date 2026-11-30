@@ -601,11 +601,18 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
                 Some(BeatTechnique::Pop) => 3,
             },
         ));
+        // The whammy bar's vibrato, then its curve (#353: one short label
+        // each, side by side).
         out.push(choice(
             "bridge-vibrato",
-            "Vibrato (whammy bar)",
+            "Whammy",
             &VIBRATOS,
             pick_of(&VIBRATO_VALUES, fx.bridge_vibrato),
+        ));
+        out.push(button(
+            "whammy",
+            "Whammy bar",
+            curve_summary(fx.whammy.as_ref()),
         ));
         let names = rasgueados();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -624,11 +631,6 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
         if let Some(b) = beat.barre {
             out.push(number("barre-fret", "Barre fret", b.fret, frets.min(99)));
         }
-        out.push(button(
-            "whammy",
-            "Whammy bar",
-            curve_summary(fx.whammy.as_ref()),
-        ));
     }
     out
 }

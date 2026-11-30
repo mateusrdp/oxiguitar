@@ -162,7 +162,7 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
             ..effect_form::choice("clef", "Clef", &[], pick(f.clef))
         },
         effect_form::heading("Tempo".to_owned()),
-        effect_form::number_in("tempo", "Tempo (\u{2669} a minute)", f.tempo, 1, 2000),
+        effect_form::number_in("tempo", "BPM", f.tempo, 1, 2000),
         Field {
             options: FEELS.iter().map(|(n, _)| (*n).to_owned()).collect(),
             ..effect_form::choice("feel", "Feel", &[], pick(f.feel))
