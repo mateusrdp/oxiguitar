@@ -105,6 +105,48 @@ pub mod flags {
     pub const VIBRATO: u16 = 1 << 5;
     /// A wide vibrato (the whammy bar's).
     pub const WIDE_VIBRATO: u16 = 1 << 6;
+
+    // How the picking hand struck it (3.1, mateusrdp/oxiguitar#364). The
+    // timeline sets what the score writes (pick strokes, brushes, tremolo
+    // picking, rasgueados and right-hand fingers); a performing plugin may
+    // decide the rest. An instrument that knows none of it plays as before.
+
+    /// Struck downwards: towards the floor, from the lowest string.
+    pub const DOWNSTROKE: u16 = 1 << 7;
+    /// Struck upwards. Neither bit: the direction isn't known.
+    pub const UPSTROKE: u16 = 1 << 8;
+    /// The right-hand finger that struck it, in three bits ([`finger`],
+    /// [`with_finger`]): 0 for none (a plectrum, or not said), then p, i,
+    /// m, a and c as 1 to 5.
+    pub const FINGER: u16 = 0b111 << FINGER_SHIFT;
+    /// Where [`FINGER`] starts.
+    pub const FINGER_SHIFT: u16 = 9;
+    /// The stroke kept the direction of the one before it on the same
+    /// string, still ringing: the pick (or finger) lands on the vibrating
+    /// string first, which sounds percussive.
+    pub const RESTRIKE: u16 = 1 << 12;
+    /// The stroke kept the direction of the one before it, onto another
+    /// string: it carries on through, which sounds smoother.
+    pub const GLIDE: u16 = 1 << 13;
+
+    /// The right-hand finger in `flags`, p = 0, i = 1, m = 2, a = 3, c = 4
+    /// (as the score numbers them), or `None`.
+    pub const fn finger(flags: u16) -> Option<u8> {
+        match (flags & FINGER) >> FINGER_SHIFT {
+            0 => None,
+            f => Some(f as u8 - 1),
+        }
+    }
+
+    /// `flags` with its right-hand finger set to `finger` (p = 0 … c = 4;
+    /// anything past c is none).
+    pub const fn with_finger(flags: u16, finger: Option<u8>) -> u16 {
+        let bits = match finger {
+            Some(f) if f < 5 => (f as u16 + 1) << FINGER_SHIFT,
+            _ => 0,
+        };
+        (flags & !FINGER) | bits
+    }
 }
 
 /// One note, as an instrument plays it: what it means, not MIDI.
@@ -256,3 +298,29 @@ pub type HostRender = unsafe extern "C" fn(
     channels: u32,
     delay_ns: u64,
 );
+
+#[cfg(test)]
+mod tests {
+    use super::flags;
+
+    #[test]
+    fn a_right_hand_finger_fits_its_three_bits_and_leaves_the_others() {
+        let others = flags::GHOST | flags::UPSTROKE | flags::GLIDE;
+        for f in 0..5 {
+            let set = flags::with_finger(others, Some(f));
+            assert_eq!(flags::finger(set), Some(f));
+            assert_eq!(set & !flags::FINGER, others);
+        }
+        assert_eq!(flags::finger(others), None);
+        assert_eq!(
+            flags::with_finger(flags::with_finger(others, Some(3)), None),
+            others
+        );
+        assert_eq!(flags::with_finger(others, Some(5)), others);
+        // The striking bits overlap nothing older.
+        let older = (1u16 << 7) - 1;
+        let striking =
+            flags::DOWNSTROKE | flags::UPSTROKE | flags::FINGER | flags::RESTRIKE | flags::GLIDE;
+        assert_eq!(older & striking, 0);
+    }
+}

@@ -149,6 +149,98 @@ pub struct NoteEvent {
     /// The pitch over time: bends, the whammy bar, slides. Empty for a
     /// steady pitch.
     pub pitch: Vec<PitchPoint>,
+    /// How the picking hand struck it.
+    pub strike: Strike,
+}
+
+/// How the picking hand struck a note (mateusrdp/oxiguitar#364): what the
+/// score writes, which a performing plugin may fill in. Instruments get it
+/// as [`oxiguitar_plugin_api::realtime::flags`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Strike {
+    /// Up or down, when known.
+    pub direction: Option<StrokeDirection>,
+    /// The right-hand finger, p = 0, i = 1, m = 2, a = 3, c = 4; none for
+    /// a plectrum or when not said.
+    pub finger: Option<u8>,
+    /// It kept the direction of the stroke before on the same string,
+    /// still ringing.
+    pub restrike: bool,
+    /// It kept the direction of the stroke before, onto another string.
+    pub glide: bool,
+}
+
+impl Strike {
+    /// Struck in `direction`, with nothing else known.
+    fn towards(direction: StrokeDirection) -> Self {
+        Strike {
+            direction: Some(direction),
+            ..Strike::default()
+        }
+    }
+}
+
+impl NoteEvent {
+    /// Its [`oxiguitar_plugin_api::realtime::flags`].
+    pub fn flags(&self) -> u16 {
+        use oxiguitar_plugin_api::realtime::flags;
+        let mut f = 0;
+        for (on, bit) in [
+            (self.ghost, flags::GHOST),
+            (self.let_ring, flags::LET_RING),
+            (self.fade_in, flags::FADE_IN),
+            (self.fade_out, flags::FADE_OUT),
+            (self.grace, flags::GRACE),
+            (self.vibrato == Vibrato::Normal, flags::VIBRATO),
+            (self.vibrato == Vibrato::Wide, flags::WIDE_VIBRATO),
+            (
+                self.strike.direction == Some(StrokeDirection::Down),
+                flags::DOWNSTROKE,
+            ),
+            (
+                self.strike.direction == Some(StrokeDirection::Up),
+                flags::UPSTROKE,
+            ),
+            (self.strike.restrike, flags::RESTRIKE),
+            (self.strike.glide, flags::GLIDE),
+        ] {
+            if on {
+                f |= bit;
+            }
+        }
+        flags::with_finger(f, self.strike.finger)
+    }
+
+    /// Takes what `f` says of it ([`Self::flags`]); the rest stays.
+    pub fn set_flags(&mut self, f: u16) {
+        use oxiguitar_plugin_api::realtime::flags;
+        let on = |bit: u16| f & bit != 0;
+        self.ghost = on(flags::GHOST);
+        self.let_ring = on(flags::LET_RING);
+        self.fade_in = on(flags::FADE_IN);
+        self.fade_out = on(flags::FADE_OUT);
+        self.grace = on(flags::GRACE);
+        self.vibrato = if on(flags::WIDE_VIBRATO) {
+            Vibrato::Wide
+        } else if on(flags::VIBRATO) {
+            Vibrato::Normal
+        } else {
+            Vibrato::None
+        };
+        self.strike = Strike {
+            // Both bits can't be meant: down, as a guitarist would.
+            direction: if on(flags::DOWNSTROKE) {
+                Some(StrokeDirection::Down)
+            } else if on(flags::UPSTROKE) {
+                Some(StrokeDirection::Up)
+            } else {
+                None
+            },
+            finger: flags::finger(f),
+            restrike: on(flags::RESTRIKE),
+            glide: on(flags::GLIDE),
+        };
+    }
 }
 
 /// MIDI velocity for a dynamic, as Guitar Pro plays them: 15 for ppp to
@@ -401,6 +493,13 @@ fn beat_notes(
             }
         };
         let vibrato = vibrato_of(fx.bridge_vibrato, nfx.vibrato);
+        // What the score writes of the picking hand: a pick stroke, or a
+        // brush's direction, and the right-hand finger.
+        let strike = Strike {
+            direction: fx.pick_stroke.or(fx.stroke.map(|s| s.direction)),
+            finger: nfx.right_finger.filter(|f| *f < 5),
+            ..Strike::default()
+        };
         let mut curves = Vec::new();
         if let Some(b) = &nfx.bend {
             curves.push(Curve::of_bend(b, start, end));
@@ -428,6 +527,7 @@ fn beat_notes(
             fade_out: matches!(fx.fade, Some(Fade::Out | Fade::Swell)),
             grace,
             pitch: Vec::new(),
+            strike,
         };
         let work = Work {
             event,
@@ -456,7 +556,7 @@ fn beat_notes(
             let other = staff.pitch_of(string, trill.fret).map_or(key, |p| p.0);
             repeat(work, seconds(trill.speed, span.bpm), Some(other), out);
         } else if let Some(value) = tremolo {
-            repeat(work, seconds(value, span.bpm), None, out);
+            tremolo_picking(work, seconds(value, span.bpm), out);
         } else {
             out.push(work);
         }
@@ -513,6 +613,7 @@ fn hits(beat: &Beat, staff: &Staff, at: &Place, span: &Span, out: &mut Vec<Work>
             fade_out: false,
             grace: false,
             pitch: Vec::new(),
+            strike: Strike::default(),
         };
         out.push(Work {
             event,
@@ -549,6 +650,21 @@ fn rasgueado(work: Work, r: Rasgueado, (rank, count): (usize, usize), out: &mut 
         let up = k > 0 && fingers.get(k) == Some(&'i') && fingers.get(k - 1) == Some(&'i');
         let order = if up { last.saturating_sub(rank) } else { rank };
         let mut w = work.clone();
+        // Each finger flicks out, down across the strings, but an index
+        // finger's second stroke comes back up. A pattern's "e" is the
+        // little finger, the score's c (4).
+        w.event.strike = Strike {
+            direction: Some(if up {
+                StrokeDirection::Up
+            } else {
+                StrokeDirection::Down
+            }),
+            finger: fingers
+                .get(k)
+                .and_then(|f| "pimae".find(*f))
+                .map(|f| f as u8),
+            ..Strike::default()
+        };
         w.event.start = (t + order as f64 * RASGUEADO_STRUM).min(end);
         w.event.end = (t + share * len).min(end).max(w.event.start + 1e-3);
         w.written_end = w.event.end;
@@ -665,6 +781,21 @@ fn repeat(work: Work, step: f64, other: Option<u8>, out: &mut Vec<Work>) {
         out.push(w);
         t += step;
         k += 1;
+    }
+}
+
+/// Tremolo picking: strikes `step` seconds apart, picked alternately from
+/// the written direction (down when none is written).
+fn tremolo_picking(work: Work, step: f64, out: &mut Vec<Work>) {
+    let from = out.len();
+    let first = work.event.strike.direction.unwrap_or(StrokeDirection::Down);
+    repeat(work, step, None, out);
+    for (k, w) in out[from..].iter_mut().enumerate() {
+        w.event.strike.direction = Some(match (first, k % 2) {
+            (d, 0) => d,
+            (StrokeDirection::Down, _) => StrokeDirection::Up,
+            (StrokeDirection::Up, _) => StrokeDirection::Down,
+        });
     }
 }
 
@@ -804,6 +935,7 @@ pub fn chords(score: &Score, map: &TimeMap) -> Vec<NoteEvent> {
                         fade_out: false,
                         grace: false,
                         pitch: Vec::new(),
+                        strike: Strike::towards(StrokeDirection::Down),
                     });
                 }
             }
@@ -921,6 +1053,7 @@ pub fn chords(score: &Score, map: &TimeMap) -> Vec<NoteEvent> {
                     fade_out: false,
                     grace: false,
                     pitch: Vec::new(),
+                    strike: Strike::towards(StrokeDirection::Down),
                 });
             }
         }
@@ -1487,6 +1620,109 @@ mod tests {
         assert!((strokes[0] - 0.5).abs() < 0.01);
         assert!((strokes[1] - 0.625).abs() < 0.01);
         assert!((strokes[2] - 0.75).abs() < 0.01);
+    }
+
+    #[test]
+    fn written_pick_strokes_brushes_and_right_hand_fingers_say_how_notes_are_struck() {
+        use oxiguitar_model::Stroke;
+        let e = played(|k, b| match k {
+            0 => {
+                b.effects.stroke = Some(Stroke {
+                    direction: StrokeDirection::Up,
+                    speed: NoteValue::SixtyFourth,
+                })
+            }
+            1 => b.effects.pick_stroke = Some(StrokeDirection::Down),
+            2 => b.notes[0].effects.right_finger = Some(2),
+            _ => {}
+        });
+        let strike = |beat: usize| e.iter().find(|n| n.beat == beat).map(|n| n.strike);
+        assert!(
+            e.iter()
+                .filter(|n| n.beat == 0)
+                .all(|n| n.strike == Strike::towards(StrokeDirection::Up))
+        );
+        assert_eq!(strike(1), Some(Strike::towards(StrokeDirection::Down)));
+        assert_eq!(
+            strike(2),
+            Some(Strike {
+                finger: Some(2),
+                ..Strike::default()
+            })
+        );
+        assert_eq!(strike(3), Some(Strike::default()));
+    }
+
+    #[test]
+    fn tremolo_picking_alternates_from_the_written_stroke() {
+        let e = played(|k, b| {
+            if k == 1 {
+                b.effects.tremolo_picking = Some(NoteValue::Sixteenth);
+                b.effects.pick_stroke = Some(StrokeDirection::Up);
+            }
+            if k == 2 {
+                b.effects.tremolo_picking = Some(NoteValue::Sixteenth);
+            }
+        });
+        let directions = |beat: usize| -> Vec<Option<StrokeDirection>> {
+            e.iter()
+                .filter(|n| n.beat == beat)
+                .map(|n| n.strike.direction)
+                .collect()
+        };
+        use StrokeDirection::{Down as D, Up as U};
+        assert_eq!(directions(1), [Some(U), Some(D), Some(U), Some(D)]);
+        assert_eq!(directions(2), [Some(D), Some(U), Some(D), Some(U)]);
+    }
+
+    #[test]
+    fn a_rasgueados_strokes_carry_their_fingers_and_directions() {
+        let e = played(|k, b| {
+            if k == 1 {
+                b.effects.rasgueado = Some(Rasgueado::Eamii);
+            }
+        });
+        let strokes: Vec<Strike> = e.iter().filter(|n| n.beat == 1).map(|n| n.strike).collect();
+        use StrokeDirection::{Down as D, Up as U};
+        let expected = [(D, 4), (D, 3), (D, 2), (D, 1), (U, 1)].map(|(d, f)| Strike {
+            direction: Some(d),
+            finger: Some(f),
+            ..Strike::default()
+        });
+        assert_eq!(strokes, expected);
+    }
+
+    #[test]
+    fn how_a_note_is_struck_goes_through_its_flags_and_back() {
+        let mut e = played(|_, _| {}).remove(0);
+        let strikes = [
+            Strike::default(),
+            Strike {
+                direction: Some(StrokeDirection::Up),
+                finger: Some(3),
+                restrike: true,
+                glide: false,
+            },
+            Strike {
+                direction: Some(StrokeDirection::Down),
+                finger: Some(0),
+                restrike: false,
+                glide: true,
+            },
+        ];
+        for strike in strikes {
+            e.strike = strike;
+            e.vibrato = Vibrato::Wide;
+            e.ghost = true;
+            let mut back = e.clone();
+            back.strike = Strike::default();
+            back.vibrato = Vibrato::None;
+            back.ghost = false;
+            back.set_flags(e.flags());
+            assert_eq!(back.strike, strike);
+            assert_eq!(back.vibrato, Vibrato::Wide);
+            assert!(back.ghost);
+        }
     }
 
     #[test]

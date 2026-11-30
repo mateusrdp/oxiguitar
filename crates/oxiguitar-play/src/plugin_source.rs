@@ -201,6 +201,16 @@ pub fn plan(plugins: &Plugins, score: &Score) -> Plan {
 /// notes, and what plugins keep on beats), each time it is played, in time
 /// order: what an effect that follows the score is prepared with.
 pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<PlayedBeat> {
+    track_beats(track, map, oxiguitar_model::wire::beat_is_marked)
+}
+
+/// Every beat of `track` that `keep` keeps, each time it is played, in time
+/// order (grace beats, which take no time of their own, left out).
+fn track_beats(
+    track: &oxiguitar_model::Track,
+    map: &TimeMap,
+    keep: impl Fn(&oxiguitar_model::Beat) -> bool,
+) -> Vec<PlayedBeat> {
     let index = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
     let mut out = Vec::new();
     for (si, staff) in track.staves.iter().enumerate() {
@@ -217,7 +227,7 @@ pub fn played_beats(track: &oxiguitar_model::Track, map: &TimeMap) -> Vec<Played
                     let Some(len) = b.duration.length() else {
                         continue;
                     };
-                    if oxiguitar_model::wire::beat_is_marked(b) {
+                    if keep(b) {
                         out.push(PlayedBeat {
                             start: map.time(visit, pos),
                             end: map.time(visit, pos + len),
@@ -581,6 +591,8 @@ pub fn perform(plugins: &Plugins, score: &Score, timeline: &mut crate::Timeline)
             continue;
         };
         let beats = played_beats(track, &timeline.map);
+        // Made only when a performer reads the rhythm.
+        let mut every: Option<Vec<PlayedBeat>> = None;
         let staves: Vec<PerformStaff> = track
             .staves
             .iter()
@@ -590,12 +602,19 @@ pub fn perform(plugins: &Plugins, score: &Score, timeline: &mut crate::Timeline)
             })
             .collect();
         for plugin in &performers {
+            let beats = if plugins.performs_every_beat(plugin) {
+                every
+                    .get_or_insert_with(|| track_beats(track, &timeline.map, |_| true))
+                    .clone()
+            } else {
+                beats.clone()
+            };
             let request = Perform {
                 track: u32::try_from(ti).unwrap_or(u32::MAX),
                 class: class_of(score, ti),
                 visits: visits.clone(),
                 notes: notes.iter().map(to_played).collect(),
-                beats: beats.clone(),
+                beats,
                 program: track.instrument.midi_program,
                 staves: staves.clone(),
                 settings: track
@@ -619,8 +638,8 @@ pub fn perform(plugins: &Plugins, score: &Score, timeline: &mut crate::Timeline)
 }
 
 fn to_played(n: &crate::events::NoteEvent) -> PlayedNote {
-    use crate::events::{Attack, HarmonicKind, Sound, Vibrato};
-    use oxiguitar_plugin_api::realtime::{attack, flags, harmonic, sound};
+    use crate::events::{Attack, HarmonicKind, Sound};
+    use oxiguitar_plugin_api::realtime::{attack, harmonic, sound};
     let index = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
     let (sound, harmonic) = match n.sound {
         Sound::Normal => (sound::NORMAL, 0),
@@ -638,20 +657,6 @@ fn to_played(n: &crate::events::NoteEvent) -> PlayedNote {
             },
         ),
     };
-    let mut f = 0;
-    for (on, bit) in [
-        (n.ghost, flags::GHOST),
-        (n.let_ring, flags::LET_RING),
-        (n.fade_in, flags::FADE_IN),
-        (n.fade_out, flags::FADE_OUT),
-        (n.grace, flags::GRACE),
-        (n.vibrato == Vibrato::Normal, flags::VIBRATO),
-        (n.vibrato == Vibrato::Wide, flags::WIDE_VIBRATO),
-    ] {
-        if on {
-            f |= bit;
-        }
-    }
     PlayedNote {
         staff: index(n.staff),
         voice: index(n.voice),
@@ -671,16 +676,15 @@ fn to_played(n: &crate::events::NoteEvent) -> PlayedNote {
             Attack::Slapped => attack::SLAPPED,
             Attack::Popped => attack::POPPED,
         },
-        flags: f,
+        flags: n.flags(),
         pitch: n.pitch.iter().map(|p| (p.time, p.cents)).collect(),
     }
 }
 
 fn from_played(track: usize, n: &PlayedNote) -> crate::events::NoteEvent {
-    use crate::events::{Attack, HarmonicKind, NoteEvent, PitchPoint, Sound, Vibrato};
-    use oxiguitar_plugin_api::realtime::{attack, flags, harmonic, sound};
-    let on = |bit: u16| n.flags & bit != 0;
-    NoteEvent {
+    use crate::events::{Attack, HarmonicKind, NoteEvent, PitchPoint, Sound, Strike, Vibrato};
+    use oxiguitar_plugin_api::realtime::{attack, harmonic, sound};
+    let mut event = NoteEvent {
         track,
         staff: n.staff as usize,
         voice: n.voice as usize,
@@ -711,22 +715,91 @@ fn from_played(track: usize, n: &PlayedNote) -> crate::events::NoteEvent {
             attack::POPPED => Attack::Popped,
             _ => Attack::Picked,
         },
-        ghost: on(flags::GHOST),
-        let_ring: on(flags::LET_RING),
-        vibrato: if on(flags::WIDE_VIBRATO) {
-            Vibrato::Wide
-        } else if on(flags::VIBRATO) {
-            Vibrato::Normal
-        } else {
-            Vibrato::None
-        },
-        fade_in: on(flags::FADE_IN),
-        fade_out: on(flags::FADE_OUT),
-        grace: on(flags::GRACE),
+        ghost: false,
+        let_ring: false,
+        vibrato: Vibrato::None,
+        fade_in: false,
+        fade_out: false,
+        grace: false,
         pitch: n
             .pitch
             .iter()
             .map(|&(time, cents)| PitchPoint { time, cents })
             .collect(),
+        strike: Strike::default(),
+    };
+    event.set_flags(n.flags);
+    event
+}
+
+#[cfg(test)]
+mod tests {
+    use oxiguitar_model::{
+        Bar, Beat, BeatKind, Duration, MasterBar, Note, NoteValue, Staff, Track, Voice,
+    };
+
+    use super::*;
+
+    /// A bar of a quarter note, a rest, a grace note before a quarter note
+    /// with a wah mark, and a quarter note.
+    fn score() -> Score {
+        let quarter = |wah: bool| {
+            let mut b = Beat {
+                duration: Duration::new(NoteValue::Quarter),
+                notes: vec![Note::fretted(1, 0)],
+                ..Beat::default()
+            };
+            b.effects.wah = wah.then_some(oxiguitar_model::Wah::Open);
+            b
+        };
+        let beats = vec![
+            quarter(false),
+            Beat {
+                kind: BeatKind::Rest,
+                duration: Duration::new(NoteValue::Quarter),
+                ..Beat::default()
+            },
+            Beat {
+                grace: Some(oxiguitar_model::GraceKind::BeforeBeat),
+                ..quarter(false)
+            },
+            quarter(true),
+            quarter(false),
+        ];
+        Score {
+            master_bars: vec![MasterBar::default()],
+            tracks: vec![Track {
+                staves: vec![Staff {
+                    tuning: Staff::standard_guitar_tuning(),
+                    bars: vec![Bar {
+                        voices: vec![Voice { beats }],
+                        ..Bar::default()
+                    }],
+                    ..Staff::default()
+                }],
+                ..Track::default()
+            }],
+            ..Score::new()
+        }
+    }
+
+    #[test]
+    fn a_performer_that_reads_the_rhythm_gets_every_beat() {
+        let score = score();
+        let order = crate::order::playing_order(&score.master_bars);
+        let map = TimeMap::new(&score, &order);
+        let marked: Vec<u32> = played_beats(&score.tracks[0], &map)
+            .iter()
+            .map(|b| b.beat)
+            .collect();
+        assert_eq!(marked, [3]);
+        let every: Vec<(u32, f64)> = track_beats(&score.tracks[0], &map, |_| true)
+            .iter()
+            .map(|b| (b.beat, b.start))
+            .collect();
+        // The rest too; the grace note takes no time of its own.
+        let at: Vec<u32> = every.iter().map(|b| b.0).collect();
+        assert_eq!(at, [0, 1, 3, 4]);
+        assert!(every.windows(2).all(|w| w[0].1 < w[1].1));
     }
 }

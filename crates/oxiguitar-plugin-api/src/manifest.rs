@@ -98,6 +98,11 @@ pub struct Manifest {
     /// should sound. Performing plugins take turns in plugin order.
     #[serde(default)]
     pub performs: bool,
+    /// For a plugin that performs and reads the rhythm (3.1, #364):
+    /// `Request::Perform`'s `beats` are every beat of the track, marked or
+    /// not, so it knows where each note falls in its bar.
+    #[serde(default)]
+    pub performs_every_beat: bool,
     /// The folders it shares with the user and other plugins, by name
     /// ([`is_folder_name`]): each sits beside `plugins` in the user's
     /// OxiGuitar folder, where the host creates it at start, and may also
@@ -471,6 +476,9 @@ impl Manifest {
         }
         if self.name.trim().is_empty() {
             out.push("the name is empty".into());
+        }
+        if self.performs_every_beat && !self.performs {
+            out.push("performs_every_beat is for a plugin that performs".into());
         }
         let mut formats: Vec<&str> = Vec::new();
         for f in &self.formats {
@@ -1202,6 +1210,28 @@ mod tests {
         )
         .unwrap();
         assert!(m.performs && m.problems().is_empty(), "{:?}", m.problems());
+        assert!(!m.performs_every_beat);
+        // Every beat, for a performer that reads the rhythm (3.1), and only
+        // for one that performs.
+        let m: Manifest = serde_json::from_str(
+            r#"{"interface": "3.1", "id": "me.picks", "name": "Picks",
+                "version": "0.1.0", "performs": true, "performs_every_beat": true}"#,
+        )
+        .unwrap();
+        assert!(
+            m.performs_every_beat && m.problems().is_empty(),
+            "{:?}",
+            m.problems()
+        );
+        let m: Manifest = serde_json::from_str(
+            r#"{"interface": "3.1", "id": "me.picks", "name": "Picks",
+                "version": "0.1.0", "performs_every_beat": true}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            m.problems(),
+            ["performs_every_beat is for a plugin that performs"]
+        );
     }
 
     /// Drawing on the page, and an effect off the chord voice.

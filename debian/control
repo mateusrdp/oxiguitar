@@ -33,6 +33,7 @@ Recommends:
  oxiguitar-midi,
  oxiguitar-alsa,
  oxiguitar-pipewire,
+ oxiguitar-picking,
  libdbus-1-3,
  xdg-desktop-portal,
 Suggests:
@@ -52,7 +53,7 @@ Description: guitar tablature and score viewer
  .
  OxiGuitar opens and plays files only through plugins, which are packages
  of their own: oxiguitar-guitarpro (Guitar Pro files), oxiguitar-midi
- (sound) and oxiguitar-alsa and oxiguitar-pipewire (audio output), all
- recommended, and oxiguitar-nam (amplifier models), oxiguitar-eq (an
+ (sound), oxiguitar-alsa and oxiguitar-pipewire (audio output) and
+ oxiguitar-picking (how strings are picked), all recommended, and oxiguitar-nam (amplifier models), oxiguitar-eq (an
  equalizer), oxiguitar-musicxml (MusicXML files), oxiguitar-midi-file
  (MIDI files) and oxiguitar-tuxguitar (TuxGuitar files), suggested.

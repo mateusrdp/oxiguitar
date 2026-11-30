@@ -1357,6 +1357,13 @@ impl Plugins {
             .collect()
     }
 
+    /// Whether the performing plugin `plugin` is given every beat of a track
+    /// (its manifest's `performs_every_beat`), not only the marked ones.
+    pub fn performs_every_beat(&self, plugin: &str) -> bool {
+        self.ready()
+            .any(|(_, _, m)| m.id == plugin && m.performs && m.performs_every_beat)
+    }
+
     /// How the plugin `plugin` plays a track: its answer to
     /// [`Request::Perform`], or the last one when it is given the same as last
     /// time. `None` leaves the notes as they are: a plugin that doesn't
