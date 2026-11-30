@@ -39,21 +39,28 @@ pub enum Watched {
 }
 
 /// Whether `fd` became readable within `limit` (poll(2), restarted after a
-/// signal with the time that is left).
+/// signal with the time that is left). It never gives up before `limit`
+/// has passed: poll(2) counts in whole milliseconds and its clock may end
+/// a wait a little before `Instant`'s, so the time left is rounded up and a
+/// wait that ends early is waited out (a test failed at 9.999 s on an ARM64
+/// runner).
 fn wait_readable(fd: libc::c_int, limit: Duration) -> bool {
     let deadline = Instant::now() + limit;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return false;
+        }
         let mut ready = libc::pollfd {
             fd,
             events: libc::POLLIN,
             revents: 0,
         };
-        let ms = i32::try_from(left.as_millis()).unwrap_or(i32::MAX);
+        let ms = i32::try_from(left.as_micros().div_ceil(1000)).unwrap_or(i32::MAX);
         // SAFETY: one valid pollfd.
         match unsafe { libc::poll(&raw mut ready, 1, ms) } {
             r if r > 0 => return true,
-            0 => return false,
+            0 => {}
             _ if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted => {}
             _ => return false,
         }

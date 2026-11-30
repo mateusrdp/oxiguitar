@@ -13,7 +13,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use oxiguitar_display::{DisplayList, Item, Paint, Path, Point, Rect};
 use oxiguitar_model::{
-    BeatKind, Clef, Color, Direction, GraceKind, NoteValue, Ratio, Score, Tuplet,
+    BeatKind, Clef, Color, Direction, DirectionSign, DirectionWord, GraceKind, NoteValue, Ratio,
+    Score, Tuplet,
 };
 
 use crate::draw::{G, Painter, accidental_glyph, glyphs};
@@ -1976,7 +1977,8 @@ impl Ctx<'_> {
     }
 
     /// Navigation marks over a bar: segno and coda signs at its start,
-    /// fine, jumps (D.C., D.S.) and "To Coda" ending at its end.
+    /// Fine, the jumps ("Da" and a segno, "D.C.") and "Al" and a coda
+    /// ending at its end.
     fn directions(
         &self,
         list: &mut DisplayList,
@@ -2005,26 +2007,41 @@ impl Ctx<'_> {
         let gap = 0.7 * sp;
         let mut left = bx.start + gap;
         let mut right = bx.end - gap;
+        // Each direction reads as `Direction::reading` says, the same as
+        // the Bar tab (#353): signs alone at the bar's start, words with
+        // their signs ending at its end.
+        let glyph_of = |sign: DirectionSign| match sign {
+            DirectionSign::Segno => glyphs::SEGNO,
+            DirectionSign::Coda => glyphs::CODA,
+            DirectionSign::DoubleCoda => glyphs::CODA_SQUARE,
+        };
+        let word_space = 0.4 * sp;
+        let width_of = |word: &DirectionWord| match *word {
+            DirectionWord::Text(t) => p.text_width(t, size),
+            DirectionWord::Sign(g) => sign_width(glyph_of(g)),
+        };
         for &d in directions {
-            let (text, signs) = direction_mark(d);
-            match text {
-                None => {
-                    for &g in signs {
-                        left += sign(list, g, left) + 0.2 * sp;
+            let words = d.reading();
+            if d.is_sign() {
+                for w in words {
+                    if let DirectionWord::Sign(g) = *w {
+                        left += sign(list, glyph_of(g), left) + 0.2 * sp;
                     }
-                    left += 0.4 * sp;
                 }
-                Some(text) => {
-                    let signs_w: f32 = signs.iter().map(|&g| 0.4 * sp + sign_width(g)).sum();
-                    let x = right - signs_w - p.text_width(text, size);
-                    let mut cx = x + p.text(list, text, size, x, base, paint);
-                    for &g in signs {
-                        cx += 0.4 * sp;
-                        cx += sign(list, g, cx);
-                    }
-                    right = x - sp;
-                }
+                left += 0.4 * sp;
+                continue;
             }
+            let total: f32 = words.iter().map(width_of).sum::<f32>()
+                + word_space * words.len().saturating_sub(1) as f32;
+            let x = right - total;
+            let mut cx = x;
+            for w in words {
+                cx += match *w {
+                    DirectionWord::Text(t) => p.text(list, t, size, cx, base, paint),
+                    DirectionWord::Sign(g) => sign(list, glyph_of(g), cx),
+                } + word_space;
+            }
+            right = x - sp;
         }
     }
 
@@ -2452,36 +2469,6 @@ fn key_signature_steps_for(fifths: i8, clef: Clef) -> Vec<(i32, i8)> {
         },
         clef,
     )
-}
-
-/// How a direction is drawn: a sign at the start of its bar, or text (with
-/// a sign after it, for "To Coda") ending at the bar's end.
-fn direction_mark(d: Direction) -> (Option<&'static str>, &'static [G]) {
-    use Direction::*;
-    const SEGNO: &[G] = &[glyphs::SEGNO];
-    const CODA: &[G] = &[glyphs::CODA];
-    const DOUBLE_CODA: &[G] = &[glyphs::CODA_SQUARE];
-    match d {
-        Segno => (None, SEGNO),
-        SegnoSegno => (None, &[glyphs::SEGNO, glyphs::SEGNO]),
-        Coda => (None, CODA),
-        DoubleCoda => (None, DOUBLE_CODA),
-        Fine => (Some("Fine"), &[]),
-        ToCoda => (Some("To Coda"), CODA),
-        ToDoubleCoda => (Some("To Coda"), DOUBLE_CODA),
-        DaCapo => (Some("D.C."), &[]),
-        DaCapoAlCoda => (Some("D.C. al Coda"), &[]),
-        DaCapoAlDoubleCoda => (Some("D.C. al Double Coda"), &[]),
-        DaCapoAlFine => (Some("D.C. al Fine"), &[]),
-        DalSegno => (Some("D.S."), &[]),
-        DalSegnoAlCoda => (Some("D.S. al Coda"), &[]),
-        DalSegnoAlDoubleCoda => (Some("D.S. al Double Coda"), &[]),
-        DalSegnoAlFine => (Some("D.S. al Fine"), &[]),
-        DalSegnoSegno => (Some("D.S.S."), &[]),
-        DalSegnoSegnoAlCoda => (Some("D.S.S. al Coda"), &[]),
-        DalSegnoSegnoAlDoubleCoda => (Some("D.S.S. al Double Coda"), &[]),
-        DalSegnoSegnoAlFine => (Some("D.S.S. al Fine"), &[]),
-    }
 }
 
 /// The tempo in force when bar `index` starts.

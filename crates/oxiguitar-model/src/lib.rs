@@ -46,7 +46,7 @@ pub use note::{
 };
 pub use ratio::Ratio;
 pub use score::{
-    Color, Direction, Fermata, FermataKind, KeyMode, KeySignature, Marker, MasterBar, Score,
-    ScoreInfo, TempoChange, TimeSignature, TripletFeel,
+    Color, Direction, DirectionSign, DirectionWord, Fermata, FermataKind, KeyMode, KeySignature,
+    Marker, MasterBar, Score, ScoreInfo, TempoChange, TimeSignature, TripletFeel,
 };
 pub use track::{ChordDiagram, Instrument, Kept, LyricLine, Mix, Staff, Track};

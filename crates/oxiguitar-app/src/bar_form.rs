@@ -6,10 +6,11 @@
 //! carries as the tab shows it, as rows of fields, and what a change to a
 //! row makes of the bar.
 
-use crate::effect_form::{self, Field};
+use crate::effect_form::{self, Field, Part};
 use oxiguitar_edit::BarState;
 use oxiguitar_model::{
-    Clef, Direction, KeyMode, KeySignature, Marker, TimeSignature, TripletFeel, Tuplet,
+    Clef, Direction, DirectionSign, DirectionWord, KeyMode, KeySignature, Marker, TimeSignature,
+    TripletFeel, Tuplet,
 };
 
 /// The bottom numbers a time signature offers.
@@ -61,6 +62,20 @@ pub(crate) const DIRECTIONS: [(&str, Direction); 19] = [
     ),
     ("D.S.S. al fine", Direction::DalSegnoSegnoAlFine),
 ];
+
+/// How a direction reads in its tickbox: as on the page
+/// (`Direction::reading`), its signs as symbols (#353).
+fn parts_of(d: Direction) -> Vec<Part> {
+    d.reading()
+        .iter()
+        .map(|w| match *w {
+            DirectionWord::Text(t) => Part::Text(t),
+            DirectionWord::Sign(DirectionSign::Segno) => Part::Symbol("segno"),
+            DirectionWord::Sign(DirectionSign::Coda) => Part::Symbol("coda"),
+            DirectionWord::Sign(DirectionSign::DoubleCoda) => Part::Symbol("double-coda"),
+        })
+        .collect()
+}
 
 /// How many alternate endings the dialog offers.
 pub(crate) const ENDINGS: usize = 8;
@@ -132,8 +147,8 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
     let f = BarForm::of(b);
     let pick = |i: i32| usize::try_from(i).unwrap_or(0);
     let mut rows = vec![
-        // Bar colour swatches: Auto + 7 vibrant colours.
-        effect_form::heading("Bar Colour".to_owned()),
+        // Bar colour swatches: Auto + 7 vibrant colours, without a
+        // caption (#353).
         Field {
             options: vec![
                 "#CCCCCC".to_owned(),
@@ -162,14 +177,14 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
             ..effect_form::choice("clef", "Clef", &[], pick(f.clef))
         },
         effect_form::heading("Tempo".to_owned()),
-        effect_form::number_in("tempo", "Tempo (\u{2669} a minute)", f.tempo, 1, 2000),
+        effect_form::number_in("tempo", "BPM", f.tempo, 1, 2000),
         Field {
             options: FEELS.iter().map(|(n, _)| (*n).to_owned()).collect(),
             ..effect_form::choice("feel", "Feel", &[], pick(f.feel))
         },
         effect_form::heading("Repeats".to_owned()),
-        effect_form::switch("repeat-start", "Repeat opens", f.repeat_start),
-        effect_form::switch("repeat-end", "Repeat closes", f.repeat_count >= 2),
+        effect_form::switch("repeat-start", "Opens", f.repeat_start),
+        effect_form::switch("repeat-end", "Closes", f.repeat_count >= 2),
     ];
     if f.repeat_count >= 2 {
         rows.push(effect_form::number_in(
@@ -188,7 +203,7 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
         .fold(0, |bits, (i, _)| bits | 1 << i);
     rows.push(effect_form::ticks(
         "endings",
-        "Alternate endings",
+        "Alt. ending",
         (1..=ENDINGS).map(|n| n.to_string()).collect(),
         bits,
     ));
@@ -196,14 +211,16 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
     rows.push(effect_form::text("letter", "Letter", &f.letter));
     rows.push(effect_form::text("section", "Name", &f.section));
     rows.push(effect_form::heading("Bar line".to_owned()));
-    rows.push(effect_form::switch(
-        "double-bar",
-        "Double bar line",
-        f.double_bar,
-    ));
+    rows.push(Field {
+        parts: vec![Part::Symbol("double-bar")],
+        ..effect_form::switch("double-bar", "Double bar line", f.double_bar)
+    });
     rows.push(effect_form::heading("Directions".to_owned()));
-    for (i, (name, _)) in DIRECTIONS.iter().enumerate() {
-        rows.push(effect_form::switch(DIRECTION_IDS[i], name, f.directions[i]));
+    for (i, (name, d)) in DIRECTIONS.iter().enumerate() {
+        rows.push(Field {
+            parts: parts_of(*d),
+            ..effect_form::switch(DIRECTION_IDS[i], name, f.directions[i])
+        });
     }
     rows
 }

@@ -1129,15 +1129,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Tab on and standard notation off by default (#353); standard
+    /// notation only where there is no tab.
     #[test]
     fn only_fretted_tracks_default_to_tab() {
         let doc = open(&fixture("gp5")).unwrap();
         for (info, track) in doc.tracks().iter().zip(&doc.score.tracks) {
-            assert_eq!(
-                info.default_notation.tablature,
-                track.instrument.is_fretted() && info.can_tab
-            );
-            assert!(info.default_notation.any());
+            let n = info.default_notation;
+            assert_eq!(n.tablature, track.instrument.is_fretted() && info.can_tab);
+            assert_eq!(n.standard, !n.tablature);
         }
     }
 

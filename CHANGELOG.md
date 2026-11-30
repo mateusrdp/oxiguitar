@@ -4,6 +4,20 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-11-30
+
+### Fixed
+
+- The plugin contract's real-time check waits the whole limit before it calls a render stuck; it could give up a fraction of a millisecond early (poll(2) counts whole milliseconds), which failed `renders_that_never_end_are_stuck` on an ARM64 runner.
+
+### Changed
+
+- **Fewer words in the sidebar** (#353). The Track, Bar, Note and Song tabs, and the Tracks area, are empty until a score is open (no "Open a file or start a new one" text). The Bar tab drops "Beats are quarter notes" and each voice's count of notes and rests, says "Caret: 2" for where the caret's beat starts, "BPM" for the tempo, and "Bars 3–6" alone for a selection. The Note tab's whammy bar is "Whammy" with its curve's row just after it. The Track tab says "If strings change" (Keep pitches, Keep frets), "Six strings only" and "No strings". The Song tab's Structure says nothing when there are no sections.
+- **The Track, Bar and Note tabs, second pass** (#353). Track: "Play chords"; the tuning's notes first under Tuning; **Chords** lists every track, the track itself meaning none (was "Show chords from" with "(none)"); "On change". Bar: no "Bar Colour" caption; the segno, double segno, coda, double coda and the double bar line are their symbols; "Alt. ending"; Repeats' **Opens** and **Closes**. Note: the heading is "Note" (no string and fret), a beat's value is a number ("Beat · 16th"), "Tapping" for left-hand tapping.
+- **Directions read with their signs, on the page and in the Bar tab** (#353): "Da" and the segno for D.S. ("Da 𝄋 al 𝄌", "Da 𝄋𝄋 al Fine"), the coda or double coda for "al Coda" ("D.C. al 𝄌"), and "Al" and the coda for To Coda. D.C. stays "D.C." (it has no sign). One reading, `Direction::reading`, serves both.
+- **The palette only holds buttons that engrave or open a dialog** (#353): Rhythmic Interpretation, Alternate Endings, Directions and Section, which only showed the Bar tab, are gone; their keys (Ctrl + /, D, Shift + Insert) still show it.
+- **Tablature on, standard notation off, by default** (#353): a fretted track opens showing its tab alone, whatever the file shows; every other track shows standard notation. The clef button adds standard notation above the tab.
+
 ## [0.25.1] - 2026-11-30
 
 ### Fixed

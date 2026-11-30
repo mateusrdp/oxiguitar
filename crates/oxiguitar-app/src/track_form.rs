@@ -173,8 +173,9 @@ pub(crate) struct TrackForm {
     pub(crate) effects: Vec<String>,
     /// Play the track's chord diagrams (#151).
     pub(crate) play_chords: bool,
-    /// Index of another track whose chords to show above this one; 0 for
-    /// "(none)".
+    /// The track whose chords show above this one; -1 for none, which the
+    /// Chords list shows as the track itself (#353: every track listed,
+    /// itself meaning none).
     pub(crate) chords_from: i32,
 }
 
@@ -185,9 +186,9 @@ impl TrackForm {
         let bass = s.instrument.is_bass();
         let (pattern, key) = tuning::recognise(&s.tuning, bass);
         let chords_from = if track.chords_from == usize::MAX {
-            0
+            -1
         } else {
-            i32::try_from(track.chords_from + 1).unwrap_or(i32::MAX)
+            i32::try_from(track.chords_from).unwrap_or(-1)
         };
         TrackForm {
             name: s.name,
@@ -254,7 +255,8 @@ impl TrackForm {
         }
         let key = u8::try_from(self.key.rem_euclid(12)).unwrap_or(4);
         tuning::tuning(pattern, key, strings, instrument.is_bass()).ok_or_else(|| {
-            "Open tunings are for six-string guitars: choose Other for these strings".to_owned()
+            // Short for the sidebar (#353); Other is the way out.
+            "Six strings only".to_owned()
         })
     }
 
@@ -262,7 +264,7 @@ impl TrackForm {
     /// lowest string and its name, or why it is wrong.
     pub(crate) fn preview(&self) -> String {
         match self.tuning() {
-            Ok(t) if t.is_empty() => "No strings: the notes are shown on the staff only".to_owned(),
+            Ok(t) if t.is_empty() => "No strings".to_owned(),
             Ok(t) => format!(
                 "{} · {}",
                 notes_text(&t),
@@ -334,8 +336,11 @@ pub(crate) fn fields(
         ),
         effect_form::number_in("capo", "Capo", f.capo, 0, 24),
         effect_form::number_in("frets", "Frets", f.frets, 12, 36),
-        effect_form::switch("chords", "Play its chords", f.play_chords),
+        effect_form::switch("chords", "Play chords", f.play_chords),
         effect_form::heading("Tuning".to_owned()),
+        // What the tuning comes to (or why it can't be), first under its
+        // heading (#353).
+        effect_form::info(message, error),
         list(
             "key",
             "Key",
@@ -349,38 +354,20 @@ pub(crate) fn fields(
             f.pattern,
         ),
     ];
-    // "Show chords from" dropdown: list every track except the current one.
-    // Index 0 = "(none)", 1+ = track index (+1 to skip "(none)").
-    let chords_options: Vec<String> = std::iter::once("(none)".to_owned())
-        .chain(track_names.iter().enumerate().filter_map(|(i, name)| {
-            if i != current_track {
-                Some(name.clone())
-            } else {
-                None
-            }
-        }))
-        .collect();
-    let chords_at = usize::try_from(f.chords_from).unwrap_or(0);
-    rows.push(effect_form::choice(
-        "chords-from",
-        "Show chords from",
-        &chords_options
-            .iter()
-            .map(|s| s.as_str())
-            .collect::<Vec<&str>>()[..],
-        chords_at,
-    ));
+    // Every track, the list's index being the track's; the track itself
+    // stands for none (#353).
+    let chords_at = usize::try_from(f.chords_from).unwrap_or(current_track);
+    rows.push(Field {
+        options: track_names.to_vec(),
+        ..effect_form::choice("chords-from", "Chords", &[], chords_at)
+    });
     if f.pattern == 4 {
         rows.push(effect_form::text("notes", "Notes, lowest first", &f.notes));
     }
-    rows.push(effect_form::info(message, error));
     rows.push(effect_form::choice(
         "keep",
-        "If the strings change",
-        &[
-            "Keep the notes' pitches (new frets)",
-            "Keep the frets (the notes change)",
-        ],
+        "On change",
+        &["Keep pitches", "Keep frets"],
         usize::from(!f.keep_pitches),
     ));
     rows
@@ -550,6 +537,31 @@ mod tests {
         let same = TrackForm::of(&t);
         assert_eq!(same.to_settings().unwrap(), TrackSettings::of(&t));
         changed(&mut f, "nonsense", 1, "");
+    }
+
+    /// Chords lists every track; the track itself, picked when it shows
+    /// none, means none (#353). The tuning's notes come first under Tuning.
+    #[test]
+    fn chords_lists_every_track_and_the_tuning_comes_first() {
+        let mut t = guitar();
+        let names = ["A".to_owned(), "B".to_owned(), "C".to_owned()];
+        let chords = |t: &Track| {
+            fields(&TrackForm::of(t), "", false, 1, &names)
+                .into_iter()
+                .find(|r| r.id == "chords-from")
+                .unwrap()
+        };
+        let none = chords(&t);
+        assert_eq!((none.options.len(), none.value), (3, 1));
+        t.chords_from = 2;
+        assert_eq!(chords(&t).value, 2);
+        let rows = fields(&TrackForm::of(&t), "x", false, 1, &names);
+        let at = |id: &str| rows.iter().position(|r| r.id == id).unwrap();
+        let info = rows
+            .iter()
+            .position(|r| r.kind == effect_form::Kind::Info)
+            .unwrap();
+        assert!(info < at("key"));
     }
 
     #[test]

@@ -30,11 +30,12 @@ The **Track** tab on the right shows the caret's track (click a track's row to s
 - **Name**, and a short name for the systems after the first.
 - **Instrument**: the General MIDI sound, or Drum Kit.
 - **Strings**: none for an instrument without tablature, or 3 to 10. **Capo** and the number of **frets**.
-- **Play its chords**: the track's chord diagrams (the chords shown over the music, Chord… or A) are played too, each until the next one, as a quick downstroke of the strings the diagram shows ([Playing a score](playback.md#playing-the-chords)).
-- **Tuning**: a key and a pattern. The patterns are Standard, Drop (the lowest string a tone down, as Drop D), Open with the root on the lowest string (Open D, Open E), Open with the fifth on the lowest string (Open G, Open A), and Other, where you type the notes, lowest first (`D2 A2 D3 G3 A3 D4`; a note without an octave goes above the one before it). Tunings are named the same way at the top of the page: "Standard tuning", "Tuning: Drop D", or the notes.
-- **If the strings change**: keep the notes' pitches, finding new frets near the old ones, or keep the frets and let the notes change.
+- **Play chords**: the track's chord diagrams (the chords shown over the music, Chord… or A) are played too, each until the next one, as a quick downstroke of the strings the diagram shows ([Playing a score](playback.md#playing-the-chords)).
+- **Tuning**: its notes and name come first, then a key and a pattern. The patterns are Standard, Drop (the lowest string a tone down, as Drop D), Open with the root on the lowest string (Open D, Open E), Open with the fifth on the lowest string (Open G, Open A), and Other, where you type the notes, lowest first (`D2 A2 D3 G3 A3 D4`; a note without an octave goes above the one before it). Tunings are named the same way at the top of the page: "Standard tuning", "Tuning: Drop D", or the notes.
+- **Chords**: the track whose chord names and diagrams show above this one. Every track is listed; picking this track itself shows none.
+- **On change**: **Keep pitches** finds new frets near the old ones; **Keep frets** lets the notes change.
 
-A tuning that can't be (a wrong note, or notes that don't match the strings) says why in red under the tuning and changes nothing. If the new strings or capo can't play some notes, a question says how many before they are left out. Plugins add their own sections under these; sections that change the sound after the instrument have arrows to put them in the order they work in ([Playing a score](playback.md#each-tracks-sound)).
+A tuning that can't be (a wrong note, or notes that don't match the strings) says why in red under Tuning and changes nothing. If the new strings or capo can't play some notes, a question says how many before they are left out. Plugins add their own sections under these; sections that change the sound after the instrument have arrows to put them in the order they work in ([Playing a score](playback.md#each-tracks-sound)).
 
 ![The Track tab: the track's name, short name, instrument, strings, capo and frets, its tuning, and below them the sections its plugins add](images/track-tab.png)
 
@@ -51,7 +52,7 @@ Each track has two buttons at the end of its row: **TAB** for tablature and a **
 
 Clicking either button of a hidden track shows it again, with that notation. The last track shown cannot be hidden.
 
-When a file opens, each track shows the notation it was saved with. Tablature is on only for fretted instruments (guitars, basses, banjo and the like), and keyboard tracks get a grand staff, split between the hands.
+When a file opens, fretted instruments (guitars, basses, banjo and the like) show tablature alone, and every other track shows standard notation. Turn on a track's clef to add standard notation above its tab. Keyboard tracks get a grand staff, split between the hands.
 
 ## Mixer
 

@@ -159,7 +159,6 @@ pub(crate) fn sync_inspector(app: &Shared, ui: &AppWindow) {
         return;
     };
     ui.set_inspector_heading(v.heading.into());
-    ui.set_inspector_unit(v.unit.into());
     ui.set_inspector_caret(v.caret.into());
     let rows: Vec<InspectorVoice> = v
         .voices
@@ -174,7 +173,6 @@ pub(crate) fn sync_inspector(app: &Shared, ui: &AppWindow) {
                 inspector::Fill::Long => 2,
                 inspector::Fill::Unknown => 3,
             },
-            entered: i32::try_from(r.entered).unwrap_or(i32::MAX),
             current: r.current,
         })
         .collect();
@@ -217,6 +215,24 @@ pub(crate) fn show_rows(
         max: f.max,
         text: f.text.as_str().into(),
         global: f.kind == effect_form::Kind::Swatches && app.borrow().editing.bar_colour_global(),
+        parts: {
+            let s = app.borrow();
+            let parts: Vec<FieldPart> = f
+                .parts
+                .iter()
+                .map(|p| match *p {
+                    effect_form::Part::Text(t) => FieldPart {
+                        text: t.into(),
+                        icon: Image::default(),
+                    },
+                    effect_form::Part::Symbol(k) => FieldPart {
+                        text: SharedString::new(),
+                        icon: s.inspector_icons.get(k).cloned().unwrap_or_default(),
+                    },
+                })
+                .collect();
+            ModelRc::new(VecModel::from(parts))
+        },
     };
     let same_shape = shown.len() == rows.len()
         && model.row_count() == rows.len()
@@ -327,16 +343,16 @@ pub(crate) fn track_changed(app: &Shared, id: &str, value: i32, text: &str) {
             let s = app.borrow();
             (s.editing.score(), s.editing.track(), s.ui.upgrade())
         };
-        let (Some(_score), Some(_t)) = (score, t) else {
+        let (Some(_score), Some(t)) = (score, t) else {
             return;
         };
         let Some(ui) = ui else {
             return;
         };
-        let chords_from = if value == 0 {
-            usize::MAX
-        } else {
-            usize::try_from(value - 1).unwrap_or(usize::MAX)
+        // The list holds every track; the track itself means none (#353).
+        let chords_from = match usize::try_from(value) {
+            Ok(i) if i != t => i,
+            _ => usize::MAX,
         };
         let typed = app
             .borrow_mut()

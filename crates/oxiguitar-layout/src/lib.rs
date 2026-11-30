@@ -206,14 +206,16 @@ impl Notation {
     }
 }
 
-/// The notation a track shows unless the user decides otherwise: tablature
-/// as [`default_tablature`] says, standard notation where the file shows it
-/// or where there is no tablature.
+/// The notation a track shows on the editor's page unless the user decides
+/// otherwise (#353, Mateus: "standard notation off by default, tab on by
+/// default"): tablature on every fretted track with strings, whatever the
+/// file shows, and standard notation only where there is no tablature, so
+/// no track is left with nothing.
 pub fn default_notation(track: &Track) -> Notation {
-    let tablature = default_tablature(track);
-    let standard = !tablature || track.staves.iter().any(|s| s.show_standard);
+    let tablature =
+        track.instrument.is_fretted() && track.staves.iter().any(|s| s.string_count() > 0);
     Notation {
-        standard,
+        standard: !tablature,
         tablature,
     }
 }
