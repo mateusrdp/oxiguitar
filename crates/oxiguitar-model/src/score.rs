@@ -407,8 +407,8 @@ pub enum DirectionWord {
 
 impl Direction {
     /// How the direction reads, left to right, the same on the page and in
-    /// the Bar tab (#353, Mateus: "Da <symbol> al <symbol>", and "Al
-    /// <symbol>" for To Coda): a segno or coda in a jump is its sign. Da
+    /// the Bar tab (#353, Mateus: "Da `<symbol>` al `<symbol>`", and "Al
+    /// `<symbol>`" for To Coda): a segno or coda in a jump is its sign. Da
     /// capo has no sign and stays "D.C.".
     pub fn reading(self) -> &'static [DirectionWord] {
         use Direction::*;
