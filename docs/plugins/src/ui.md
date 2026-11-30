@@ -39,6 +39,8 @@ Each place your UI appears is a **view**: an exported component of your file, an
 
 Panels, track sections and export options sit inside OxiGuitar's window, in Slint's `ComponentContainer`, which Slint 1.19 marks as experimental. OxiGuitar follows Slint if it changes; your file doesn't depend on it.
 
+A panel fills its area: its component gets the area's whole width and height, and follows them when the window is resized, an area's divider is dragged or the panel is shown again. What goes inside is yours to lay out: layouts that stretch with the panel, fixed sizes, a `ScrollView` or `Flickable` for content larger than the panel, drawn elements. Track sections and export options get the width of their dialog and the height their component asks for.
+
 ## The file and the callbacks
 
 Put your `.slint` file in your crate's `ui` folder, which goes into your plugin file ([The plugin file](manifest.md)), and name it in the manifest:
