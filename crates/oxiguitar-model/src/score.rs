@@ -385,6 +385,67 @@ pub enum Direction {
     DalSegnoSegnoAlFine,
 }
 
+/// A sign a direction is drawn with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DirectionSign {
+    /// The segno.
+    Segno,
+    /// The coda.
+    Coda,
+    /// The double coda (the square coda).
+    DoubleCoda,
+}
+
+/// One piece of a direction as it reads: words, or a sign.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DirectionWord {
+    /// Words in the text font.
+    Text(&'static str),
+    /// A sign of the music font.
+    Sign(DirectionSign),
+}
+
+impl Direction {
+    /// How the direction reads, left to right, the same on the page and in
+    /// the Bar tab (#353, Mateus: "Da `<symbol>` al `<symbol>`", and "Al
+    /// `<symbol>`" for To Coda): a segno or coda in a jump is its sign. Da
+    /// capo has no sign and stays "D.C.".
+    pub fn reading(self) -> &'static [DirectionWord] {
+        use Direction::*;
+        use DirectionSign::{Coda as C, DoubleCoda as CC, Segno as S};
+        use DirectionWord::{Sign as G, Text as T};
+        match self {
+            Segno => &[G(S)],
+            SegnoSegno => &[G(S), G(S)],
+            Coda => &[G(C)],
+            DoubleCoda => &[G(CC)],
+            Fine => &[T("Fine")],
+            ToCoda => &[T("Al"), G(C)],
+            ToDoubleCoda => &[T("Al"), G(CC)],
+            DaCapo => &[T("D.C.")],
+            DaCapoAlCoda => &[T("D.C. al"), G(C)],
+            DaCapoAlDoubleCoda => &[T("D.C. al"), G(CC)],
+            DaCapoAlFine => &[T("D.C. al Fine")],
+            DalSegno => &[T("Da"), G(S)],
+            DalSegnoAlCoda => &[T("Da"), G(S), T("al"), G(C)],
+            DalSegnoAlDoubleCoda => &[T("Da"), G(S), T("al"), G(CC)],
+            DalSegnoAlFine => &[T("Da"), G(S), T("al Fine")],
+            DalSegnoSegno => &[T("Da"), G(S), G(S)],
+            DalSegnoSegnoAlCoda => &[T("Da"), G(S), G(S), T("al"), G(C)],
+            DalSegnoSegnoAlDoubleCoda => &[T("Da"), G(S), G(S), T("al"), G(CC)],
+            DalSegnoSegnoAlFine => &[T("Da"), G(S), G(S), T("al Fine")],
+        }
+    }
+
+    /// Whether it is a sign alone (drawn at the start of its bar) rather
+    /// than words with signs (a jump or Fine, at the end of its bar).
+    pub fn is_sign(self) -> bool {
+        self.reading()
+            .iter()
+            .all(|w| matches!(w, DirectionWord::Sign(_)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

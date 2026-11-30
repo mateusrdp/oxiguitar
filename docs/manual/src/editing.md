@@ -104,13 +104,14 @@ The bar commands work on the caret's bar or, with a selection, on its bars.
 | Ctrl + K, Ctrl + /, D, Shift + Insert | Shows the **Bar** tab on the right |
 | Double-click on a time signature | Shows the **Bar** tab for that bar |
 
-The **Bar** tab on the right (the palette's Clef, Key Signature, Time Signature, Rhythmic Interpretation, Alternate Endings and Directions show it too) shows what the bar carries, and changes any of it as you use it, each change a step to undo. With several bars selected it changes all of them, and says so. The section's letter and name are set when you press Enter or move to another field:
+The **Bar** tab on the right (Ctrl + K, Ctrl + /, D and Shift + Insert show it too) shows what the bar carries, and changes any of it as you use it, each change a step to undo. With several bars selected it changes all of them, and says so. The section's letter and name are set when you press Enter or move to another field:
 
 - **Time signature**, **key** and **feel** change from this bar until the next bar that had another, as Guitar Pro changes them. A tempo change inside a bar stays at the same point of the bar when its time signature changes.
 - **Clef** changes the caret's track from this bar until its next clef. A guitar's staff sounds an octave below the written notes, and it keeps doing so in any clef (its bass clef has the small 8 too). Drum tracks keep the drums' clef.
-- **Tempo** is the tempo from the start of the bar: in the first bar, the song's tempo.
-- **Repeat**: whether a repeat opens here, and whether one closes here and how many times it is played.
-- **Alternate endings** 1 to 8, **Section** (a letter and a name; empty for none), **Double bar line**, **Free time**, and the **Directions**: segno, coda, fine and the jumps (D.C., D.S., "to coda" and the rest).
+- **BPM** is the tempo from the start of the bar: in the first bar, the song's tempo.
+- **Repeats**: **Opens** and **Closes** (and how many times it is played).
+- **Alt. ending** 1 to 8, **Section** (a letter and a name; empty for none), the double bar line (its symbol), **Free time**, and the **Directions**, read as the page draws them: the segno, double segno, coda and double coda as their symbols; Fine; "Al" and a coda (to the coda); "D.C." and "D.C. al" a coda or Fine; "Da" and a segno, alone or "al" a coda or Fine.
+- The coloured squares at the top colour the bar on the page.
 
 The palette's **Repeat Start**, **Repeat Close**, **Free Time** and **Double Bar Line** switch those at once, and light up when the caret's bar has them; **Triplet** lights up on a triplet beat.
 
@@ -132,7 +133,7 @@ Re-barring keeps a bar line wherever the song's structure needs one: at a repeat
 
 ## Finding chords for a melody
 
-**Harmonize…** finds chords for the music and writes them above the caret's track, each with its diagram, as if you had entered them with the chord builder. You can then change any of them, and hear them by ticking **Play its chords** in the **Track** tab ([Playback](playback.md)).
+**Harmonize…** finds chords for the music and writes them above the caret's track, each with its diagram, as if you had entered them with the chord builder. You can then change any of them, and hear them by ticking **Play chords** in the **Track** tab ([Playback](playback.md)).
 
 - **Tools → Harmonize…**: the whole song.
 - **Right-click on the page → Harmonize…**: the selected bars, or the caret's bar when nothing is selected.
@@ -293,7 +294,7 @@ When you type a name, the diagram becomes the easiest way to play it, unless it 
 
 **Style** chooses how chord names are written: **Popular** (Am, Cmaj7, Em7b5, Gdim7, Daug), **Jazz** (A-, C△7, Eø7, G°7, D+), **Compact** (Am, CM7, Eø, G°7, D+) or **Custom**, which changes nothing and keeps names as you type them. Names in the dialog are shown in the style, and **Apply** rewrites every chord of the song in it, as one step for Undo. Only what follows the root is rewritten, and a chord the style has no entry for stays as it is. The styles are yours to change: see [chord styles](#chord-styles) below.
 
-**Add diagram** off keeps the name alone, without its frets. OxiGuitar remembers the style and this tickbox for the next chord. On a rest, or after the voice's last beat, a chord with a diagram puts its notes in the beat. To take a chord off a beat, clear both Name and Voicing and press OK. Enter is OK, Escape cancels. The palette's **Chords** opens the same dialog. To hear a track's chords as you play, tick **Play its chords** in its Track tab ([Playing a score](playback.md#playing-the-chords)).
+**Add diagram** off keeps the name alone, without its frets. OxiGuitar remembers the style and this tickbox for the next chord. On a rest, or after the voice's last beat, a chord with a diagram puts its notes in the beat. To take a chord off a beat, clear both Name and Voicing and press OK. Enter is OK, Escape cancels. The palette's **Chords** opens the same dialog. To hear a track's chords as you play, tick **Play chords** in its Track tab ([Playing a score](playback.md#playing-the-chords)).
 
 ### Chord styles
 
@@ -336,6 +337,6 @@ The **Song** tab, the first of the tabs on the right, holds the score's informat
 
 ## Bars that don't add up
 
-The **Bar** tab, on the right, shows the caret's bar: its time signature, and for each voice how much it holds against it, as Guitar Pro 8 shows a bar, counted in the time signature's own unit (quarter notes in 4/4, eighth notes in 6/8): "2/4" for two quarters in 2/4 (green), "1.5/4" for a dotted quarter (red), then *Full*, *½ beat short* or *1 beat too long*, and how many notes and rests were entered. The caret's voice is highlighted, and the last line says on which beat the caret's beat starts. It follows every move and every change, so it is the quickest way to see what a bar still needs while composing.
+The **Bar** tab, on the right, shows the caret's bar: its time signature, and for each voice how much it holds against it, as Guitar Pro 8 shows a bar, counted in the time signature's own unit (quarter notes in 4/4, eighth notes in 6/8): "2/4" for two quarters in 2/4 (green), "1.5/4" for a dotted quarter (red), then *Full*, *½ beat short* or *1 beat too long*. The caret's voice is highlighted, and **Caret** says on which beat the caret's beat starts. It follows every move and every change, so it is the quickest way to see what a bar still needs while composing.
 
 A bar whose beats are longer or shorter than its time signature is laid in translucent red on the page. Such bars are allowed (many files have a few); after a change of time signature, [Fit Bars to Time Signature](#fitting-bars-to-a-new-time-signature) fits them. The PDF export shows the music without the red. When a file has any, the line at the bottom of the window says how many and where the first is. **Tools → Next Bar That Doesn't Add Up** (F4, as Guitar Pro's "Check bar duration") moves the caret to the next one in the tracks shown, going round to the start. A voice that holds nothing (Guitar Pro fills unused voices with empty beats) doesn't count.
