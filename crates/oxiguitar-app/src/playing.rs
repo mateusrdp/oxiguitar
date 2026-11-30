@@ -219,12 +219,14 @@ pub(crate) fn score_changed(app: &Shared, opened: bool) {
 }
 
 /// The settings of the plugin `plugin` (its id) changed (#143). When it
-/// makes sound (instruments or effects), the song stops, as the Stop
-/// button stops it, and its instruments are prepared again, so the next
-/// Play sounds as the settings now say: a sound set picked in the MIDI
-/// plugin's settings window is loaded, and the one it replaces let go.
-/// The plugin reads its settings each time it prepares, so no plugin
-/// needs telling.
+/// makes sound (instruments or effects) or plays the notes its own way
+/// (performs, #364), the song stops, as the Stop button stops it, and
+/// the notes are played again and the instruments prepared again, so the
+/// next Play sounds as the settings now say: a sound set picked in the
+/// MIDI plugin's settings window is loaded, and the one it replaces let
+/// go; the picking plugin's calibration is heard. The plugin reads its
+/// settings each time it performs or prepares, so no plugin needs
+/// telling.
 pub(crate) fn settings_changed(app: &Shared, plugin: &str) {
     let sounds = {
         let s = app.borrow();
@@ -232,7 +234,7 @@ pub(crate) fn settings_changed(app: &Shared, plugin: &str) {
             .found()
             .iter()
             .filter_map(|f| f.manifest.as_ref())
-            .any(|m| m.id == plugin && (!m.instruments.is_empty() || !m.effects.is_empty()))
+            .any(|m| m.id == plugin && sounds(m))
     };
     if !sounds || app.borrow().editing.score().is_none() {
         return;
@@ -246,6 +248,12 @@ pub(crate) fn settings_changed(app: &Shared, plugin: &str) {
     }
     act(app, dos);
     sync(app);
+}
+
+/// Whether a plugin's settings change what is heard: it has instruments or
+/// effects, or performs.
+fn sounds(m: &oxiguitar_host::api::manifest::Manifest) -> bool {
+    !m.instruments.is_empty() || !m.effects.is_empty() || m.performs
 }
 
 /// Tells the player's thread the score as it now is, under a new revision
@@ -689,5 +697,29 @@ pub(crate) fn output_chosen(app: &Shared, index: usize) {
     // new one.
     if s.player.state() == State::Stopped {
         s.sound.send(ToSound::Close);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oxiguitar_host::api::manifest::Manifest;
+
+    fn manifest(extra: &str) -> Manifest {
+        serde_json::from_str(&format!(
+            r#"{{"interface": "3.1", "id": "me.it", "name": "It", "version": "0.1.0"{extra}}}"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_performers_settings_change_what_is_heard_as_an_instruments_do() {
+        assert!(super::sounds(&manifest(r#", "performs": true"#)));
+        assert!(super::sounds(&manifest(
+            r#", "instruments": [{"id": "i", "name": "I"}]"#
+        )));
+        assert!(super::sounds(&manifest(
+            r#", "effects": [{"id": "e", "name": "E"}]"#
+        )));
+        assert!(!super::sounds(&manifest("")));
     }
 }

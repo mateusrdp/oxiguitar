@@ -4,6 +4,19 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- **Plugin interface 3.1: how a note is struck** (#364; the SDK crates are at 3.1.0). Instruments hear each note's stroke direction, right-hand finger, and whether the stroke kept its direction on a ringing string (restrike) or onto another string (glide), as new bits of a note's flags. The timeline sets what the score writes: pick strokes, brush directions, right-hand fingers, tremolo picking alternating from the written stroke, a rasgueado's strokes and chord diagrams' strums. `oxiguitar-cli events` prints them. A performing plugin can ask for every beat of a track (`performs_every_beat` in its manifest), to know where each note falls in its bar. Plugins built for 3.0 still load and play as before.
+
+### Changed
+
+- **The pick strokes and right-hand fingering moved to the picking plugin** (#364): Downward and Upward Pickstroke and Right-Hand Fingering are no longer the core palette's; oxiguitar-picking puts the pick strokes and one button for each of p, i, m and a there, and plays them. Shift + D, Shift + U and the Note tab still write pick strokes and fingers, and the page still draws them.
+- The .deb and .rpm recommend `oxiguitar-picking` (#364).
+
+### Fixed
+
+- A performing plugin's new settings (such as the picking plugin's calibration) are heard at the next Play: the song is played again and its instruments prepared again, as for an instrument's or an effect's settings. They waited for the next edit.
+
 ## [0.25.2] - 2026-11-30
 
 ### Fixed

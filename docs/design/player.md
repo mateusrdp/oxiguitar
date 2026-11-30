@@ -142,6 +142,10 @@ Fourth pull request, listening packs (`.github/workflows/listening.yml`, job `sf
 
 Fifth pull request, what Mateus heard (26 Oct 2026): Black and Green's recorded hammer-ons sound more natural than carrying on the string, so a set's map plays them for notes not picked and the comparison setting is gone; the MuldjordKit sounds the most natural of the kits. The manual's Better sounds page recommends Black and Green Guitars (electric guitars), Black and Blue Basses and the MuldjordKit, from the Karoryfer sets' release files (their repositories mark every file as CRLF text, so a clone or GitHub's source ZIP corrupts the samples) and the MuldjordKit's source ZIP (its attributes are `text=auto`, which leaves samples alone). The Hear it page and README get the band, the bass, the drums and the guitar techniques with these sets (`docs/manual/src/sounds/*-recorded.mp3`, rendered with `oxiguitar-cli play --wav` and encoded at 192 kbit/s).
 
+## Picking (#364)
+
+How the picking hand struck each note crosses to instruments as `realtime::flags` (docs/design/plugins.md, "Interface 3.1"): the direction, the right-hand finger, and whether the stroke kept its direction on the same ringing string (RESTRIKE, percussive) or onto another (GLIDE, smooth). The timeline gives what the score writes; the picking plugin (mateusrdp/oxiguitar-picking) decides the rest for each track, plectrum or fingerstyle, and the MIDI plugin plays it (its manual's How it works). Without the picking plugin, written strokes and fingers still reach the instrument.
+
 ## NAM, as built
 
 Slice 6, second pull request: `plugins/nam` (interface 1.4), the effect `nam` and the track dialog's section `nam`, both for fretted and fretless tracks (guitars and basses).

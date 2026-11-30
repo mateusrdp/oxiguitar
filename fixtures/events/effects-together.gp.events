@@ -11,8 +11,8 @@ note 0.750000 0.900000 t1 s1 v1 b6 string 3 D4 vel 79 palm-mute
 note 0.900000 1.050000 t1 s1 v1 b7 string 2 G4 vel 79 pitch 0.900000:0 0.975000:200 1.050000:200
 note 1.050000 1.200000 t1 s1 v1 b8 string 2 G4 vel 79
 note 1.200000 1.500000 t1 s1 v1 b9 string 1 A4 vel 79 vibrato
-note 1.500000 1.650000 t1 s1 v1 b10 string 1 A4 vel 79
-note 1.650000 1.800000 t1 s1 v1 b10 string 1 A4 vel 79
+note 1.500000 1.650000 t1 s1 v1 b10 string 1 A4 vel 79 downstroke
+note 1.650000 1.800000 t1 s1 v1 b10 string 1 A4 vel 79 upstroke
 note 1.800000 2.400000 t1 s1 v1 b11 string 3 D4 vel 79 pitch 2.200000:0 2.400000:2100
 note 2.400000 2.700000 t1 s1 v1 b1 string 3 B5 vel 79 harmonic-natural
 note 2.700000 3.000000 t1 s1 v1 b2 string 2 A5 vel 79 harmonic-artificial
