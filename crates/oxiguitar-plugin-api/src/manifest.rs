@@ -239,6 +239,13 @@ pub struct ToolSpec {
     ///
     #[serde(default)]
     pub options: Option<serde_json::Value>,
+    /// An automation tool (3.2, oxiguitar-ai#26): run only by other plugins
+    /// and the command line, with its options, so it is in no menu, palette
+    /// or toolbar and has no keys. It needs an options schema. For what a
+    /// plugin lets others do without a window of its own, such as setting
+    /// a track's amp.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// A tool's keys ([`ToolSpec::shortcut`]): Ctrl, Shift and Alt as held, and
@@ -377,6 +384,9 @@ impl ToolSpec {
     /// when the manifest names none and the tool is no palette or toolbar
     /// button; `None` for such a button without a menu.
     pub fn menu_key(&self) -> Option<String> {
+        if self.hidden {
+            return None;
+        }
         match &self.menu {
             Some(menu) => Some(menu.trim().to_lowercase()),
             None => (self.palette.is_none() && self.toolbar.is_none())
@@ -558,6 +568,23 @@ impl Manifest {
             if t.options.as_ref().is_some_and(|o| !o.is_object()) {
                 out.push(format!(
                     "tool {:?}: its options must be a JSON Schema, an object",
+                    t.id
+                ));
+            }
+            if t.hidden && t.options.is_none() {
+                out.push(format!(
+                    "tool {:?}: a hidden tool runs only with options: it needs their schema",
+                    t.id
+                ));
+            }
+            if t.hidden
+                && (t.palette.is_some()
+                    || t.toolbar.is_some()
+                    || t.menu.is_some()
+                    || t.shortcut.is_some())
+            {
+                out.push(format!(
+                    "tool {:?}: a hidden tool has no menu, palette, toolbar or keys",
                     t.id
                 ));
             }
@@ -1248,6 +1275,32 @@ mod tests {
         // Without the key, an effect runs on chord voices too.
         let e: InstrumentSpec = serde_json::from_str(r#"{"id": "e", "name": "E"}"#).unwrap();
         assert!(e.chord_voice);
+    }
+
+    /// A hidden tool has options and no place of its own (3.2).
+    #[test]
+    fn a_hidden_tool_runs_only_with_options() {
+        let json = |tool: &str| {
+            format!(
+                r#"{{"interface": "3.2", "id": "me.amp", "name": "Amp",
+                    "version": "0.1.0", "tools": [{tool}]}}"#
+            )
+        };
+        let ok = r#"{"id": "amp", "name": "Amp", "hidden": true,
+            "options": {"type": "object"}}"#;
+        let m: Manifest = serde_json::from_str(&json(ok)).unwrap();
+        assert!(m.problems().is_empty(), "{:?}", m.problems());
+        assert!(m.tools[0].hidden && m.tools[0].menu_key().is_none());
+        for bad in [
+            r#"{"id": "amp", "name": "Amp", "hidden": true}"#,
+            r#"{"id": "amp", "name": "Amp", "hidden": true, "menu": "Tools",
+                "options": {"type": "object"}}"#,
+        ] {
+            let m: Manifest = serde_json::from_str(&json(bad)).unwrap();
+            assert_eq!(m.problems().len(), 1, "{bad}");
+        }
+        let plain: Manifest = serde_json::from_str(&json(r#"{"id": "a", "name": "A"}"#)).unwrap();
+        assert!(!plain.tools[0].hidden);
     }
 
     /// A tool's options schema is an object.

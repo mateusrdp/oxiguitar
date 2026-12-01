@@ -3246,12 +3246,13 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-app"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "fontdb",
  "i-slint-backend-winit",
  "i-slint-compiler",
  "i-slint-core",
+ "oxiguitar-automation",
  "oxiguitar-display",
  "oxiguitar-edit",
  "oxiguitar-host",
@@ -3271,9 +3272,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "oxiguitar-cli"
-version = "0.26.2"
+name = "oxiguitar-automation"
+version = "0.27.0"
 dependencies = [
+ "oxiguitar-edit",
+ "oxiguitar-model",
+ "oxiguitar-tools",
+ "serde_json",
+]
+
+[[package]]
+name = "oxiguitar-cli"
+version = "0.27.0"
+dependencies = [
+ "oxiguitar-automation",
  "oxiguitar-display",
  "oxiguitar-edit",
  "oxiguitar-host",
@@ -3287,7 +3299,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-display"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde",
@@ -3297,7 +3309,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-edit"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "chordparser",
  "oxiguitar-model",
@@ -3306,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-host"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "libc",
  "libloading",
@@ -3318,7 +3330,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-layout"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-display",
  "oxiguitar-model",
@@ -3327,14 +3339,14 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-model"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-plugin-api",
 ]
 
 [[package]]
 name = "oxiguitar-play"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-host",
  "oxiguitar-model",
@@ -3347,7 +3359,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde_json",
@@ -3355,7 +3367,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-api"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "miniz_oxide",
  "postcard",
@@ -3365,7 +3377,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-test"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "i-slint-compiler",
  "libc",
@@ -3378,7 +3390,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-render"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "krilla",
  "oxiguitar-display",
@@ -3388,21 +3400,21 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-test-plugin"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-plugin",
 ]
 
 [[package]]
 name = "oxiguitar-test-second-plugin"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-plugin",
 ]
 
 [[package]]
 name = "oxiguitar-testgen"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-display",
  "oxiguitar-host",
@@ -3418,7 +3430,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-tools"
-version = "0.26.2"
+version = "0.27.0"
 dependencies = [
  "oxiguitar-model",
  "oxiguitar-plugin-test",

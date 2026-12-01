@@ -130,12 +130,12 @@ fn the_test_plugin_passes_the_contract() {
     let report = oxiguitar_plugin_test::check(test_oxp());
     assert!(report.ok(), "failed: {:#?}", report.failed);
     // 12 for formats and services; its .slint file compiling and its 7 views'
-    // components and showing them; 3 kinds of event; 5 tools; 2 instruments, 4 real-time checks each, and an effect
+    // components and showing them; 3 kinds of event; 6 tools; 2 instruments, 4 real-time checks each, and an effect
     // with those and its 3 checks of an update; the exporter's 3 checks; its
     // drawing and its playing of a track.
     assert_eq!(
         report.passed.len(),
-        12 + 1 + 7 * 2 + 3 + 5 + 4 * 2 + 4 + 3 + 3 + 1 + 1,
+        12 + 1 + 7 * 2 + 3 + 6 + 4 * 2 + 4 + 3 + 3 + 1 + 1,
         "{:#?}",
         report.passed
     );
@@ -827,6 +827,8 @@ fn disabled_plugins_hear_no_events_and_add_no_views() {
 #[derive(Default)]
 struct Editor {
     score: Mutex<Option<(u64, oxiguitar_host::api::score::Score)>>,
+    /// Plugins' settings of tracks, by plugin and track.
+    tracks: Mutex<std::collections::BTreeMap<(String, usize), String>>,
     applied: Mutex<Vec<(String, u64, String, String)>>,
     said: Mutex<Vec<String>>,
 }
@@ -857,6 +859,84 @@ impl Core for Editor {
             .push((plugin.to_owned(), revision, name, score.info.title));
         Ok(())
     }
+
+    fn track_settings(&self, plugin: &str, track: usize) -> Result<String, String> {
+        let tracks = self
+            .score
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or(0, |(_, s)| s.tracks.len());
+        if track >= tracks {
+            return Err(format!("there is no track {track}"));
+        }
+        let kept = self.tracks.lock().unwrap();
+        Ok(kept
+            .get(&(plugin.to_owned(), track))
+            .cloned()
+            .unwrap_or_else(|| "{}".into()))
+    }
+
+    fn set_track_settings_of(
+        &self,
+        plugin: &str,
+        track: usize,
+        settings: String,
+    ) -> Result<(), String> {
+        self.track_settings(plugin, track)?;
+        self.tracks
+            .lock()
+            .unwrap()
+            .insert((plugin.to_owned(), track), settings);
+        Ok(())
+    }
+}
+
+/// A hidden tool (interface 3.2) is listed and runs with options, is in no
+/// menu, and reads and sets its plugin's settings of any track.
+#[test]
+fn hidden_tools_run_with_options_and_set_any_tracks_settings() {
+    use oxiguitar_host::api::score::{Score, Track};
+    let dir = folder("hidden", &["test.oxp"]);
+    let core = Arc::new(Editor::default());
+    let plugins = Plugins::discover(
+        std::slice::from_ref(&dir),
+        SharedSettings::default(),
+        "x11",
+        core.clone(),
+    );
+    let tools = plugins.tools();
+    let tag = *tools.iter().find(|t| t.spec.id == "tag-track").unwrap();
+    assert!(tag.spec.hidden);
+    assert!(
+        plugins
+            .menu_tools()
+            .iter()
+            .all(|(_, t)| t.spec.id != "tag-track")
+    );
+    assert!(
+        plugins
+            .palette_tools()
+            .iter()
+            .all(|t| t.spec.id != "tag-track")
+    );
+    let score = Score {
+        tracks: vec![Track::default(), Track::default()],
+        ..Score::default()
+    };
+    *core.score.lock().unwrap() = Some((1, score));
+    let run = |track: u32| plugins.run_tool(tag, Some(format!(r#"{{"track": {track}}}"#)));
+    assert_eq!(run(1).unwrap(), "Track 1 is tagged 1.");
+    assert_eq!(run(1).unwrap(), "Track 1 is tagged 2.");
+    assert_eq!(
+        core.tracks
+            .lock()
+            .unwrap()
+            .get(&("oxiguitar.test".to_owned(), 1))
+            .map(String::as_str),
+        Some(r#"{"tag":2}"#)
+    );
+    assert!(run(5).is_err());
 }
 
 #[test]
@@ -875,7 +955,7 @@ fn tools_edit_the_score_and_plugins_hear_the_selection() {
     // The test plugin's tool, from its manifest; the second plugin has
     // none.
     let tools = plugins.tools();
-    assert_eq!(tools.len(), 5);
+    assert_eq!(tools.len(), 6);
     assert_eq!(tools[0].spec.name, "Mark the Title");
     assert_eq!(
         plugins.run_tool(tools[0], None).unwrap(),

@@ -416,6 +416,54 @@ fn tools_are_listed() {
 }
 
 #[test]
+fn the_cores_automation_tools_are_listed_with_their_options() {
+    let out = cli().arg("tools").output().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    for tool in ["palette", "song", "track", "bar", "beat", "note"] {
+        assert!(text.lines().any(|l| l.starts_with(tool)), "{tool}: {text}");
+    }
+    assert!(text.contains("options: {"), "{text}");
+}
+
+#[test]
+fn run_puts_a_palette_item_where_its_options_say() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("run");
+    std::fs::create_dir_all(&dir).unwrap();
+    let out_file = dir.join("muted.gp");
+    let out = cli()
+        .arg("run")
+        .arg(fixture("oxiguitar-test-song.gp"))
+        .arg(&out_file)
+        .arg("palette")
+        .arg(r#"{"item": "palm-mute", "where": {"track": 1, "bars": [1, 2]}}"#)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{text}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        text.contains("Palm Mute") && text.contains("change"),
+        "{text}"
+    );
+    assert!(out_file.exists());
+    // A mistake is a sentence on stderr, and nothing is written.
+    let out = cli()
+        .arg("run")
+        .arg(fixture("oxiguitar-test-song.gp"))
+        .arg(dir.join("never.gp"))
+        .arg("palette")
+        .arg(r#"{"item": "palm-mute", "where": {"track": "Nobody"}}"#)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no track is named"));
+    assert!(!dir.join("never.gp").exists());
+}
+
+#[test]
 fn events_prints_the_score_as_it_plays() {
     let out = cli()
         .arg("events")

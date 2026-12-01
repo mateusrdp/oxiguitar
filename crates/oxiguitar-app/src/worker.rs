@@ -82,6 +82,14 @@ pub(crate) enum Request {
     /// change the user can undo, named `name`. `reply`, when there is one,
     /// hears whether it was made (the plugin then reads the score as
     /// changed).
+    /// One of the core's automation tools run for a plugin, at the caret
+    /// and selection the window had: one change the user can undo.
+    /// `reply` hears its report, or why it didn't run.
+    Automate {
+        job: oxiguitar_automation::Job,
+        at: oxiguitar_automation::At,
+        reply: Sender<Result<String, String>>,
+    },
     PluginEdit {
         plugin: String,
         revision: u64,
@@ -367,6 +375,7 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
                 Request::Stop => true,
                 Request::Tiles { .. } => tiles,
                 Request::PluginEdit { .. }
+                | Request::Automate { .. }
                 | Request::PluginTool(..)
                 | Request::RunPluginTool { .. }
                 | Request::DrawingClicked { .. } => true,
@@ -388,6 +397,7 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
             | Request::Undo
             | Request::Redo
             | Request::PluginEdit { .. }
+            | Request::Automate { .. }
             | Request::DrawingClicked { .. } => true,
             // A tool that says it doesn't edit the score, such as one opening
             // a plugin's settings, runs while it plays.
@@ -414,7 +424,7 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
         if edits && !settings_only && st.open.playing() {
             let playing = "the score is playing: it can be changed once it is paused or stopped";
             match &request {
-                Request::RunPluginTool { reply, .. } => {
+                Request::RunPluginTool { reply, .. } | Request::Automate { reply, .. } => {
                     let _ = reply.send(Err(playing.to_owned()));
                 }
                 Request::PluginEdit {
@@ -599,6 +609,29 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
                     engrave(&mut st, sink);
                 }
                 answer(Ok(()));
+            }
+            Request::Automate { job, at, reply } => {
+                let Some(doc) = st.doc.as_mut() else {
+                    let _ = reply.send(Err("no score is open".to_owned()));
+                    continue;
+                };
+                let done = match job.run(&doc.score, at) {
+                    Ok(done) => done,
+                    Err(why) => {
+                        let _ = reply.send(Err(why));
+                        continue;
+                    }
+                };
+                if let Some(score) = done.score {
+                    doc.apply_change(&done.label, score);
+                    sink(Event::Tools(doc.tools()));
+                    if changed_score(&mut st, Some(done.caret), false, false, sink) {
+                        st.stale = true;
+                    } else {
+                        engrave(&mut st, sink);
+                    }
+                }
+                let _ = reply.send(Ok(done.report));
             }
             Request::PluginTool(plugin, tool) => {
                 let tools = st.plugins.tools();
@@ -1576,6 +1609,47 @@ mod tests {
                 break;
             }
         }
+    }
+
+    #[test]
+    fn an_automation_tool_is_one_change_and_answers_with_its_report() {
+        let (tx, rx) = channel();
+        let worker = Worker::start(
+            crate::test_plugins().clone(),
+            OpenScore::default(),
+            move |e| {
+                let _ = tx.send(e);
+            },
+        );
+        worker.send(Request::New);
+        let score = loop {
+            if let Event::Opened { score, .. } = next(&rx) {
+                break score;
+            }
+        };
+        let at = oxiguitar_automation::At::start(&score).unwrap();
+        let run = |options: &str| {
+            let oxiguitar_automation::Run::Job(job) =
+                oxiguitar_automation::parse("track", Some(options)).unwrap()
+            else {
+                unreachable!()
+            };
+            let (reply, answer) = channel();
+            worker.send(Request::Automate { job, at, reply });
+            answer.recv().unwrap()
+        };
+        let report = run(r#"{"action": "add", "name": "Bass", "program": 33}"#).unwrap();
+        assert!(report.contains("change"), "{report}");
+        loop {
+            if let Event::Changed { score, edit, .. } = next(&rx) {
+                assert_eq!(edit.undo.as_deref(), Some("Add Track"));
+                assert_eq!(score.tracks[1].name, "Bass");
+                assert_eq!(score.tracks[1].instrument.midi_program, 33);
+                break;
+            }
+        }
+        let why = run(r#"{"track": "Drums", "mute": true}"#).unwrap_err();
+        assert!(why.contains("no track is named"), "{why}");
     }
 
     #[test]
