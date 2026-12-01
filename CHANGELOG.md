@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-01
+
 ### Fixed
 
 - **The toolbar is back on the left** (#368): only the Player row is centred.
