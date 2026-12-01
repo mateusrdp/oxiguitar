@@ -1,0 +1,19 @@
+[package]
+name = "oxiguitar-automation"
+description = "OxiGuitar's automation: the core's features as tools that other plugins and the command line run with options (JSON), described by JSON Schemas. Optional: nothing here runs unless asked."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+oxiguitar-model.workspace = true
+oxiguitar-edit.workspace = true
+oxiguitar-tools.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

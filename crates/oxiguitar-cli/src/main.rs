@@ -11,6 +11,7 @@ mod info;
 mod play;
 mod plugins;
 mod render;
+mod run;
 mod specimen;
 mod tools;
 
@@ -69,7 +70,17 @@ Commands:
                              whole song or some bars, at 25 to 200 %
                              speed, with the metronome, every track with
                              its sound, amp and mixer settings
-  tools                      List the tools (the app's Tools menu)
+  tools                      List the tools: the app's Tools menu, the
+                             core's automation tools with their options
+                             (JSON Schema), and the plugins'
+  run <file> <new file> <tool> [<options>]
+                             Run one of the core's automation tools (as
+                             `tools` lists them) on the score with its
+                             options in JSON, from the start of the first
+                             track, and write the result as convert does:
+                             run song.gp out.gp palette
+                             '{\"item\": \"palm-mute\", \"where\":
+                             {\"track\": \"Rhythm\", \"strings\": [6]}}'
   specimen [--png FILE] [--pdf FILE] [--scale N] [--dark]
                              Draw the render spike's test page into a PNG
                              (N pixels per point, default 2) and/or a PDF
@@ -95,6 +106,7 @@ fn main() -> ExitCode {
         Some("play") => play::run(rest),
         Some("export") => export::run(rest),
         Some("tools") => tools::list(),
+        Some("run") => run::run(rest),
         Some("version" | "--version" | "-V") => {
             println!("oxiguitar-cli {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
