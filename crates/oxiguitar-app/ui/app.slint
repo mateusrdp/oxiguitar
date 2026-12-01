@@ -2062,12 +2062,12 @@ export component AppWindow inherits Window {
             if root.toolbar-shown : Rectangle {
                 height: 36px;
                 background: Palette.alternate-background;
-                // Centred, for a balanced window (#368).
+                // On the left: only the Player row is centred (#368).
                 HorizontalLayout {
                     padding-left: 6px;
                     padding-right: 6px;
                     spacing: 4px;
-                    alignment: center;
+                    alignment: start;
                     for section[s] in root.toolbar : HorizontalLayout {
                         spacing: 2px;
                         padding-top: 4px;
