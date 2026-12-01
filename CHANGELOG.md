@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-01
+
 ### Added
 
 - **Automation: every editing feature as a tool other plugins and the command line run** (oxiguitar-ai#26). New core tools `palette` (any palette item, put on or taken off exactly where asked: "palm-mute every open low E of the Rhythm track"), `song`, `track`, `bar`, `beat` and `note`, beside Transpose, Find Fingering, Fit Bars and Harmonize. Each runs the editor's own commands as one change Undo takes back, works on the caret and selection or on the tracks (by number or by name), bars, beats, voices, strings, frets and pitches its options name, and is described by a JSON Schema. Optional: nothing runs unless a plugin or the command line asks. `oxiguitar-cli tools` lists them with their schemas and `oxiguitar-cli run` runs one on a file.
