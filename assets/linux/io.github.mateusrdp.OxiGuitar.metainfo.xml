@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.26.1" date="2026-12-01" type="development">
+      <description>
+        <p>The score text (#367): View → Settings… → Viewer lists the Song tab's fields and the section names. A tickbox shows or hides each on the page (Notices and Instructions, new on the page, start hidden), and each has its own font (any installed font, or the bundled Noto Sans, which now comes in bold, ...</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v0.26.1</url>
+    </release>
     <release version="0.26.0" date="2026-11-30" type="development">
       <description>
         <p>Plugin interface 3.1: how a note is struck (#364; the SDK crates are at 3.1.0). Instruments hear each note's stroke direction, right-hand finger, and whether the stroke kept its direction on a ringing string (restrike) or onto another string (glide), as new bits of a note's flags. The timeline sets ...</p>
