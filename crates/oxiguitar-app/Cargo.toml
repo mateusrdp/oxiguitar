@@ -83,6 +83,12 @@ i-slint-core = { version = "=1.19.0", default-features = false }
 # (pure Rust, no GTK), the native dialogs on Windows and macOS. Its
 # `wayland` feature comes with the Wayland build.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# The installed fonts the page's text can use (#367): their families and
+# files, found without loading them. On Slint's own version (its SVG support
+# brings it); `fs` and `fontconfig` list the system's fonts (fontconfig's
+# configuration read in pure Rust, so the Flatpak's host fonts are found),
+# no `memmap`: a face is read only when the page uses it.
+fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "fontconfig"] }
 
 [dev-dependencies]
 # The speed budget's 300-bar, 8-track score (src/speed.rs).

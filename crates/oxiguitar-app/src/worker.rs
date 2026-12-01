@@ -118,6 +118,10 @@ pub(crate) enum Request {
         y: f32,
         double: bool,
     },
+    /// The font families the page's text can be set in, for the Settings
+    /// dialog: answered with [`Event::FontFamilies`]. Listing the system's
+    /// fonts takes a moment the first time, so it is done here.
+    FontFamilies,
     /// End the worker.
     Stop,
 }
@@ -201,6 +205,8 @@ pub(crate) enum Event {
     Report(String),
     /// An edit was refused: the sound runs (no editing while playing).
     Refused,
+    /// The font families the page's text can be set in, sorted.
+    FontFamilies(Vec<String>),
 }
 
 impl std::fmt::Debug for Event {
@@ -223,6 +229,7 @@ impl std::fmt::Debug for Event {
             Event::Saved { name, .. } => write!(f, "Saved({name:?})"),
             Event::SaveFailed => write!(f, "SaveFailed"),
             Event::Refused => write!(f, "Refused"),
+            Event::FontFamilies(families) => write!(f, "FontFamilies({})", families.len()),
         }
     }
 }
@@ -356,7 +363,7 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
                 | Request::Edit { .. }
                 | Request::Undo
                 | Request::Redo => true,
-                Request::Selection(..) => false,
+                Request::Selection(..) | Request::FontFamilies => false,
                 Request::Stop => true,
                 Request::Tiles { .. } => tiles,
                 Request::PluginEdit { .. }
@@ -427,6 +434,7 @@ fn run(rx: &Receiver<Request>, plugins: Plugins, open_score: OpenScore, sink: &d
                 let doc = Document::untitled(&st.plugins);
                 opened(&mut st, doc, None, sink);
             }
+            Request::FontFamilies => sink(Event::FontFamilies(st.engraver.font_families())),
             Request::Engrave(settings) => {
                 st.settings = settings;
                 if !superseded(&pending, false) {

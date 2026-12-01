@@ -19,6 +19,9 @@ use oxiguitar_layout::{Engraved, Hits, Layout, Notation, Options, Paper, engrave
 use oxiguitar_model::{Mix, Score};
 use oxiguitar_tools::Availability;
 
+use crate::faces::Faces;
+use crate::page_text::PageTextPrefs;
+
 /// How the score is shown: what the View menu and the track list set.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Settings {
@@ -38,6 +41,8 @@ pub(crate) struct Settings {
     /// Design Mode: each system shows how many bars it holds (never in a
     /// PDF).
     pub(crate) design: bool,
+    /// How the score's own text is drawn: View → Settings → Viewer.
+    pub(crate) page_text: PageTextPrefs,
 }
 
 impl Default for Settings {
@@ -51,6 +56,7 @@ impl Default for Settings {
             notation: BTreeMap::new(),
             active_voice: Some(0),
             design: false,
+            page_text: PageTextPrefs::default(),
         }
     }
 }
@@ -980,10 +986,12 @@ impl Document {
     }
 }
 
-/// What the engraver and renderer need, loaded once.
+/// What the engraver and renderer need, loaded once; the faces of the
+/// page's text follow the settings.
 pub(crate) struct Engraver {
     pub(crate) fonts: FontSet,
     pub(crate) meta: Metadata,
+    faces: Faces,
 }
 
 impl Engraver {
@@ -992,13 +1000,19 @@ impl Engraver {
         Ok(Engraver {
             fonts: FontSet::bundled(),
             meta,
+            faces: Faces::default(),
         })
+    }
+
+    /// Every font family the page's text can be set in.
+    pub(crate) fn font_families(&mut self) -> Vec<String> {
+        self.faces.families()
     }
 
     /// Engraves the score as the settings say, with `marked` bars laid in
     /// red, and the map of where everything is drawn.
     pub(crate) fn engrave(
-        &self,
+        &mut self,
         score: &Score,
         settings: &Settings,
         marked: BTreeSet<(usize, usize, usize)>,
@@ -1009,6 +1023,7 @@ impl Engraver {
             marked,
             bar_colour_global,
             drawings,
+            page_text: self.faces.page_text(&mut self.fonts, &settings.page_text),
             ..settings.options()
         };
         engrave(score, &self.fonts, &self.meta, &options)
@@ -1017,7 +1032,7 @@ impl Engraver {
     /// The PDF of the shown tracks: always the Page layout on the chosen
     /// paper, light page (EXP-1). Returns the bytes and the page count.
     pub(crate) fn pdf(
-        &self,
+        &mut self,
         doc: &Document,
         settings: &Settings,
         drawings: oxiguitar_layout::Drawings,
@@ -1066,7 +1081,7 @@ mod tests {
         let doc = open(&fixture("gp")).unwrap();
         assert!(!doc.tracks().is_empty());
         assert_eq!(doc.pdf_name(), "oxiguitar-test-song.pdf");
-        let e = Engraver::new().unwrap();
+        let mut e = Engraver::new().unwrap();
         for layout in Layout::ALL {
             let s = Settings {
                 layout,

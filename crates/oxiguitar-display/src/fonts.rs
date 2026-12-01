@@ -7,10 +7,12 @@
 //! the faces read here are the ones the PDF writer embeds; Slint has its
 //! own, newer skrifa for its own text (Cargo.toml says more).
 //!
-//! OxiGuitar bundles two fonts, both under the SIL Open Font License 1.1 (see
-//! `assets/fonts/`): Bravura, the reference SMuFL music font, and Noto Sans for
-//! text and tab numbers. Every backend draws from the same font bytes, so the
-//! screen and the PDF show the same glyph outlines.
+//! OxiGuitar bundles two families, both under the SIL Open Font License 1.1
+//! (see `assets/fonts/`): Bravura, the reference SMuFL music font, and Noto
+//! Sans for text and tab numbers, in its four styles so the page's text can be
+//! bold or italic on any system (#367). Every backend draws from the same font
+//! bytes, so the screen and the PDF show the same glyph outlines; a font the
+//! app adds (an installed one) is drawn the same way.
 //!
 //! [`FontSet::place_text`] maps characters straight to glyphs and adds up their
 //! advances. That is enough for tab numbers, titles and Latin text. Kerning,
@@ -35,6 +37,29 @@ pub static BRAVURA_METADATA: &str = include_str!("../../../assets/fonts/bravura/
 pub static NOTO_SANS_REGULAR: &[u8] =
     include_bytes!("../../../assets/fonts/noto-sans/NotoSans-Regular.ttf");
 
+/// Noto Sans Bold (OFL-1.1), for page text set in bold. The window's own
+/// interface embeds the same file.
+pub static NOTO_SANS_BOLD: &[u8] =
+    include_bytes!("../../../assets/fonts/noto-sans/NotoSans-Bold.ttf");
+
+/// Noto Sans Italic (OFL-1.1), for page text set in italics.
+pub static NOTO_SANS_ITALIC: &[u8] =
+    include_bytes!("../../../assets/fonts/noto-sans/NotoSans-Italic.ttf");
+
+/// Noto Sans Bold Italic (OFL-1.1).
+pub static NOTO_SANS_BOLD_ITALIC: &[u8] =
+    include_bytes!("../../../assets/fonts/noto-sans/NotoSans-BoldItalic.ttf");
+
+/// Noto Sans's bundled bytes for a style: regular, bold, italic or both.
+pub fn noto_sans(bold: bool, italic: bool) -> &'static [u8] {
+    match (bold, italic) {
+        (false, false) => NOTO_SANS_REGULAR,
+        (true, false) => NOTO_SANS_BOLD,
+        (false, true) => NOTO_SANS_ITALIC,
+        (true, true) => NOTO_SANS_BOLD_ITALIC,
+    }
+}
+
 /// Index of a font in a [`FontSet`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FontId(pub u8);
@@ -44,6 +69,8 @@ pub struct FontId(pub u8);
 pub struct FontData {
     name: String,
     bytes: Arc<Vec<u8>>,
+    /// The face's index in a font collection (`.ttc`); 0 for a single font.
+    index: u32,
     units_per_em: u16,
 }
 
@@ -58,6 +85,11 @@ impl FontData {
         &self.bytes
     }
 
+    /// The face's index in its file: 0 unless the file is a collection.
+    pub fn index(&self) -> u32 {
+        self.index
+    }
+
     /// Font units per em, from the font's `head` table.
     pub fn units_per_em(&self) -> u16 {
         self.units_per_em
@@ -66,7 +98,8 @@ impl FontData {
     /// A parsed view of the font.
     pub fn font_ref(&self) -> FontRef<'_> {
         // Checked in `FontSet::add`; a font that parsed once parses again.
-        FontRef::new(&self.bytes).unwrap_or_else(|_| unreachable!("font was validated when added"))
+        FontRef::from_index(&self.bytes, self.index)
+            .unwrap_or_else(|_| unreachable!("font was validated when added"))
     }
 }
 
@@ -118,16 +151,30 @@ impl FontSet {
 
     /// Add a font file and return its id.
     pub fn add(&mut self, name: &str, bytes: Vec<u8>) -> Result<FontId, FontError> {
+        self.add_face(name, Arc::new(bytes), 0)
+    }
+
+    /// Add face `index` of a font file (a collection holds several) and
+    /// return its id. The bytes are shared, so faces of one file loaded
+    /// separately cost one copy each only if their callers made one.
+    pub fn add_face(
+        &mut self,
+        name: &str,
+        bytes: Arc<Vec<u8>>,
+        index: u32,
+    ) -> Result<FontId, FontError> {
         let id = u8::try_from(self.fonts.len()).map_err(|_| FontError::TooMany)?;
         let units_per_em = {
-            let font = FontRef::new(&bytes).map_err(|_| FontError::Unreadable(name.to_owned()))?;
+            let font = FontRef::from_index(&bytes, index)
+                .map_err(|_| FontError::Unreadable(name.to_owned()))?;
             font.head()
                 .map(|h| h.units_per_em())
                 .map_err(|_| FontError::Unreadable(name.to_owned()))?
         };
         self.fonts.push(FontData {
             name: name.to_owned(),
-            bytes: Arc::new(bytes),
+            bytes,
+            index,
             units_per_em,
         });
         Ok(FontId(id))
@@ -212,6 +259,22 @@ impl FontSet {
             (m.ascent, -m.descent)
         });
         (edges, ascent, descent)
+    }
+
+    /// Where an underline goes under text at `size`: its top's distance
+    /// below the baseline and its thickness, both in points, as the font's
+    /// `post` table says; a twentieth of the size under it, as thick, when
+    /// the font says nothing.
+    pub fn underline(&self, font: FontId, size: f32) -> (f32, f32) {
+        let fallback = (size / 10.0, size / 20.0);
+        let Some(f) = self.get(font) else {
+            return fallback;
+        };
+        f.font_ref()
+            .metrics(Size::new(size), LocationRef::default())
+            .underline
+            .filter(|d| d.thickness > 0.0)
+            .map_or(fallback, |d| (-d.offset, d.thickness))
     }
 
     /// A run of `text` starting at `origin`.
@@ -303,6 +366,32 @@ mod tests {
         assert_eq!(g.len(), 2);
         assert!(g[1].x > 0.0 && (g[1].x - g[0].advance).abs() < 1e-4);
         assert_eq!(g[1].cluster, 1);
+    }
+
+    #[test]
+    fn noto_sans_comes_in_four_styles_each_with_an_underline() {
+        let mut set = FontSet::new();
+        for (bold, italic) in [(false, false), (true, false), (false, true), (true, true)] {
+            let id = set
+                .add_face("Noto Sans", Arc::new(noto_sans(bold, italic).to_vec()), 0)
+                .unwrap();
+            assert_ne!(set.glyph_for(id, 'A'), 0);
+            let (below, thickness) = set.underline(id, 20.0);
+            assert!(below > 0.0 && below < 10.0, "under the baseline: {below}");
+            assert!(thickness > 0.0 && thickness < 4.0);
+        }
+        let regular = set.text_width(FontId(0), 20.0, "Title");
+        let bold = set.text_width(FontId(1), 20.0, "Title");
+        assert!(bold > regular, "bold is wider");
+    }
+
+    #[test]
+    fn a_face_past_the_files_last_is_unreadable() {
+        let mut set = FontSet::new();
+        assert!(matches!(
+            set.add_face("Noto Sans", Arc::new(NOTO_SANS_REGULAR.to_vec()), 3),
+            Err(FontError::Unreadable(_))
+        ));
     }
 
     #[test]

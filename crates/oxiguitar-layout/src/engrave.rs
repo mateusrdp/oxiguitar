@@ -30,6 +30,7 @@ use crate::rhythm::beam_count;
 use crate::system::{
     Plans, SystemSpec, TAB_GAP, View, bar_prefix, bar_suffix, track_name_size, track_names,
 };
+use crate::text::{Align, PageField, STANDARD_STAFF_SPACE, TextStyle};
 
 /// Length of rhythm stems below a tab staff, in staff spaces from its
 /// bottom line.
@@ -184,6 +185,12 @@ fn step_y(top: f32, sp: f32, step: i32) -> f32 {
     top + 4.0 * sp - step as f32 * sp / 2.0
 }
 
+/// How much the section names' size, given at the standard staff, is scaled
+/// for a staff space of `sp` points.
+fn section_scale(sp: f32) -> f32 {
+    sp / STANDARD_STAFF_SPACE
+}
+
 /// Draws one system.
 pub(crate) fn system(
     score: &Score,
@@ -228,7 +235,11 @@ pub(crate) fn system(
         .iter()
         .any(|mb| mb.alternate_endings != 0 || mb.repeat_end.is_some_and(|n| n > 2));
     let has_tempo = spec.first == 0 || mbs.iter().any(|mb| !mb.tempo_changes.is_empty());
-    let has_marker = mbs.iter().any(|mb| mb.marker.is_some());
+    let sections = p.page_text.get(PageField::Sections);
+    let has_marker = sections.shown && mbs.iter().any(|mb| mb.marker.is_some());
+    // The sections' lane: the names' size and 1.4 staff spaces (3.6 at the
+    // standard size).
+    let marker_height = sections.size * section_scale(sp) + 1.4 * sp;
     let has_direction = mbs.iter().any(|mb| !mb.directions.is_empty());
     let mut bands = Vec::new();
     let mut cursor = 0.0;
@@ -309,7 +320,7 @@ pub(crate) fn system(
         let text = line(text, 2.4 * sp);
         let direction = line(first && has_direction, 3.2 * sp);
         let tempo = line(first && has_tempo, 3.2 * sp);
-        let marker = line(first && has_marker, 3.6 * sp);
+        let marker = line(first && has_marker, marker_height);
         let top = cursor + stack;
         let up = |o: Option<f32>| o.map(|d| top - d);
         let lines = Lines {
@@ -2144,11 +2155,36 @@ impl Ctx<'_> {
             return;
         };
         if let (Some(m), Some(base)) = (&mb.marker, lines.marker) {
-            let size = 2.2 * sp;
-            let mut x = bx.start + 0.2 * sp;
+            let style = p.page_text.get(PageField::Sections);
+            let scale = section_scale(sp);
+            let size = style.size * scale;
+            let paint = style.paint(paint);
+            // The letter's box and the name, as one piece placed in the bar
+            // by the style's alignment; only the name is underlined.
+            let pad = 0.35 * sp;
+            let letter_w = p.styled_width(&m.letter, style, scale);
+            let boxed = if m.letter.is_empty() {
+                0.0
+            } else {
+                letter_w + 2.0 * pad + 0.5 * sp
+            };
+            let whole = boxed + p.styled_width(&m.text, style, scale);
+            let (left, right) = (bx.start + 0.2 * sp, bx.end - 0.2 * sp);
+            let mut x = match style.align {
+                Align::Left => left,
+                Align::Centre => (left + right - whole) / 2.0,
+                Align::Right => right - whole,
+            }
+            .max(left);
+            // Each part drawn from where it starts; `paint` is already the
+            // style's colour or the bar's.
+            let piece = TextStyle {
+                align: Align::Left,
+                ..*style
+            };
+            let at = |x: f32| (x, f32::INFINITY);
             if !m.letter.is_empty() {
-                let w = p.text_width(&m.letter, size);
-                let pad = 0.35 * sp;
+                let w = letter_w;
                 let rect = Rect::new(
                     x,
                     base - 0.75 * size - pad,
@@ -2162,11 +2198,15 @@ impl Ctx<'_> {
                     .line_to(rect.x, rect.bottom())
                     .close();
                 list.stroke(path, 0.12 * sp, paint);
-                p.text(list, &m.letter, size, x + pad, base, paint);
+                let letter = TextStyle {
+                    underline: false,
+                    ..piece
+                };
+                p.styled(list, &m.letter, &letter, at(x + pad), base, (scale, paint));
                 x = rect.right() + 0.5 * sp;
             }
             if !m.text.is_empty() {
-                p.text(list, &m.text, size, x, base, paint);
+                p.styled(list, &m.text, &piece, at(x), base, (scale, paint));
             }
         }
         if let Some(base) = lines.direction {

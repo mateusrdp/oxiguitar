@@ -49,11 +49,13 @@ mod drawings;
 mod editing;
 mod effect_form;
 mod engraving;
+mod faces;
 mod footer;
 mod icons;
 mod inspector;
 mod links;
 mod manager;
+mod page_text;
 mod palette;
 mod player;
 mod playing;
@@ -78,6 +80,7 @@ mod manager_view;
 mod page;
 mod palette_view;
 mod plugin_view;
+mod settings_view;
 mod tool_dialogs;
 mod track_form;
 mod track_sections;
@@ -223,6 +226,9 @@ struct App {
     /// read at start), and the View settings last written to it.
     stored: oxiguitar_host::SharedSettings,
     prefs: ViewPrefs,
+    /// The installed font families, once the worker has listed them for
+    /// the Settings dialog.
+    font_families: Vec<String>,
     /// Whether the interface is dark now: the user's choice, or the
     /// desktop's while following it. The other windows take this.
     dark_interface: bool,
@@ -501,6 +507,7 @@ fn main() -> Result<(), slint::PlatformError> {
         footer: Footer::default(),
         stored: oxiguitar_host::SharedSettings::default(),
         prefs: ViewPrefs::default(),
+        font_families: Vec::new(),
         dark_interface: false,
         drop_pending: false,
         plugins: startup.plugins.clone(),
@@ -696,6 +703,8 @@ fn main() -> Result<(), slint::PlatformError> {
         s.player.set_count_in(prefs.count_in);
         s.player.set_metronome(prefs.metronome);
     }
+    // The score's text as the Settings dialog left it.
+    settings_view::init(&app, &ui);
     // Establish the scrollable area dimensions for the restored zoom.
     set_content_size(&app, &ui);
     settings_changed(&app);
@@ -1638,6 +1647,7 @@ fn handle(app: &Shared, event: Event) {
             drop_old_tiles_when_covered(&s);
         }
         Event::Tools(tools) => set_tools(&ui, &tool_rows(&tools)),
+        Event::FontFamilies(families) => settings_view::families(app, families),
         Event::Message(level, text) => message(app, level, text),
         Event::Report(text) => {
             app.borrow_mut().footer.push_report(text);

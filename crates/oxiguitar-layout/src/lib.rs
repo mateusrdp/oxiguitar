@@ -28,6 +28,7 @@ use oxiguitar_model::{Score, Track};
 pub use drawing::{Anchor, Drawing, Drawings, DrawnAt, Run, Shape};
 pub use hits::{BarHits, BeatHit, DrawnHit, DrawnSpot, Found, Hits, Spot, StaffHits, SystemHits};
 pub use pitch::pitch_at_step;
+pub use text::{Align, PageField, PageText, STANDARD_STAFF_SPACE, TextStyle};
 
 mod draw;
 mod drawing;
@@ -41,6 +42,7 @@ mod pitch;
 mod plan;
 mod rhythm;
 mod system;
+mod text;
 
 /// How staves are laid out (VIEW-3), as in Guitar Pro. The names follow
 /// Guitar Pro 6 and 7; Guitar Pro 8 calls them Page - Vertical, Screen -
@@ -182,6 +184,9 @@ pub struct Options {
     /// What plugins draw at bars and beats, in staff spaces: drawn in a lane
     /// of their own above the staff.
     pub drawings: Drawings,
+    /// How the score's own text is drawn: the header's fields, the
+    /// copyright and the section names (#367).
+    pub page_text: PageText,
 }
 
 /// Which notations a track shows (VIEW-1).
@@ -249,7 +254,7 @@ impl Default for Options {
             page_width: 595.28,
             page_height: 841.89,
             margin: 42.5,
-            staff_space: 4.5,
+            staff_space: STANDARD_STAFF_SPACE,
             tracks: Vec::new(),
             header: true,
             dynamics: true,
@@ -259,6 +264,7 @@ impl Default for Options {
             design: false,
             bar_colour_global: false,
             drawings: Drawings::new(),
+            page_text: PageText::default(),
         }
     }
 }
@@ -292,7 +298,12 @@ pub fn engrave(score: &Score, fonts: &FontSet, meta: &Metadata, options: &Option
     // smaller staff, so every system fits on a page. Only pages need this.
     let mut attempts = 0;
     loop {
-        let painter = draw::Painter { fonts, meta, sp };
+        let painter = draw::Painter {
+            fonts,
+            meta,
+            sp,
+            page_text: &options.page_text,
+        };
         // The Horizontal layout has no line width: every bar goes on one
         // line at its natural width.
         let width = match layout {
