@@ -75,6 +75,7 @@ pub const MAGIC: &str = "OXGTEST\n";
 pub struct TestPlugin {
     host: Host,
     mark: Mark,
+    tag_track: TagTrack,
     link: LinkTool,
     stamp: Stamp,
     ask_tool: AskTool,
@@ -466,6 +467,33 @@ impl Tool for Mark {
     }
 }
 
+/// The hidden tool `tag-track` (interface 3.2): counts up `tag` in this
+/// plugin's settings of the track its options name, any track, through the
+/// host's track settings.
+#[derive(Debug)]
+struct TagTrack {
+    host: Host,
+}
+
+impl Tool for TagTrack {
+    fn run(&self, options: Option<&serde_json::Value>) -> Result<String, Error> {
+        let track = options
+            .and_then(|o| o.get("track"))
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|t| u32::try_from(t).ok())
+            .ok_or_else(|| Error::new(ErrorKind::Invalid, "the option track is a number"))?;
+        let mut settings = self.host.track_settings(track)?;
+        let tag = settings
+            .get("tag")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0)
+            + 1;
+        settings.insert("tag".into(), tag.into());
+        self.host.set_track_settings_of(track, &settings)?;
+        Ok(format!("Track {track} is tagged {tag}."))
+    }
+}
+
 /// This plugin's id, under which it keeps its data on beats.
 pub const ID: &str = "oxiguitar.test";
 
@@ -724,6 +752,7 @@ impl Plugin for TestPlugin {
         let ui = Arc::new(TestUi::new(host.clone()));
         Ok(TestPlugin {
             mark: Mark { host: host.clone() },
+            tag_track: TagTrack { host: host.clone() },
             link: LinkTool { host: host.clone() },
             stamp: Stamp { host: host.clone() },
             ask_tool: AskTool { host: host.clone() },
@@ -762,6 +791,7 @@ impl Plugin for TestPlugin {
     fn tool(&self, id: &str) -> Option<&dyn Tool> {
         match id {
             "mark" => Some(&self.mark),
+            "tag-track" => Some(&self.tag_track),
             "link" => Some(&self.link),
             "stamp" => Some(&self.stamp),
             "ask" => Some(&self.ask_tool),

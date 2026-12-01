@@ -7,7 +7,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 ### Added
 
 - **Automation: every editing feature as a tool other plugins and the command line run** (oxiguitar-ai#26). New core tools `palette` (any palette item, put on or taken off exactly where asked: "palm-mute every open low E of the Rhythm track"), `song`, `track`, `bar`, `beat` and `note`, beside Transpose, Find Fingering, Fit Bars and Harmonize. Each runs the editor's own commands as one change Undo takes back, works on the caret and selection or on the tracks (by number or by name), bars, beats, voices, strings, frets and pitches its options name, and is described by a JSON Schema. Optional: nothing runs unless a plugin or the command line asks. `oxiguitar-cli tools` lists them with their schemas and `oxiguitar-cli run` runs one on a file.
-- **Plugin interface 3.2: hidden tools** (oxiguitar-ai#26; the SDK crates are at 3.2.0). A plugin's tool marked `hidden` is an automation tool: other plugins and the command line run it with its options, and it shows in no menu, palette or toolbar. Plugins built for 3.0 and 3.1 load as before.
+- **Plugin interface 3.2: hidden tools** (oxiguitar-ai#26; the SDK crates are at 3.2.0). A plugin's tool marked `hidden` is an automation tool: other plugins and the command line run it with its options, and it shows in no menu, palette or toolbar. A plugin reads and sets its own settings of any track (`Host::track_settings`, `Host::set_track_settings_of`), as its Track-tab section does for the track shown, one change Undo takes back. Plugins built for 3.0 and 3.1 load as before.
 
 ## [0.26.1] - 2026-12-01
 

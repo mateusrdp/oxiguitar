@@ -1,5 +1,5 @@
 {
-  "interface": "3.0",
+  "interface": "3.2",
   "id": "oxiguitar.test",
   "name": "Test plugin",
   "version": "0.26.1",
@@ -41,7 +41,9 @@
     { "id": "link", "name": "Show a Footer Link", "description": "Shows a warning in the footer with a link to the plugin guide.", "palette": { "text": "Lnk" }, "menu": "Tools" },
     { "id": "stamp", "name": "Stamp the First Beat", "description": "Keeps the test plugin's data on the first beat with notes, which its gain then silences.", "palette": { "section": "Effects", "text": "T!" }, "menu": "Test", "shortcut": "Ctrl+Alt+J" },
     { "id": "ask", "name": "Open the Test Window", "description": "Opens the test plugin's window and shows its panel.", "palette": { "section": "Test tools", "symbol": "U+E4A0" }, "menu": "Page", "toolbar": { "text": "Ask" } },
-    { "id": "settings", "name": "Test Settings…", "description": "Opens the test plugin's settings, kept with OK and forgotten with Cancel.", "edits": false }
+    { "id": "settings", "name": "Test Settings…", "description": "Opens the test plugin's settings, kept with OK and forgotten with Cancel.", "edits": false },
+    { "id": "tag-track", "name": "Tag a Track", "description": "Counts up a tag in the test plugin's settings of any track: an automation tool, in no menu.", "hidden": true,
+      "options": { "type": "object", "properties": { "track": { "type": "integer", "minimum": 0 } }, "required": ["track"] } }
   ],
   "draws": true,
   "performs": true,

@@ -987,6 +987,27 @@ pub enum HostRequest<'a> {
     /// again whenever the plugin file changes. Answered with
     /// [`HostAnswer::OwnFiles`].
     OwnFiles,
+    /// The plugin's own settings for track `track` (from 0), as its
+    /// Track-tab section keeps them (3.2): for an automation tool that
+    /// works on any track, not only the one the Track tab shows. Answered
+    /// with [`HostAnswer::TrackSettings`]; an error when no score is open or
+    /// it has no such track.
+    TrackSettings {
+        /// The track, from 0.
+        track: u32,
+    },
+    /// The plugin's own settings for track `track` (from 0) set to
+    /// `settings` (3.2), as one change the user can undo, as its section
+    /// would set them; allowed while the song plays, as a section's change
+    /// is. Answered with [`HostAnswer::Done`] once the change is made (at
+    /// once inside a tool's run); an error when no score is open, it has no
+    /// such track, or the settings aren't a JSON object.
+    SetTrackSettingsOf {
+        /// The track, from 0.
+        track: u32,
+        /// The settings, a JSON object as text.
+        settings: String,
+    },
 }
 
 /// What [`HostRequest::PluginFiles`] answers.
@@ -1306,6 +1327,9 @@ pub enum HostAnswer<'a> {
     /// The folder a plugin's file was unpacked into, an absolute path as
     /// UTF-8 text.
     OwnFiles(String),
+    /// A track's settings for the plugin, a JSON object as text (`{}` when
+    /// it has none).
+    TrackSettings(String),
 }
 
 impl HostAnswer<'_> {
@@ -1326,6 +1350,7 @@ impl HostAnswer<'_> {
             HostAnswer::Report(r) => HostAnswer::Report(r),
             HostAnswer::PluginFiles(f) => HostAnswer::PluginFiles(f),
             HostAnswer::OwnFiles(f) => HostAnswer::OwnFiles(f),
+            HostAnswer::TrackSettings(t) => HostAnswer::TrackSettings(t),
         }
     }
 }
@@ -1668,6 +1693,14 @@ mod tests {
                 21,
             ),
             (HostRequest::OwnFiles, 22),
+            (HostRequest::TrackSettings { track: 0 }, 23),
+            (
+                HostRequest::SetTrackSettingsOf {
+                    track: 0,
+                    settings: "{}".into(),
+                },
+                24,
+            ),
         ];
         for (request, n) in host {
             assert_eq!(first(encode(&request).unwrap()), n, "{request:?}");
@@ -1685,6 +1718,7 @@ mod tests {
             (HostAnswer::Measured(TextMeasure::default()), 9),
             (HostAnswer::Report(String::new()), 11),
             (HostAnswer::OwnFiles(String::new()), 13),
+            (HostAnswer::TrackSettings(String::new()), 14),
         ];
         for (answer, n) in answers {
             assert_eq!(first(encode(&answer).unwrap()), n, "{answer:?}");

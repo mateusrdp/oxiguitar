@@ -237,6 +237,27 @@ pub trait Core: Send + Sync {
         let _ = (view, settings);
         Err("no track dialog shows this view".to_owned())
     }
+
+    /// Plugin `plugin`'s settings for track `track` of the open score, a
+    /// JSON object as text (`{}` for none). The error is a sentence for the
+    /// plugin. The default has no score.
+    fn track_settings(&self, plugin: &str, track: usize) -> Result<String, String> {
+        let _ = (plugin, track);
+        Err("no score is open".to_owned())
+    }
+
+    /// Plugin `plugin`'s settings for track `track` set to `settings` (a
+    /// JSON object as text), as one change the user can undo; answered once
+    /// made. The default has no score.
+    fn set_track_settings_of(
+        &self,
+        plugin: &str,
+        track: usize,
+        settings: String,
+    ) -> Result<(), String> {
+        let _ = (plugin, track, settings);
+        Err("no score is open".to_owned())
+    }
 }
 
 /// A core without a window: messages go nowhere, and no score is open.
@@ -2412,6 +2433,27 @@ impl Plugins {
                 self.folder_places(manifest, &name).map(HostAnswer::Folder)
             }
             HostRequest::PluginFiles => self.plugin_files().map(HostAnswer::PluginFiles),
+            HostRequest::TrackSettings { track } => self
+                .0
+                .core
+                .track_settings(&manifest.id, track as usize)
+                .map(HostAnswer::TrackSettings)
+                .map_err(|why| Error::new(ErrorKind::Failed, why)),
+            HostRequest::SetTrackSettingsOf { track, settings } => {
+                if serde_json::from_str::<serde_json::Value>(&settings).is_ok_and(|v| v.is_object())
+                {
+                    self.0
+                        .core
+                        .set_track_settings_of(&manifest.id, track as usize, settings)
+                        .map(|()| HostAnswer::Done)
+                        .map_err(|why| Error::new(ErrorKind::Failed, why))
+                } else {
+                    Err(Error::new(
+                        ErrorKind::Invalid,
+                        "a track's settings are a JSON object",
+                    ))
+                }
+            }
             HostRequest::OwnFiles => self
                 .unpacked(index)
                 .map(|dir| HostAnswer::OwnFiles(dir.to_string_lossy().into_owned()))

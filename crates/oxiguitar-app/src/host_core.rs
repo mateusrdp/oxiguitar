@@ -144,6 +144,64 @@ impl oxiguitar_host::Core for WindowCore {
         self.open.wire()
     }
 
+    fn track_settings(&self, plugin: &str, track: usize) -> Result<String, String> {
+        let score = self.open.score().ok_or("no score is open")?;
+        let t = score.tracks.get(track).ok_or_else(|| {
+            format!(
+                "there is no track {track}: the score has {}",
+                score.tracks.len()
+            )
+        })?;
+        Ok(t.plugins
+            .get(plugin)
+            .cloned()
+            .unwrap_or_else(|| "{}".to_owned()))
+    }
+
+    fn set_track_settings_of(
+        &self,
+        plugin: &str,
+        track: usize,
+        settings: String,
+    ) -> Result<(), String> {
+        let score = self.open.score().ok_or("no score is open")?;
+        let t = score.tracks.get(track).ok_or_else(|| {
+            format!(
+                "there is no track {track}: the score has {}",
+                score.tracks.len()
+            )
+        })?;
+        if t.plugins.get(plugin) == Some(&settings) {
+            return Ok(());
+        }
+        let caret =
+            oxiguitar_edit::Caret::at_start(&score, track).ok_or("the score has no bars")?;
+        // As the track's section sets them: the track's properties with
+        // the plugin's entry changed, one change the user can undo.
+        let mut to = oxiguitar_edit::TrackSettings::of(t);
+        to.plugins.insert(plugin.to_owned(), settings);
+        let before = self.open.revision();
+        self.open.send(worker::Request::Edit {
+            command: oxiguitar_edit::Command::TrackProperties(Box::new(to)),
+            caret,
+            selection: None,
+        })?;
+        // Inside a tool's run the change is made right after, as for apply.
+        if cannot_wait().is_some() {
+            return Ok(());
+        }
+        let (reply, answer) = std::sync::mpsc::channel();
+        self.open.send(worker::Request::Fence {
+            before,
+            name: String::new(),
+            reply,
+        })?;
+        answer
+            .recv()
+            .map_err(|_| "OxiGuitar is closing".to_owned())?
+            .map(|_| ())
+    }
+
     fn apply(
         &self,
         plugin: &str,
