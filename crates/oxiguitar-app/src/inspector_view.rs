@@ -154,12 +154,12 @@ pub(crate) fn sync_inspector(app: &Shared, ui: &AppWindow) {
     show_rows(app, 1, bar, ui.get_bar_fields(), |m| ui.set_bar_fields(m));
     let view = app.borrow().editing.bar_view();
     let Some(v) = view else {
-        ui.set_inspector_heading(SharedString::new());
-        ui.set_inspector_voices(ModelRc::default());
+        ui.set_bar_info_heading(SharedString::new());
+        ui.set_bar_info_voices(ModelRc::default());
         return;
     };
-    ui.set_inspector_heading(v.heading.into());
-    ui.set_inspector_caret(v.caret.into());
+    ui.set_bar_info_heading(v.heading.into());
+    ui.set_bar_info_caret(v.caret.into());
     let rows: Vec<InspectorVoice> = v
         .voices
         .into_iter()
@@ -176,7 +176,7 @@ pub(crate) fn sync_inspector(app: &Shared, ui: &AppWindow) {
             current: r.current,
         })
         .collect();
-    ui.set_inspector_voices(ModelRc::new(VecModel::from(rows)));
+    ui.set_bar_info_voices(ModelRc::new(VecModel::from(rows)));
 }
 
 /// Shows `rows` in a tab's list (`which` 0 the Note tab, 1 the Bar tab).

@@ -61,7 +61,7 @@ What the plugins do is on each plugin's own Features page: OxiGuitar opens no fi
 | Transposing | Chromatic or diatonic, keeping the fingering or not, the whole score or a selection; spellings move with the notes. | `oxiguitar-edit/lib::transpose::tests::*` |
 | Several voices | Every voice walked; the other voices greyed out for the editor. | `oxiguitar-app/oxiguitar::editing::tests::multivoice_walks_and_greys_nothing`, `oxiguitar-layout/engrave::other_voices_are_greyed_out_for_the_editor` |
 | The palette | Guitar Pro 8's groups, collapsing, every symbol the one named; plugins' tools join their group. | `oxiguitar-app/oxiguitar::palette::tests::*`, `oxiguitar-app/oxiguitar::icons::tests::notation_glyphs_are_what_they_say` |
-| The inspector | The caret's note and beat, each voice against the time signature. | `oxiguitar-app/oxiguitar::inspector::tests::*` |
+| The inspector | The caret's note and beat; in the Player row, the caret's bar with each voice against the time signature. | `oxiguitar-app/oxiguitar::inspector::tests::*` |
 | Keyboard and mouse | The keys and dialog keys as the manual lists them; Design Mode sets the caret's system. | `oxiguitar-app/oxiguitar::editing::tests::key_names`, `oxiguitar-app/oxiguitar::editing::tests::dialog_keys`, `oxiguitar-app/oxiguitar::editing::tests::design_mode_sets_the_caret_s_system`, `oxiguitar-app/oxiguitar::editing::tests::tracks_hidden_and_selected` |
 | No editing while playing | Edits wait while the score plays, except the mixer and plugins' track sections. | `oxiguitar-app/oxiguitar::worker::tests::no_edit_is_made_while_the_score_plays`, `oxiguitar-app/oxiguitar::player::tests::play_opens_the_output_first_and_edits_wait_while_the_sound_runs` |
 

@@ -12,6 +12,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **The Settings dialog has a tab for each part of OxiGuitar** (#367): Viewer, Editor and Player.
 - **Output moved from the toolbar to View → Settings… → Player** (#367).
+- **The toolbar and the Player row are centred, Play is green and Pause red** (#368).
+- **The caret's bar is shown in the Player row** (#368): its number and time signature, each voice's beats against the signature in a green box when full and a red one when short or too long, the caret's voice outlined, and where the caret is. The Bar tab keeps the bar's settings.
 
 ### Documentation
 
