@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-01
+
 ### Added
 
 - **The score text** (#367): View → Settings… → Viewer lists the Song tab's fields and the section names. A tickbox shows or hides each on the page (Notices and Instructions, new on the page, start hidden), and each has its own font (any installed font, or the bundled Noto Sans, which now comes in bold, italic and bold italic too), size, bold, italic, underline, alignment and colour. The screen and PDFs follow them; they are kept in settings.json under `page_text`.

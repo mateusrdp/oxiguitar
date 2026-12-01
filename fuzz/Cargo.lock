@@ -313,7 +313,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-display"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde",
@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-model"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "oxiguitar-plugin-api",
 ]
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-render"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "krilla",
  "oxiguitar-display",
