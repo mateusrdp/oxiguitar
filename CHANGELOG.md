@@ -4,6 +4,24 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-01
+
+### Added
+
+- **The score text** (#367): View → Settings… → Viewer lists the Song tab's fields and the section names. A tickbox shows or hides each on the page (Notices and Instructions, new on the page, start hidden), and each has its own font (any installed font, or the bundled Noto Sans, which now comes in bold, italic and bold italic too), size, bold, italic, underline, alignment and colour. The screen and PDFs follow them; they are kept in settings.json under `page_text`.
+
+### Changed
+
+- **The Settings dialog has a tab for each part of OxiGuitar** (#367): Viewer, Editor and Player.
+- **Output moved from the toolbar to View → Settings… → Player** (#367).
+- **The toolbar and the Player row are centred, Play is green and Pause red** (#368).
+- **The caret's bar is shown in the Player row** (#368): its number and time signature, each voice's beats against the signature in a green box when full and a red one when short or too long, the caret's voice outlined, and where the caret is. The Bar tab keeps the bar's settings.
+
+### Documentation
+
+- **The drum kits** (oxiguitar-midi#46): the player design records Mateus's decision to offer SM Drums, Naked Drums and the MuldjordKit together, SM Drums installed by default, with each kit's measured memory, and the Sound Sets window's level per row.
+- **The NAM plugin's second build is for Windows too** (oxiguitar-nam#36): the player and plugin designs say that NeuralAmpModeler-rs 4.0 plays on Windows (ARM64 always, x86_64 through `nam-x86-64-v3.oxp`, as on Linux), and that nam-rs stays for Intel Macs and x86_64 processors without the x86-64-v3 level. The host needed no change: it already picks the build needing more processor features on any system.
+
 ## [0.26.0] - 2026-11-30
 
 ### Added

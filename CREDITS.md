@@ -35,6 +35,7 @@ The core's direct dependencies, all Rust (the desktop app also links the system'
 | [krilla](https://github.com/LaurenzV/krilla) | Laurenz Stampfl | MIT OR Apache-2.0 | PDF output. Its NOTICE.md credits code adapted from resvg (MPL-2.0) and from typst, svg2pdf and vello (Apache-2.0). |
 | [tiny-skia](https://github.com/linebender/tiny-skia) | Yevhenii Reizner and contributors; a port of parts of Skia (Google) | BSD-3-Clause | Pixel output: screen, PNG |
 | [skrifa](https://github.com/googlefonts/fontations) | Google (fontations) | MIT OR Apache-2.0 | Font outlines and metrics |
+| [fontdb](https://github.com/RazrFalcon/fontdb) | Yevhenii Reizner and contributors | MIT | Finding the installed fonts the score's text can use. It uses [fontconfig-parser](https://github.com/Riey/fontconfig-parser) (MIT) |
 | [serde](https://serde.rs), [serde_json](https://github.com/serde-rs/json) | David Tolnay, Erick Tryzelaar | MIT OR Apache-2.0 | Reading the SMuFL metadata file |
 | [zip](https://github.com/zip-rs/zip2) | Mathijs van de Nes, Marli Frost, Ryan Levick, Chris Hennick and contributors | MIT | Writing the Guitar Pro test songs (`oxiguitar-testgen`). No default features (they compile the zstd C library); deflate through flate2 with the pure-Rust [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) (Zlib) |
 | [postcard](https://github.com/jamesmunns/postcard) | James Munns and contributors | MIT OR Apache-2.0 | Encoding the plugin interface's messages |
@@ -67,7 +68,7 @@ Checked for later milestones (licences confirmed 15 October 2026, see ROADMAP.md
 | --- | --- | --- | --- |
 | Placeholder icon (green pick, "OxG") | OxiGuitar contributors | GPL-3.0-or-later | App icon until real artwork exists |
 | [Bravura](https://github.com/steinbergmedia/bravura) and its SMuFL metadata | Steinberg Media Technologies GmbH | OFL-1.1 | Default music font |
-| [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) | The Noto Project Authors | OFL-1.1 | Text and tab numbers |
+| [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) | The Noto Project Authors | OFL-1.1 | Text and tab numbers, in regular, bold, italic and bold italic |
 
 [assets/fonts/](assets/fonts/) holds the font files with their copyright notices and licence texts. [Leland](https://github.com/MuseScoreFonts/Leland) (Martin Keary, Simon Smith, OFL-1.1) is planned as an alternative music font. Fonts travel with the program under their own license; documents made with them are not affected.
 

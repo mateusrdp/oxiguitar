@@ -1391,3 +1391,110 @@ fn a_drawing_s_run_goes_on_across_bars_and_systems_to_its_point() {
         );
     }
 }
+
+/// A run of the page with exactly this text.
+fn run_of<'p>(page: &'p DisplayList, text: &str) -> Option<&'p oxiguitar_display::GlyphRun> {
+    page.items.iter().find_map(|i| match i {
+        Item::Glyphs(run) if run.text == text => Some(run),
+        _ => None,
+    })
+}
+
+fn a_song() -> Score {
+    let mut score = tune_in_g(2);
+    score.info.title = "Song".into();
+    score.info.artist = "Band".into();
+    score.info.music = "Composer".into();
+    score.info.copyright = "(c) Someone".into();
+    score.info.notices = vec!["First notice".into(), "Second notice".into()];
+    score.info.instructions = "Play softly".into();
+    score.master_bars[0].marker = Some(oxiguitar_model::Marker {
+        letter: "A".into(),
+        text: "Verse".into(),
+        ..oxiguitar_model::Marker::default()
+    });
+    score
+}
+
+#[test]
+fn the_score_s_text_is_drawn_as_its_style_says() {
+    use oxiguitar_display::{Paint, Rgba};
+    use oxiguitar_layout::{Align, PageField, PageText};
+    let (mut fonts, meta) = setup();
+    let bold = fonts
+        .add(
+            "Noto Sans Bold",
+            oxiguitar_display::fonts::NOTO_SANS_BOLD.to_vec(),
+        )
+        .unwrap();
+    let score = a_song();
+
+    // As before #367: notices and instructions are not drawn.
+    let plain = engrave(&score, &fonts, &meta, &Options::default());
+    let page = &plain.pages[0];
+    let title = run_of(page, "Song").unwrap();
+    let title_x = title.origin.x;
+    assert_eq!(title.font, FontSet::TEXT);
+    assert!(run_of(page, "First notice").is_none());
+    assert!(run_of(page, "Play softly").is_none());
+    let music_x = run_of(page, "Music by Composer").unwrap().origin.x;
+
+    let mut text = PageText::default();
+    let mut set = |field, f: &dyn Fn(&mut oxiguitar_layout::TextStyle)| {
+        let mut s = *text.get(field);
+        f(&mut s);
+        text.set(field, s);
+    };
+    let red = Rgba::rgb(200, 0, 0);
+    set(PageField::Title, &|s| {
+        s.font = bold;
+        s.size = 30.0;
+        s.colour = Some(red);
+        s.underline = true;
+        s.align = Align::Left;
+    });
+    set(PageField::Artist, &|s| s.shown = false);
+    set(PageField::Music, &|s| s.align = Align::Left);
+    set(PageField::Notices, &|s| s.shown = true);
+    set(PageField::Instructions, &|s| s.shown = true);
+    set(PageField::Copyright, &|s| s.shown = false);
+    set(PageField::Sections, &|s| s.align = Align::Right);
+    let styled = engrave(
+        &score,
+        &fonts,
+        &meta,
+        &Options {
+            page_text: text,
+            ..Options::default()
+        },
+    );
+    let page = &styled.pages[0];
+    let title = run_of(page, "Song").unwrap();
+    assert_eq!(title.font, bold);
+    assert_eq!(title.size, 30.0);
+    assert_eq!(title.paint, Paint::Custom(red));
+    assert!(title.origin.x < title_x, "on the left now");
+    let underline = page.items.iter().any(|i| {
+        matches!(i, Item::Line { from, to, paint, .. }
+            if *paint == Paint::Custom(red) && from.y > title.origin.y && (from.y - to.y).abs() < 1e-3)
+    });
+    assert!(underline, "the title is underlined in its colour");
+    assert!(run_of(page, "Band").is_none(), "the artist is hidden");
+    assert!(
+        run_of(page, "(c) Someone").is_none(),
+        "the copyright is hidden"
+    );
+    assert!(run_of(page, "Music by Composer").unwrap().origin.x < music_x);
+    let first = run_of(page, "First notice").unwrap().origin.y;
+    let second = run_of(page, "Second notice").unwrap().origin.y;
+    let instructions = run_of(page, "Play softly").unwrap().origin.y;
+    assert!(
+        first < second && second < instructions,
+        "one line each, in order"
+    );
+    let verse = |e: &Engraved| run_of(&e.pages[0], "Verse").unwrap().origin.x;
+    assert!(
+        verse(&styled) > verse(&plain),
+        "the section ends at its bar's end"
+    );
+}

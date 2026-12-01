@@ -13,7 +13,7 @@
 import { Slider, ScrollView, Palette, ComboBox, Button, CheckBox, SpinBox, LineEdit, TextEdit } from "std-widgets.slint";
 import { PluginSection } from "plugin_section.slint";
 export { PluginLinks } from "plugin_section.slint";
-import { BendDialog, ChordDialog, ExportDialog, ExportProgress, BarsDialog, GridPoint, TextDialog, TupletDialog, TransposeDialog, SettingsDialog, FitDialog, HarmonizeDialog, MergeDialog } from "bar_dialog.slint";
+import { BendDialog, ChordDialog, ExportDialog, ExportProgress, BarsDialog, GridPoint, TextDialog, TupletDialog, TransposeDialog, SettingsDialog, PageTextRow, ColourSwatches, FitDialog, HarmonizeDialog, MergeDialog } from "bar_dialog.slint";
 // The plugin manager's own window (Tools → Plugins).
 export { PluginManagerWindow, ManagerRow } from "plugin_manager.slint";
 import "../../../assets/fonts/noto-sans/NotoSans-Regular.ttf";
@@ -213,6 +213,10 @@ component IconButton inherits Rectangle {
     in property <string> tip;
     in property <bool> enabled: true;
     in property <bool> checked;
+    // An icon in a colour of its own while enabled (Play green, Pause red,
+    // #368) instead of the text colour.
+    in property <bool> tinted;
+    in property <color> tint;
     callback clicked();
 
     width: 30px;
@@ -235,7 +239,8 @@ component IconButton inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         colorize: root.checked ? Palette.accent-foreground
-            : root.enabled ? Palette.foreground.transparentize(0.1) : Palette.foreground.transparentize(0.7);
+            : !root.enabled ? Palette.foreground.transparentize(0.7)
+            : root.tinted ? root.tint : Palette.foreground.transparentize(0.1);
     }
     Tooltip {
         text: @markdown("\{root.tip}");
@@ -838,31 +843,9 @@ component FieldRows inherits VerticalLayout {
         if f.kind == 8 : HorizontalLayout {
             spacing: 6px;
             // Colour swatches: Auto + 7 vibrant colours.
-            swatches := Rectangle {
-                property <length> sw: 32px;
-                property <length> sh: 24px;
-                height: self.sh;
-                width: 8 * (self.sw + 4px) - 4px;
-                for i in [0, 1, 2, 3, 4, 5, 6, 7] : Rectangle {
-                    x: i * (swatches.sw + 4px);
-                    width: swatches.sw;
-                    height: swatches.sh;
-                    border-radius: 3px;
-                    border-width: f.value == i ? 2px : 1px;
-                    border-color: f.value == i ? #4488FF : Palette.border;
-                    background: i == 0 ? #CCCCCC : i == 1 ? #FF4444 : i == 2 ? #FF8C00 : i == 3 ? #FFD700 : i == 4 ? #44CC44 : i == 5 ? #4488FF : i == 6 ? #AA44FF : #FF44AA;
-                    Text {
-                        visible: i == 0;
-                        text: "Auto";
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        font-size: 10px;
-                        color: #333333;
-                    }
-                    TouchArea {
-                        clicked => { root.changed(f.id, i); }
-                    }
-                }
+            ColourSwatches {
+                picked: f.value;
+                clicked(i) => { root.changed(f.id, i); }
             }
             CheckBox {
                 text: "Global";
@@ -941,12 +924,65 @@ component TrackTab inherits Rectangle {
 // The Bar tab: the caret's bar, each voice's beats against the time
 // signature (Mateus, 20 Oct 2026), then the bar's own fields, which change
 // the bar (or the selection's bars) as they are used (issue #177).
-component BarTab inherits Rectangle {
+// The caret's bar in the Player row (#368; it was the Bar tab's head): its
+// number and time signature, a box a voice with its beats counted against
+// the signature, green when full and red when short or too long, the
+// caret's voice outlined, then where the caret is. Fixed widths, so the
+// centred row doesn't move as the caret does.
+component BarInfo inherits HorizontalLayout {
     in property <string> heading;
     in property <string> caret;
+    in property <[InspectorVoice]> voices;
+    spacing: 6px;
+    alignment: start;
+    Text {
+        width: 96px;
+        text: root.heading;
+        font-size: 12px;
+        font-weight: 700;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    for v in root.voices : VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 120px;
+            height: 34px;
+            border-radius: 4px;
+            background: v.fill == 0 ? Look.accent.transparentize(0.7)
+                : v.fill == 1 || v.fill == 2 ? Look.error.transparentize(0.7)
+                : Palette.foreground.transparentize(0.92);
+            border-width: v.current ? 1px : 0px;
+            border-color: Palette.foreground.transparentize(0.3);
+            VerticalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 4px;
+                    Text { text: v.name; font-size: 11px; font-weight: v.current ? 700 : 400; }
+                    Text { text: v.count; font-size: 11px; horizontal-alignment: right; horizontal-stretch: 1; }
+                }
+                Text { text: v.state; font-size: 10px; overflow: elide; color: Palette.foreground.transparentize(0.25); }
+            }
+            Tooltip {
+                text: @markdown("\{v.name}: \{v.count}, \{v.state}");
+            }
+        }
+    }
+    Text {
+        width: 76px;
+        text: root.caret;
+        font-size: 11px;
+        vertical-alignment: center;
+        overflow: elide;
+        color: Palette.foreground.transparentize(0.3);
+    }
+}
+
+component BarTab inherits Rectangle {
     // "Bars 3–6" when the selection holds more than one bar.
     in property <string> scope;
-    in property <[InspectorVoice]> voices;
     in property <[InspectorField]> fields;
     callback changed(string, int);
     callback edited(string, string);
@@ -960,35 +996,6 @@ component BarTab inherits Rectangle {
             padding: 12px;
             spacing: 6px;
             alignment: start;
-            Text { text: root.heading; font-size: 14px; font-weight: 700; }
-            for v in root.voices : Rectangle {
-                border-radius: 4px;
-                background: v.current ? Look.accent.transparentize(0.85) : transparent;
-                VerticalLayout {
-                    padding: 6px;
-                    spacing: 2px;
-                    HorizontalLayout {
-                        spacing: 6px;
-                        Text { text: v.name; font-size: 12px; font-weight: v.current ? 700 : 400; }
-                        Text {
-                            text: v.count;
-                            font-size: 12px;
-                            horizontal-alignment: right;
-                            horizontal-stretch: 1;
-                            color: v.fill == 0 ? Look.accent : v.fill == 1 ? Look.warning : v.fill == 2 ? Look.error : Palette.foreground;
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 6px;
-                        Text {
-                            text: v.state;
-                            font-size: 11px;
-                            color: v.fill == 0 ? Look.accent : v.fill == 1 ? Look.warning : v.fill == 2 ? Look.error : Palette.foreground.transparentize(0.4);
-                        }
-                    }
-                }
-            }
-            Text { text: root.caret; font-size: 11px; color: Palette.foreground.transparentize(0.4); wrap: word-wrap; }
             if root.scope != "" : Text {
                 text: root.scope;
                 font-size: 11px;
@@ -1426,6 +1433,13 @@ export component AppWindow inherits Window {
     in-out property <bool> metronome-default: false;
     // View → Settings… shows the dialog; it applies as it is used.
     property <bool> settings-dialog-shown: false;
+    // Settings → Viewer → the score's text (#367): page_text.rs.
+    in property <[PageTextRow]> page-text-rows;
+    in property <[string]> font-families: ["Noto Sans"];
+    callback page-text-changed(int, string, int);
+    callback page-family-picked(int, string);
+    // The dialog opened: the window asks for the installed font families.
+    callback settings-opened();
 
     // The shell (shell.rs): the toolbar and the four areas, numbered
     // 0 top, 1 bottom, 2 left, 3 right. The View menu's ticks show or hide
@@ -1703,12 +1717,13 @@ export component AppWindow inherits Window {
     callback page-drag-started(length, length);
     callback page-dragged(length, length);
     callback page-drag-ended(length, length);
-    // The Bar tab: the caret's bar (inspector.rs) and its fields
-    // (bar_form.rs); the Note tab: the note and beat (effect_form.rs).
-    in property <string> inspector-heading;
-    in property <string> inspector-caret;
+    // The caret's bar, shown in the Player row (inspector.rs, #368); the
+    // Bar tab's fields (bar_form.rs); the Note tab: the note and beat
+    // (effect_form.rs).
+    in property <string> bar-info-heading;
+    in property <string> bar-info-caret;
     in property <string> bar-scope;
-    in property <[InspectorVoice]> inspector-voices;
+    in property <[InspectorVoice]> bar-info-voices;
     in property <[InspectorField]> bar-fields;
     in property <[InspectorField]> note-fields;
     callback bar-changed(string, int);
@@ -1897,7 +1912,7 @@ export component AppWindow inherits Window {
             if root.plugin-items-view.length > 0 : MenuSeparator { }
             for it in root.plugin-items-view : MenuItem { title: it.title; enabled: root.has-score || !it.edits; activated => { root.plugin-tool-picked(it.id); } }
             MenuSeparator { }
-            MenuItem { title: "Settings…"; activated => { root.settings-dialog-shown = true; } }
+            MenuItem { title: "Settings…"; activated => { root.settings-dialog-shown = true; root.settings-opened(); } }
         }
         Menu {
             title: "Help";
@@ -2047,11 +2062,12 @@ export component AppWindow inherits Window {
             if root.toolbar-shown : Rectangle {
                 height: 36px;
                 background: Palette.alternate-background;
+                // Centred, for a balanced window (#368).
                 HorizontalLayout {
                     padding-left: 6px;
                     padding-right: 6px;
                     spacing: 4px;
-                    alignment: start;
+                    alignment: center;
                     for section[s] in root.toolbar : HorizontalLayout {
                         spacing: 2px;
                         padding-top: 4px;
@@ -2088,11 +2104,12 @@ export component AppWindow inherits Window {
                 min-height: 36px;
                 vertical-stretch: 0;
                 background: Palette.alternate-background;
+                // Centred, so the controls stand out (#368).
                 if root.top-area.active-id == "player" : HorizontalLayout {
                     padding-left: 8px;
                     padding-right: 8px;
                     spacing: 2px;
-                    alignment: start;
+                    alignment: center;
                     // Transport: rewind, stop, play/pause toggle, play-selection
                     // (player.rs). Greyed out while nothing can play, and the
                     // footer says why. Space = play/pause toggle, Enter = play/stop.
@@ -2115,6 +2132,9 @@ export component AppWindow inherits Window {
                                         ? "Pause (Space)" : "Play from the caret (Space)")
                                     : (root.player-state == 0 ? "Play" : "Pause") + root.player-why;
                                 enabled: root.player-available;
+                                // Green to play, red to pause (#368).
+                                tinted: true;
+                                tint: root.player-state == 1 || root.player-state == 2 ? Look.error : Look.accent;
                                 clicked => { root.player-action("play-pause"); }
                             }
                             IconButton {
@@ -2214,26 +2234,12 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
-                    Rectangle { width: 13px; Rectangle { x: 6px; width: 1px; height: 60%; background: Palette.border; } }
-                    // Where the sound goes.
-                    VerticalLayout {
-                        alignment: center;
-                        HorizontalLayout {
-                            spacing: 6px;
-                            Text {
-                                text: "Output";
-                                font-size: 12px;
-                                vertical-alignment: center;
-                                color: Palette.foreground.transparentize(root.outputs-available ? 0.2 : 0.6);
-                            }
-                            ComboBox {
-                                width: 200px;
-                                enabled: root.outputs-available;
-                                model: root.outputs;
-                                current-index: root.output-index;
-                                selected(_) => { root.output-chosen(self.current-index); }
-                            }
-                        }
+                    // The caret's bar (#368, from the Bar tab).
+                    if root.has-score && root.bar-info-heading != "" : Rectangle { width: 13px; Rectangle { x: 6px; width: 1px; height: 60%; background: Palette.border; } }
+                    if root.has-score && root.bar-info-heading != "" : BarInfo {
+                        heading: root.bar-info-heading;
+                        caret: root.bar-info-caret;
+                        voices: root.bar-info-voices;
                     }
                 }
                 // The area's Rectangle isn't a layout: without a size, the
@@ -2576,10 +2582,7 @@ export component AppWindow inherits Window {
                             section-moved(i, up) => { root.track-section-moved(i, up); }
                         }
                         if root.right-area.active-id == "bar" && root.has-score : BarTab {
-                            heading: root.inspector-heading;
-                            caret: root.inspector-caret;
                             scope: root.bar-scope;
-                            voices: root.inspector-voices;
                             fields: root.bar-fields;
                             changed(id, v) => { root.bar-changed(id, v); }
                             edited(id, t) => { root.bar-edited(id, t); }
@@ -2971,6 +2974,14 @@ export component AppWindow inherits Window {
         play-engraved-beat <=> root.play-engraved-beat;
         count-in <=> root.count-in-default;
         metronome <=> root.metronome-default;
+        outputs: root.outputs;
+        output-index: root.output-index;
+        outputs-available: root.outputs-available;
+        text-rows: root.page-text-rows;
+        families: root.font-families;
+        output-chosen(i) => { root.output-chosen(i); }
+        text-changed(row, what, value) => { root.page-text-changed(row, what, value); }
+        family-picked(row, family) => { root.page-family-picked(row, family); }
         paper-picked(n) => { root.pick-paper(n); root.settings-changed(); }
         dark-interface-picked(on) => { root.chosen-dark = on; root.follow-desktop = false; }
         changed => { root.settings-changed(); }

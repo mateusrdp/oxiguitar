@@ -13,6 +13,7 @@ use crate::draw::Painter;
 use crate::engrave::DrawnSystem;
 use crate::hits::SystemHits;
 use crate::system::View;
+use crate::text::{Align, PageField, TextStyle};
 
 /// The header, drawn from the top of the content area.
 #[derive(Default)]
@@ -21,8 +22,11 @@ pub(crate) struct Header {
     height: f32,
 }
 
-/// Title, subtitle, artist and album centred; words, music and transcriber
-/// on the right; tuning and capo on the left.
+/// The header, top to bottom: title, subtitle, artist and album; then the
+/// credits (words, music, transcriber) with the tunings and capos beside
+/// them, or under them when the two would meet; then notices and
+/// instructions. Each field as `Painter::page_text` says: a field not shown,
+/// or empty, takes no room.
 pub(crate) fn header(
     score: &Score,
     views: &[View],
@@ -31,43 +35,49 @@ pub(crate) fn header(
     margin: f32,
 ) -> Header {
     let info = &score.info;
+    let text = p.page_text;
     let width = page_width - 2.0 * margin;
+    let room = (0.0, width);
     let mut list = DisplayList::new(width, 0.0);
-    let centre = width / 2.0;
+    // A field's text, when it is shown and has any.
+    let shown = |field: PageField, value: &str| -> Option<(TextStyle, String)> {
+        let style = *text.get(field);
+        let value = value.trim();
+        (style.shown && !value.is_empty()).then(|| (style, value.to_owned()))
+    };
 
     let mut y = 0.0;
-    for (text, size, gap) in [
-        (&info.title, 22.0, 6.0),
-        (&info.subtitle, 14.0, 4.0),
-        (&info.artist, 13.0, 4.0),
-        (&info.album, 11.0, 4.0),
+    for (field, value, gap) in [
+        (PageField::Title, &info.title, 6.0),
+        (PageField::Subtitle, &info.subtitle, 4.0),
+        (PageField::Artist, &info.artist, 4.0),
+        (PageField::Album, &info.album, 4.0),
     ] {
-        let text = text.trim();
-        if text.is_empty() {
-            continue;
+        if let Some((style, value)) = shown(field, value) {
+            y += style.size;
+            p.styled(&mut list, &value, &style, room, y, (1.0, Paint::Ink));
+            y += gap;
         }
-        y += size;
-        p.text_centred(&mut list, text, size, centre, y, Paint::Ink);
-        y += gap;
     }
     let centre_bottom = y;
 
+    // Words and music by one person make one line, in the words' style.
     let mut credits = Vec::new();
-    let words = info.words.trim();
-    let music = info.music.trim();
-    if !words.is_empty() && words == music {
-        credits.push(format!("Words & Music by {words}"));
-    } else {
-        if !music.is_empty() {
-            credits.push(format!("Music by {music}"));
+    let words = shown(PageField::Words, &info.words);
+    let music = shown(PageField::Music, &info.music);
+    match (words, music) {
+        (Some((style, w)), Some((_, m))) if w == m => {
+            credits.push((style, format!("Words & Music by {w}")));
         }
-        if !words.is_empty() {
-            credits.push(format!("Words by {words}"));
+        (words, music) => {
+            credits.extend(music.map(|(style, m)| (style, format!("Music by {m}"))));
+            credits.extend(words.map(|(style, w)| (style, format!("Words by {w}"))));
         }
     }
-    if !info.transcriber.trim().is_empty() {
-        credits.push(format!("Transcribed by {}", info.transcriber.trim()));
-    }
+    credits.extend(
+        shown(PageField::Transcriber, &info.transcriber)
+            .map(|(style, t)| (style, format!("Transcribed by {t}"))),
+    );
     let mut tunings = Vec::new();
     for v in views.iter().filter(|v| v.show_tab || v.strings > 0) {
         let Some(track) = score.tracks.get(v.track) else {
@@ -90,30 +100,53 @@ pub(crate) fn header(
     }
     tunings.dedup();
 
-    let size = 10.0;
+    let size = TUNING_SIZE;
     let side_top = centre_bottom.max(size) + 4.0;
     let mut right_y = side_top;
-    for c in &credits {
-        right_y += size + 2.0;
-        p.text_right(&mut list, c, size, width, right_y, Paint::Ink);
+    for (style, c) in &credits {
+        right_y += style.size + 2.0;
+        p.styled(&mut list, c, style, room, right_y, (1.0, Paint::Ink));
     }
-    // Tunings go beside the credits, or under them when the two would meet.
-    let widest = |lines: &[String]| {
-        lines
-            .iter()
-            .map(|l| p.text_width(l, size))
-            .fold(0.0, f32::max)
-    };
-    let mut left_y = if widest(&tunings) + widest(&credits) + 2.0 * size > width {
-        right_y
-    } else {
-        side_top
-    };
+    // Tunings go on the left beside right-aligned credits, or under the
+    // credits when the two would meet.
+    let tunings_width = tunings
+        .iter()
+        .map(|l| p.text_width(l, size))
+        .fold(0.0, f32::max);
+    let credits_width = credits
+        .iter()
+        .map(|(style, c)| p.styled_width(c, style, 1.0))
+        .fold(0.0, f32::max);
+    let beside = credits.iter().all(|(s, _)| s.align == Align::Right)
+        && tunings_width + credits_width + 2.0 * size <= width;
+    let mut left_y = if beside { side_top } else { right_y };
     for t in &tunings {
         left_y += size + 2.0;
         p.text(&mut list, t, size, 0.0, left_y, Paint::Ink);
     }
-    let mut height = centre_bottom.max(right_y).max(left_y) + 3.0 * p.sp;
+    let mut y = centre_bottom.max(right_y).max(left_y);
+    let notices = info.notices.join("\n");
+    for (field, value) in [
+        (PageField::Notices, &notices),
+        (PageField::Instructions, &info.instructions),
+    ] {
+        let Some((style, value)) = shown(field, value) else {
+            continue;
+        };
+        y += 4.0;
+        for line in value.lines() {
+            y += style.size + 2.0;
+            p.styled(
+                &mut list,
+                line.trim_end(),
+                &style,
+                room,
+                y,
+                (1.0, Paint::Ink),
+            );
+        }
+    }
+    let mut height = y + 3.0 * p.sp;
     // The chord diagrams the shown tracks use, in order of first use.
     let diagrams = used_diagrams(score, views);
     if !diagrams.is_empty() {
@@ -122,6 +155,9 @@ pub(crate) fn header(
     list.height = height;
     Header { list, height }
 }
+
+/// The size of the tuning lines, in points.
+const TUNING_SIZE: f32 = 10.0;
 
 /// Chord diagrams used by the shown tracks: unique by name and frets, in
 /// the order the music first uses them.
@@ -324,22 +360,20 @@ pub(crate) fn assemble(
     }
 
     let count = pages.len();
-    let copyright = score.info.copyright.trim();
+    let copyright = copyright(score, p);
     for (n, page) in pages.iter_mut().enumerate() {
         let base = o.page_height - o.margin;
         if count > 1 {
             let label = format!("{}/{count}", n + 1);
             p.text_centred(page, &label, 9.0, o.page_width / 2.0, base, Paint::Muted);
         }
-        if n == 0 && !copyright.is_empty() {
-            p.text_centred(
-                page,
-                copyright,
-                8.0,
-                o.page_width / 2.0,
-                base - 12.0,
-                Paint::Muted,
-            );
+        if n == 0
+            && let Some((style, text)) = &copyright
+        {
+            // Its baseline 4 pt over the page number's line.
+            let y = base - style.size - 4.0;
+            let room = (o.margin, o.page_width - o.margin);
+            p.styled(page, text, style, room, y, (1.0, Paint::Muted));
         }
     }
     (pages, hits)
@@ -391,13 +425,23 @@ pub(crate) fn sheet(
             y += gap;
         }
     }
-    let copyright = score.info.copyright.trim();
-    if o.layout != crate::Layout::Horizontal && !copyright.is_empty() {
-        y += 2.0 * gap;
-        p.text_centred(&mut list, copyright, 8.0, width / 2.0, y, Paint::Muted);
+    if o.layout != crate::Layout::Horizontal
+        && let Some((style, text)) = copyright(score, p)
+    {
+        // As far under the last system as an 8 pt copyright always was.
+        y += 2.0 * gap + style.size - 8.0;
+        let room = (o.margin, width - o.margin);
+        p.styled(&mut list, &text, &style, room, y, (1.0, Paint::Muted));
     }
     list.height = y + o.margin;
     (list, hits)
+}
+
+/// The copyright line, when it is shown and the score has one.
+fn copyright(score: &Score, p: &Painter<'_>) -> Option<(TextStyle, String)> {
+    let style = *p.page_text.get(PageField::Copyright);
+    let text = score.info.copyright.trim();
+    (style.shown && !text.is_empty()).then(|| (style, text.to_owned()))
 }
 
 #[cfg(test)]
