@@ -66,7 +66,7 @@ Sections that change the sound after the instrument (an amp, an equalizer) come 
 
 ## Output
 
-**Output** chooses where the sound goes: the system's default, or one of the outputs your system lists. OxiGuitar remembers the choice. It opens the output when you press Play and lets go of it a couple of seconds after the sound stops, so other programs can use it in between.
+**View → Settings… → Player → Output** chooses where the sound goes: the system's default, or one of the outputs your system lists. OxiGuitar remembers the choice. It opens the output when you press Play and lets go of it a couple of seconds after the sound stops, so other programs can use it in between.
 
 ## When it can't play
 

@@ -53,7 +53,7 @@ pub fn to_pdf(
 ) -> Result<Vec<u8>, PdfError> {
     let mut pdf_fonts = HashMap::new();
     for (id, data) in fonts.iter() {
-        let font = Font::new(data.bytes().clone().into(), 0)
+        let font = Font::new(data.bytes().clone().into(), data.index())
             .ok_or_else(|| PdfError::Font(data.name().to_owned()))?;
         pdf_fonts.insert(id, font);
     }

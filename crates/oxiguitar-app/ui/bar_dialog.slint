@@ -6,7 +6,7 @@
 // nothing behind them takes clicks or keys. The Bar dialog is gone: its
 // fields are the Bar tab's (issue #177, `bar_form.rs`).
 
-import { Button, CheckBox, ComboBox, LineEdit, SpinBox, ScrollView, Palette } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, LineEdit, SpinBox, ScrollView, Palette, TabWidget } from "std-widgets.slint";
 
 // A dimmed backdrop and a card, with Enter for OK and Escape for Cancel.
 component Card inherits Rectangle {
@@ -932,6 +932,96 @@ export component ExportProgress inherits Rectangle {
 // Escape leaves. The Player's own buttons still change the count-in and
 // the metronome for the session; the ticks here are what a session starts
 // with.
+// A row of colour swatches: Auto (the usual colour) and the seven colours
+// the window offers everywhere (`page_text::SWATCHES`). `picked` is the
+// swatch's index, 0 for Auto, -1 for none of them.
+export component ColourSwatches inherits Rectangle {
+    in property <int> picked;
+    in property <length> swatch-width: 32px;
+    callback clicked(int);
+    height: 24px;
+    width: 8 * (self.swatch-width + 4px) - 4px;
+    for i in [0, 1, 2, 3, 4, 5, 6, 7] : Rectangle {
+        x: i * (root.swatch-width + 4px);
+        width: root.swatch-width;
+        height: root.height;
+        border-radius: 3px;
+        border-width: root.picked == i ? 2px : 1px;
+        border-color: root.picked == i ? #4488FF : Palette.border;
+        background: i == 0 ? #CCCCCC : i == 1 ? #FF4444 : i == 2 ? #FF8C00 : i == 3 ? #FFD700 : i == 4 ? #44CC44 : i == 5 ? #4488FF : i == 6 ? #AA44FF : #FF44AA;
+        Text {
+            visible: i == 0;
+            text: "Auto";
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 10px;
+            color: #333333;
+        }
+        TouchArea {
+            clicked => { root.clicked(i); }
+        }
+    }
+}
+
+// One field of the score's text in the Settings dialog (#367): the Song
+// tab's fields and the sections, each with how the page draws it.
+export struct PageTextRow {
+    label: string,
+    shown: bool,
+    // The family's place in the dialog's `families`.
+    family: int,
+    size: int,
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    // 0 left, 1 centre, 2 right (`Align::ALL`'s order).
+    align: int,
+    // `ColourSwatches.picked`.
+    colour: int,
+}
+
+// A toggle for bold, italic or underline: a small button that stays down
+// while on.
+component StyleToggle inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> bold;
+    in property <bool> italic;
+    in property <bool> underline;
+    in property <string> tip;
+    callback toggled(bool);
+    width: 28px;
+    height: 26px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.on ? #4488FF : Palette.border;
+    background: root.on ? #4488FF40 : touch.has-hover ? Palette.foreground.transparentize(0.9) : transparent;
+    accessible-role: checkbox;
+    accessible-label: root.tip;
+    accessible-checked: root.on;
+    Text {
+        text: root.text;
+        font-size: 13px;
+        font-weight: root.bold ? 700 : 400;
+        font-italic: root.italic;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.underline : Rectangle {
+        y: parent.height - 7px;
+        x: (parent.width - 10px) / 2;
+        width: 10px;
+        height: 1px;
+        background: Palette.foreground;
+    }
+    touch := TouchArea {
+        clicked => { root.toggled(!root.on); }
+    }
+}
+
+// View → Settings… (#339; tabs by part of the program since #367): what a
+// user sets once. Everything applies as it is used and is kept in
+// settings.json.
 export component SettingsDialog inherits Rectangle {
     // 0 = A4, 1 = Letter (`Paper::ALL`'s order).
     in property <int> paper;
@@ -940,8 +1030,24 @@ export component SettingsDialog inherits Rectangle {
     in-out property <bool> play-engraved-beat;
     in-out property <bool> count-in;
     in-out property <bool> metronome;
+    // Where the sound goes (moved here from the toolbar, #367).
+    in property <[string]> outputs;
+    in property <int> output-index;
+    in property <bool> outputs-available;
+    // The score's own text: one row a field, and the families it can be
+    // set in.
+    in property <[PageTextRow]> text-rows;
+    in property <[string]> families;
+    // The field the editor on the right shows.
+    property <int> text-row: 0;
+    property <PageTextRow> picked: root.text-rows[root.text-row];
     callback paper-picked(int);
     callback dark-interface-picked(bool);
+    callback output-chosen(int);
+    // A field's setting changed: row, what ("shown", "size", "bold",
+    // "italic", "underline", "align", "colour") and its new value.
+    callback text-changed(int, string, int);
+    callback family-picked(int, string);
     // Any of the in-out settings changed: the window saves and applies it.
     callback changed();
     callback done();
@@ -949,48 +1055,185 @@ export component SettingsDialog inherits Rectangle {
         width: root.width;
         height: root.height;
         heading: "Settings";
-        card-width: 420px;
+        card-width: 640px;
         show-buttons: false;
         done(ok) => { root.done(); }
         VerticalLayout {
-            spacing: 6px;
-            Text { text: "Viewer"; font-size: 12px; font-weight: 700; }
-            CheckBox {
-                text: "Dark interface";
-                checked: root.dark-interface;
-                toggled => { root.dark-interface-picked(self.checked); }
-            }
-            CheckBox {
-                text: "Dark page";
-                checked: root.dark-page;
-                toggled => { root.dark-page = self.checked; root.changed(); }
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                Label { text: "Paper size"; min-width: 0px; }
-                ComboBox {
-                    horizontal-stretch: 1;
-                    model: ["A4", "Letter"];
-                    current-index: root.paper;
-                    selected => { root.paper-picked(self.current-index); }
+            spacing: 10px;
+            TabWidget {
+                Tab {
+                    title: "Viewer";
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 6px;
+                        alignment: start;
+                        CheckBox {
+                            text: "Dark interface";
+                            checked: root.dark-interface;
+                            toggled => { root.dark-interface-picked(self.checked); }
+                        }
+                        CheckBox {
+                            text: "Dark page";
+                            checked: root.dark-page;
+                            toggled => { root.dark-page = self.checked; root.changed(); }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Label { text: "Paper size"; min-width: 0px; vertical-alignment: center; }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                model: ["A4", "Letter"];
+                                current-index: root.paper;
+                                selected => { root.paper-picked(self.current-index); }
+                            }
+                        }
+                        Text { text: "Score text"; font-size: 12px; font-weight: 700; }
+                        HorizontalLayout {
+                            spacing: 14px;
+                            // The fields, each ticked when the page shows it;
+                            // a click on a name picks it for the editor.
+                            VerticalLayout {
+                                spacing: 0px;
+                                alignment: start;
+                                for r[i] in root.text-rows : Rectangle {
+                                    height: 26px;
+                                    width: 160px;
+                                    border-radius: 3px;
+                                    background: i == root.text-row ? Palette.selection-background.transparentize(0.6) : name-touch.has-hover ? Palette.foreground.transparentize(0.92) : transparent;
+                                    HorizontalLayout {
+                                        padding-left: 4px;
+                                        spacing: 2px;
+                                        CheckBox {
+                                            text: "";
+                                            checked: r.shown;
+                                            accessible-label: "Show " + r.label;
+                                            toggled => { root.text-changed(i, "shown", self.checked ? 1 : 0); }
+                                        }
+                                        Rectangle {
+                                            horizontal-stretch: 1;
+                                            Text {
+                                                x: 0px;
+                                                width: parent.width;
+                                                height: parent.height;
+                                                text: r.label;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                                color: r.shown ? Palette.foreground : Palette.foreground.transparentize(0.45);
+                                            }
+                                            name-touch := TouchArea {
+                                                clicked => { root.text-row = i; }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // How the picked field is drawn.
+                            VerticalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                horizontal-stretch: 1;
+                                Text { text: root.picked.label; font-size: 12px; font-weight: 700; }
+                                ComboBox {
+                                    model: root.families;
+                                    current-index: root.picked.family;
+                                    selected(f) => { root.family-picked(root.text-row, f); }
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    SpinBox {
+                                        width: 84px;
+                                        minimum: 4;
+                                        maximum: 96;
+                                        value: root.picked.size;
+                                        accessible-label: "Size";
+                                        edited(v) => { root.text-changed(root.text-row, "size", v); }
+                                    }
+                                    Text { text: "pt"; font-size: 12px; vertical-alignment: center; }
+                                    Rectangle { width: 6px; }
+                                    StyleToggle {
+                                        text: "B";
+                                        bold: true;
+                                        tip: "Bold";
+                                        on: root.picked.bold;
+                                        toggled(on) => { root.text-changed(root.text-row, "bold", on ? 1 : 0); }
+                                    }
+                                    StyleToggle {
+                                        text: "I";
+                                        italic: true;
+                                        tip: "Italic";
+                                        on: root.picked.italic;
+                                        toggled(on) => { root.text-changed(root.text-row, "italic", on ? 1 : 0); }
+                                    }
+                                    StyleToggle {
+                                        text: "U";
+                                        underline: true;
+                                        tip: "Underline";
+                                        on: root.picked.underline;
+                                        toggled(on) => { root.text-changed(root.text-row, "underline", on ? 1 : 0); }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                ComboBox {
+                                    model: ["Left", "Centre", "Right"];
+                                    current-index: root.picked.align;
+                                    selected => { root.text-changed(root.text-row, "align", self.current-index); }
+                                }
+                                ColourSwatches {
+                                    swatch-width: 30px;
+                                    picked: root.picked.colour;
+                                    clicked(i) => { root.text-changed(root.text-row, "colour", i); }
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            Text { text: "Editor"; font-size: 12px; font-weight: 700; }
-            CheckBox {
-                text: "Play the beat after each note edit";
-                checked: root.play-engraved-beat;
-                toggled => { root.play-engraved-beat = self.checked; root.changed(); }
-            }
-            Text { text: "Player"; font-size: 12px; font-weight: 700; }
-            CheckBox {
-                text: "Start with the count-in on";
-                checked: root.count-in;
-                toggled => { root.count-in = self.checked; root.changed(); }
-            }
-            CheckBox {
-                text: "Start with the metronome on";
-                checked: root.metronome;
-                toggled => { root.metronome = self.checked; root.changed(); }
+                Tab {
+                    title: "Editor";
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 6px;
+                        alignment: start;
+                        CheckBox {
+                            text: "Play the beat after each note edit";
+                            checked: root.play-engraved-beat;
+                            toggled => { root.play-engraved-beat = self.checked; root.changed(); }
+                        }
+                    }
+                }
+                Tab {
+                    title: "Player";
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 6px;
+                        alignment: start;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Label {
+                                text: "Output";
+                                min-width: 0px;
+                                vertical-alignment: center;
+                                color: Palette.foreground.transparentize(root.outputs-available ? 0 : 0.5);
+                            }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                enabled: root.outputs-available;
+                                model: root.outputs;
+                                current-index: root.output-index;
+                                selected => { root.output-chosen(self.current-index); }
+                            }
+                        }
+                        CheckBox {
+                            text: "Start with the count-in on";
+                            checked: root.count-in;
+                            toggled => { root.count-in = self.checked; root.changed(); }
+                        }
+                        CheckBox {
+                            text: "Start with the metronome on";
+                            checked: root.metronome;
+                            toggled => { root.metronome = self.checked; root.changed(); }
+                        }
+                    }
+                }
             }
             HorizontalLayout {
                 alignment: end;

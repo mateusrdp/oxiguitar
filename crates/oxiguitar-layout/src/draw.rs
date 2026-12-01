@@ -15,6 +15,8 @@
 use oxiguitar_display::smufl::{EngravingDefaults, Metadata};
 use oxiguitar_display::{DisplayList, FontId, FontSet, Paint, Path, Point, Rect};
 
+use crate::text::{Align, PageText, TextStyle};
+
 /// A SMuFL glyph: its metadata name and codepoint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct G(pub(crate) &'static str, pub(crate) char);
@@ -176,6 +178,8 @@ pub(crate) struct Painter<'a> {
     pub(crate) meta: &'a Metadata,
     /// One staff space, in points.
     pub(crate) sp: f32,
+    /// How the score's own text is drawn (#367).
+    pub(crate) page_text: &'a PageText,
 }
 
 impl Painter<'_> {
@@ -235,8 +239,23 @@ impl Painter<'_> {
         y: f32,
         paint: Paint,
     ) -> f32 {
+        self.text_in(list, FontSet::TEXT, text, size, (x, y), paint)
+    }
+
+    /// Text in `font`, left-aligned at `x` on baseline `y`; characters the
+    /// font lacks fall back to the text font, then the music font. Returns
+    /// its width.
+    fn text_in(
+        &self,
+        list: &mut DisplayList,
+        font: FontId,
+        text: &str,
+        size: f32,
+        (x, y): (f32, f32),
+        paint: Paint,
+    ) -> f32 {
         let mut cx = x;
-        for (font, segment) in self.segments(text) {
+        for (font, segment) in self.segments(font, text) {
             let dy = if font == FontSet::MUSIC {
                 -FALLBACK_RAISE * size
             } else {
@@ -252,22 +271,63 @@ impl Painter<'_> {
     }
 
     pub(crate) fn text_width(&self, text: &str, size: f32) -> f32 {
-        self.segments(text)
+        self.width_in(FontSet::TEXT, text, size)
+    }
+
+    fn width_in(&self, font: FontId, text: &str, size: f32) -> f32 {
+        self.segments(font, text)
             .into_iter()
             .map(|(font, segment)| self.fonts.text_width(font, size, segment))
             .sum()
     }
 
-    /// Splits text into runs by font: the text font, or the music font for
-    /// characters only it has (♯ ♭ ♮ in chord names).
-    fn segments<'t>(&self, text: &'t str) -> Vec<(FontId, &'t str)> {
+    /// The width of `text` drawn as `style` says, at `scale` times its size.
+    pub(crate) fn styled_width(&self, text: &str, style: &TextStyle, scale: f32) -> f32 {
+        self.width_in(style.font, text, style.size * scale)
+    }
+
+    /// `text` drawn as `style` says on baseline `y`, placed in the room from
+    /// `left` to `right` by its alignment, at `scale` times its size, in
+    /// `usual` paint unless the style has a colour. Returns where it starts
+    /// and its width.
+    pub(crate) fn styled(
+        &self,
+        list: &mut DisplayList,
+        text: &str,
+        style: &TextStyle,
+        (left, right): (f32, f32),
+        y: f32,
+        (scale, usual): (f32, Paint),
+    ) -> (f32, f32) {
+        let size = style.size * scale;
+        let w = self.width_in(style.font, text, size);
+        let x = match style.align {
+            Align::Left => left,
+            Align::Centre => (left + right - w) / 2.0,
+            Align::Right => right - w,
+        };
+        let paint = style.paint(usual);
+        self.text_in(list, style.font, text, size, (x, y), paint);
+        if style.underline {
+            let (below, thickness) = self.fonts.underline(style.font, size);
+            let uy = y + below + thickness / 2.0;
+            list.line(Point::new(x, uy), Point::new(x + w, uy), thickness, paint);
+        }
+        (x, w)
+    }
+
+    /// Splits text into runs by font: `font` where it has the character,
+    /// else the text font, else the music font (♯ ♭ ♮ in chord names).
+    fn segments<'t>(&self, font: FontId, text: &'t str) -> Vec<(FontId, &'t str)> {
         let font_of = |c: char| {
-            if c.is_whitespace() || self.fonts.glyph_for(FontSet::TEXT, c) != 0 {
+            if c.is_whitespace() || self.fonts.glyph_for(font, c) != 0 {
+                font
+            } else if self.fonts.glyph_for(FontSet::TEXT, c) != 0 {
                 FontSet::TEXT
             } else if self.fonts.glyph_for(FontSet::MUSIC, c) != 0 {
                 FontSet::MUSIC
             } else {
-                FontSet::TEXT
+                font
             }
         };
         let mut out: Vec<(FontId, &str)> = Vec::new();
