@@ -89,6 +89,7 @@ use oxiguitar_plugin_api::message::{Answer, HostAnswer, HostRequest, Request};
 
 #[doc(hidden)]
 pub mod audio;
+pub mod automation;
 pub mod glue;
 
 pub use audio::{Effect, Instrument, Piece, Processor, Renderer, Update};

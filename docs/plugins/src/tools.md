@@ -78,7 +78,7 @@ They work on the caret and the selection, or on the places their `where` option 
 
 `oxiguitar-cli run SONG.gp OUT.gp TOOL '{...}'` runs the same tools on a file.
 
-**Your own automation tools**: give a tool an `options` schema, and `"hidden": true` when it has no menu entry of its own (setting a track's amp, say). What your Track-tab section keeps for a track, a tool reads and sets for any track with `host.track_settings(track)` and `host.set_track_settings_of(track, &settings)` (tracks from 0; one change the user can undo, allowed while the song plays, as the section's own change is). Check its options and answer a mistake with a sentence a caller can act on: an unknown key, a value out of range, a track that isn't there. Name tracks the way the core does, by number from 1 or by name.
+**Your own automation tools**: give a tool an `options` schema, and `"hidden": true` when it has no menu entry of its own (setting a track's amp, say). What your Track-tab section keeps for a track, a tool reads and sets for any track with `host.track_settings(track)` and `host.set_track_settings_of(track, &settings)` (tracks from 0; one change the user can undo, allowed while the song plays, as the section's own change is). Check its options and answer a mistake with a sentence a caller can act on: an unknown key, a value out of range, a track that isn't there. Name places the way the core does: the SDK's `automation` module reads a track by number from 1, by name or as `"all"` (`automation::track`, `automation::tracks`), and a `where` option of track, bars, beats and voice, falling back on the selection (`automation::Where`), with their schemas (`track_schema`, `where_schema`) for your manifest.
 
 ```json
 "tools": [

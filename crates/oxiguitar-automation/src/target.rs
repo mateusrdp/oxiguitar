@@ -135,7 +135,7 @@ pub(crate) fn tracks(score: &Score, value: &Value) -> Result<Vec<usize>, String>
 }
 
 /// A range from 1, as an option gives it: one number or two.
-fn range(value: &Value, what: &str, last: usize) -> Result<(usize, usize), String> {
+fn range(value: &Value, what: &str, last: usize, ordered: bool) -> Result<(usize, usize), String> {
     let one = |v: &Value| {
         int(v, 1, last.max(1) as i64)
             .map(|n| n as usize - 1)
@@ -145,7 +145,13 @@ fn range(value: &Value, what: &str, last: usize) -> Result<(usize, usize), Strin
         Value::Array(pair) => match pair.as_slice() {
             [a, b] => {
                 let (a, b) = (one(a)?, one(b)?);
-                Ok((a.min(b), a.max(b)))
+                // Bars in either order; beats are the first bar's and the
+                // last bar's, so they keep theirs.
+                Ok(if ordered {
+                    (a.min(b), a.max(b))
+                } else {
+                    (a, b)
+                })
             }
             _ => Err(format!("{what} are one number or two")),
         },
@@ -270,7 +276,7 @@ impl Where {
             return Err("the song has no bars".to_owned());
         }
         match (&self.bars, self.track.is_some(), at.selection) {
-            (Some(v), _, _) => range(v, "bars", last),
+            (Some(v), _, _) => range(v, "bars", last, true),
             (None, true, _) => Ok((0, last - 1)),
             (None, false, Some(Selection::Bars { bars, .. })) => Ok(bars),
             (None, false, Some(Selection::Beats { from, to, .. })) => Ok((from.0, to.0)),
@@ -311,7 +317,7 @@ impl Where {
         let (first, last) = self.bars(score, at)?;
         let beats = match &self.beats {
             None => None,
-            Some(v) => Some(range(v, "beats", 256)?),
+            Some(v) => Some(range(v, "beats", 256, false)?),
         };
         for track in self.tracks(score, at)? {
             let Some(t) = score.tracks.get(track) else {
