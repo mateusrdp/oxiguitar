@@ -44,7 +44,7 @@ The template's:
 | `draws` | no | It draws on the page where it keeps data ([Drawing on the page](drawing.md)) |
 | `performs` | no | It plays each track's notes its own way ([Playing the notes your own way](playing.md)) |
 | `performs_every_beat` | no | With `performs`: it is given every beat of a track, not only the marked ones, to read the rhythm (interface 3.1) |
-| `tools` | no | Its entries in the Tools menu, and in any menu and on the palette. A tool's `options`, a JSON Schema, lets other plugins run it as told ([Tools](tools.md)) |
+| `tools` | no | Its entries in the Tools menu, and in any menu and on the palette. A tool's `options`, a JSON Schema, lets other plugins run it as told, and `hidden` keeps an automation tool out of every menu (interface 3.2) ([Tools](tools.md)) |
 | `folders` | no | The folders it shares with the user, by name, beside `plugins` in OxiGuitar's folders; OxiGuitar creates the user's at start, and the plugin asks where each is by its name ([Settings](settings.md#shared-folders)) |
 | `exporters` | no | Its formats in File → Export Audio… ([Exporters](exporters.md)) |
 | `needs` | no | The plugins it can't work without, each `{"id": …, "version": …}` with the lowest version that will do |

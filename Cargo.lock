@@ -3252,6 +3252,7 @@ dependencies = [
  "i-slint-backend-winit",
  "i-slint-compiler",
  "i-slint-core",
+ "oxiguitar-automation",
  "oxiguitar-display",
  "oxiguitar-edit",
  "oxiguitar-host",
@@ -3271,9 +3272,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxiguitar-automation"
+version = "0.26.0"
+dependencies = [
+ "oxiguitar-edit",
+ "oxiguitar-model",
+ "oxiguitar-tools",
+ "serde_json",
+]
+
+[[package]]
 name = "oxiguitar-cli"
 version = "0.26.0"
 dependencies = [
+ "oxiguitar-automation",
  "oxiguitar-display",
  "oxiguitar-edit",
  "oxiguitar-host",
@@ -3347,7 +3359,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde_json",
@@ -3355,7 +3367,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-api"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "miniz_oxide",
  "postcard",
@@ -3365,7 +3377,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-test"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "i-slint-compiler",
  "libc",

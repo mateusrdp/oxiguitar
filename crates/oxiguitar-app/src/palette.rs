@@ -22,8 +22,8 @@
 use crate::editing::AtCaret;
 use crate::icons::{Face, Fit, Pen, S, VALUES, glyph};
 use oxiguitar_display::smufl::glyph::Glyph;
-use oxiguitar_edit::{Command, Effect};
-use oxiguitar_model::{Dynamic, NoteValue, Simile};
+use oxiguitar_edit::Command;
+use oxiguitar_model::Simile;
 
 /// One tool.
 #[derive(Clone, Copy, Debug)]
@@ -137,121 +137,10 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
     }))
 }
 
-/// The edit a note-entry tool makes at the caret.
-pub(crate) fn command_of(id: &str) -> Option<Command> {
-    Some(match id {
-        "whole" => Command::Value(NoteValue::Whole),
-        "half" => Command::Value(NoteValue::Half),
-        "quarter" => Command::Value(NoteValue::Quarter),
-        "eighth" => Command::Value(NoteValue::Eighth),
-        "16th" => Command::Value(NoteValue::Sixteenth),
-        "32nd" => Command::Value(NoteValue::ThirtySecond),
-        "64th" => Command::Value(NoteValue::SixtyFourth),
-        "rest" => Command::Rest,
-        "dotted" => Command::Dot,
-        "double-dotted" => Command::DoubleDot,
-        "tie" => Command::Tie,
-        "triplet" => Command::Tuplet(oxiguitar_model::Tuplet::TRIPLET),
-        "repeat-start" => Command::RepeatStart,
-        "repeat-close" => Command::RepeatEnd,
-        "free-time" => Command::FreeTime,
-        "double-bar" => Command::DoubleBar,
-        "semitone-up" => Command::SemitoneUp,
-        "semitone-down" => Command::SemitoneDown,
-        "multiple-ties" => Command::TieBeat,
-        "ppp" => Command::Dynamic(Dynamic::PPP),
-        "pp" => Command::Dynamic(Dynamic::PP),
-        "p" => Command::Dynamic(Dynamic::P),
-        "mp" => Command::Dynamic(Dynamic::MP),
-        "mf" => Command::Dynamic(Dynamic::MF),
-        "f" => Command::Dynamic(Dynamic::F),
-        "ff" => Command::Dynamic(Dynamic::FF),
-        "fff" => Command::Dynamic(Dynamic::FFF),
-        "fermata" => Command::Fermata(None),
-        "repeat-1-bar" => Command::Simile(Simile::Simple),
-        "repeat-2-bars" => Command::Simile(Simile::FirstOfDouble),
-        "sustain-pedal" => Command::Pedal,
-        "double-flat" => Command::Spell(-2),
-        "flat" => Command::Spell(-1),
-        "natural" => Command::Spell(0),
-        "sharp" => Command::Spell(1),
-        "double-sharp" => Command::Spell(2),
-        "change-accidental" => Command::Respell,
-        "left-hand-fingering" => Command::NextFinger { right: false },
-        _ => return effect_of(id).map(Command::Effect),
-    })
-}
-
-/// The effect an effect tool switches (M3 slice 6).
-pub(crate) fn effect_of(id: &str) -> Option<Effect> {
-    use oxiguitar_edit::HarmonicKind as H;
-    use oxiguitar_model::{
-        Beaming, BeatTechnique, Golpe, GraceKind, Hairpin, Ornament, Ottava, Slide, StrokeDirection,
-    };
-    Some(match id {
-        "ghost" => Effect::Ghost,
-        "accent" => Effect::Accent,
-        "heavy-accent" => Effect::HeavyAccent,
-        "staccato" => Effect::Staccato,
-        "let-ring" => Effect::LetRing,
-        "palm-mute" => Effect::PalmMute,
-        "dead" => Effect::Dead,
-        "natural-harmonic" => Effect::Harmonic(H::Natural),
-        "artificial-harmonic" => Effect::Harmonic(H::Artificial),
-        "fade-in" => Effect::FadeIn,
-        "grace-before" => Effect::Grace(GraceKind::BeforeBeat),
-        "grace-on" => Effect::Grace(GraceKind::OnBeat),
-        "hammer" => Effect::HammerPull,
-        "tremolo-picking" => Effect::TremoloPicking,
-        "left-hand-tapping" => Effect::LeftHandTap,
-        "legato-slide" => Effect::Slide(Slide::Legato),
-        "shift-slide" => Effect::Slide(Slide::Shift),
-        "slide-in-below" => Effect::Slide(Slide::InFromBelow),
-        "slide-in-above" => Effect::Slide(Slide::InFromAbove),
-        "slide-out-down" => Effect::Slide(Slide::OutDown),
-        "slide-out-up" => Effect::Slide(Slide::OutUp),
-        "trill" => Effect::Trill,
-        "vibrato" => Effect::Vibrato,
-        "wide-bridge-vibrato" => Effect::WideVibrato,
-        "brush-down" => Effect::Brush(StrokeDirection::Down),
-        "brush-up" => Effect::Brush(StrokeDirection::Up),
-        "tapping" => Effect::Technique(BeatTechnique::Tap),
-        "slap" => Effect::Technique(BeatTechnique::Slap),
-        "pop" => Effect::Technique(BeatTechnique::Pop),
-        "wide-vibrato" => Effect::WideLeftVibrato,
-        "bridge-vibrato" => Effect::BridgeVibrato,
-        "upper-mordent" => Effect::Ornament(Ornament::UpperMordent),
-        "lower-mordent" => Effect::Ornament(Ornament::LowerMordent),
-        "turn" => Effect::Ornament(Ornament::Turn),
-        "inverted-turn" => Effect::Ornament(Ornament::InvertedTurn),
-        "string-number" => Effect::StringNumber,
-        "fade-out" => Effect::FadeOut,
-        "volume-swell" => Effect::VolumeSwell,
-        "arpeggio-down" => Effect::Arpeggio(StrokeDirection::Down),
-        "arpeggio-up" => Effect::Arpeggio(StrokeDirection::Up),
-        "rasgueado" => Effect::Rasgueado,
-        "finger-golpe" => Effect::Golpe(Golpe::Finger),
-        "thumb-golpe" => Effect::Golpe(Golpe::Thumb),
-        "pick-scrape-up" => Effect::PickScrape(StrokeDirection::Up),
-        "pick-scrape-down" => Effect::PickScrape(StrokeDirection::Down),
-        "dead-slap" => Effect::DeadSlap,
-        "legato" => Effect::Slur,
-        "crescendo" => Effect::Hairpin(Hairpin::Crescendo),
-        "decrescendo" => Effect::Hairpin(Hairpin::Decrescendo),
-        "8va" => Effect::Ottava(Ottava::Alta8),
-        "8vb" => Effect::Ottava(Ottava::Bassa8),
-        "15ma" => Effect::Ottava(Ottava::Alta15),
-        "15mb" => Effect::Ottava(Ottava::Bassa15),
-        "slash" => Effect::Slash,
-        "barre" => Effect::Barre,
-        "beams-auto" => Effect::Beaming(Beaming::Automatic),
-        "beams-force" => Effect::Beaming(Beaming::Force),
-        "beams-break" => Effect::Beaming(Beaming::Break),
-        "beams-break-secondary" => Effect::Beaming(Beaming::BreakSecondary),
-        "tuplet-groups" => Effect::TupletGroup,
-        _ => return None,
-    })
-}
+/// The edit a palette tool makes at the caret: shared with the core's
+/// `palette` automation tool, so a tool does the same from its button and
+/// when a plugin runs it.
+pub(crate) use oxiguitar_automation::palette::command_of;
 
 /// The dialog a tool opens at the caret. No tool only shows a tab of the
 /// Inspector (#353): Rhythmic Interpretation, Alternate Endings, Directions
@@ -1455,6 +1344,8 @@ mod tests {
 
     use super::*;
     use crate::icons::{Fill, IconSet, glyphs_of, tests as icon_tests};
+    use oxiguitar_edit::Effect;
+    use oxiguitar_model::{Dynamic, NoteValue};
 
     fn set() -> IconSet {
         let faces: Vec<(Face, Fit)> = tools().map(|(_, t)| (t.face, t.fit)).collect();

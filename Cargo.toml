@@ -27,6 +27,7 @@ oxiguitar-render = { path = "crates/oxiguitar-render" }
 oxiguitar-tools = { path = "crates/oxiguitar-tools" }
 oxiguitar-play = { path = "crates/oxiguitar-play" }
 oxiguitar-edit = { path = "crates/oxiguitar-edit" }
+oxiguitar-automation = { path = "crates/oxiguitar-automation" }
 oxiguitar-host = { path = "crates/oxiguitar-host" }
 oxiguitar-testgen = { path = "crates/oxiguitar-testgen" }
 oxiguitar-plugin-api = { path = "crates/oxiguitar-plugin-api" }

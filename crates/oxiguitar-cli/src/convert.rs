@@ -17,6 +17,31 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     let [input, output] = args else {
         return crate::usage_error("convert takes a file to read and a file to write");
     };
+    let data = match std::fs::read(input) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("oxiguitar-cli: {input}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let opened = match open(input, &data) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("oxiguitar-cli: {input}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    write(input, &opened.format, &opened.score, output)
+}
+
+/// Writes `score`, read from `input` (a `from` file), as `output`, in the
+/// format its extension names; prints what the new file can't hold.
+pub(crate) fn write(
+    input: &str,
+    from: &str,
+    score: &oxiguitar_model::Score,
+    output: &str,
+) -> ExitCode {
     let Some(ext) = Path::new(output)
         .extension()
         .and_then(|e| e.to_str())
@@ -50,21 +75,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     };
 
-    let data = match std::fs::read(input) {
-        Ok(d) => d,
-        Err(e) => {
-            eprintln!("oxiguitar-cli: {input}: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    let opened = match open(input, &data) {
-        Ok(o) => o,
-        Err(e) => {
-            eprintln!("oxiguitar-cli: {input}: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    let score = oxiguitar_model::wire::to_wire(&opened.score);
+    let score = oxiguitar_model::wire::to_wire(score);
     let written = match plugins().write(format, &score) {
         Ok(w) => w,
         Err(e) => {
@@ -95,7 +106,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .count();
     println!(
         "{input} ({}) → {output} ({}){}",
-        opened.format,
+        from,
         format.spec.name,
         match lost {
             0 => String::new(),

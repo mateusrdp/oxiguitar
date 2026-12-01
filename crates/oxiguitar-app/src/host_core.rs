@@ -345,6 +345,23 @@ pub(crate) fn run_core_tool(
             }
         }
         CoreRun::Harmonize(Some(h)) => harmonize_run(app, h),
+        CoreRun::Job(job) => {
+            // Its own report: the worker answers once the change is made.
+            let at = {
+                let s = app.borrow();
+                match s.editing.caret() {
+                    Some(caret) => oxiguitar_automation::At {
+                        caret,
+                        selection: s.editing.selection(),
+                    },
+                    None => return fail("no score is open"),
+                }
+            };
+            app.borrow()
+                .worker
+                .send(Request::Automate { job, at, reply });
+            return;
+        }
     }
     app.borrow().worker.send(Request::Fence {
         before,

@@ -34,6 +34,7 @@ A tool says where else it shows, and a contributor's tool needs no change to Oxi
 | `edits` | `false` for a tool that doesn't change the score, such as one opening your settings ([Settings](settings.md#a-settings-window)): its menu entry works with no score open, and it runs while the song plays. Absent or `true`, the tool is an edit: its entry is greyed out until a score is open, and OxiGuitar refuses it while the song plays |
 | `shortcut` | The keys that run it, as `"Ctrl+Shift+W"`: Ctrl, Alt or both, Shift if wanted, and one letter, digit or punctuation mark. A shortcut needs Ctrl or Alt, so it never takes a key that enters notes. OxiGuitar's own keys come first; between plugins, the first in plugin order keeps the keys and the footer names the others at start. Help → Keyboard Shortcuts lists them, and a palette button's tooltip names its keys |
 | `toolbar` | A button in the toolbar's **Plugins** section, the one section all plugins' buttons share, after OxiGuitar's own: `symbol` or `text`, as for the palette. The button is small (an 18-pixel icon), so a symbol or one or two letters read best. For what users click often |
+| `hidden` | `true` for an automation tool (interface 3.2): it runs only when another plugin or the command line runs it with options, so it is in no menu, palette or toolbar and has no keys, and it needs an `options` schema ([Automation](#automation-tools-with-options)) |
 
 A palette tool is a button, not a mode: a click runs it, as a menu entry does. The same goes for a toolbar button. A tool with `palette` or `toolbar` and no `menu` is a button only; give it a `menu` too to have both. A tool with none of the three is in the **Plugins** menu, between Tools and Help, which all plugins share.
 
@@ -43,7 +44,7 @@ The rule is the same everywhere a plugin adds something (Mateus, 16 Nov 2026): n
 
 A plugin can run any tool there is, the core's and other plugins', as the user would from its menu: to automate a procedure, or for a plugin that acts for the user (such as a chat with a language model).
 
-- `host.tools()` lists them: `ToolEntry { owner, id, name, description, edits, options }`, the core's first (owner `CORE_TOOLS`, `"oxiguitar"`: its Tools menu, with Transpose, Find Fingering, Fit Bars and Harmonize), then each plugin's (owner its id). `options` is the JSON Schema of what runs the tool as told, as JSON text, or `None` for a tool that runs only as from its menu.
+- `host.tools()` lists them: `ToolEntry { owner, id, name, description, edits, options }`, the core's first (owner `CORE_TOOLS`, `"oxiguitar"`: its Tools menu, with Transpose, Find Fingering, Fit Bars and Harmonize, and its automation tools, below), then each plugin's (owner its id), hidden ones included. `options` is the JSON Schema of what runs the tool as told, as JSON text, or `None` for a tool that runs only as from its menu.
 - `host.run_tool(owner, id, options)` runs one and returns its report once it has run. With `options` (a JSON object its schema describes) it runs as told, without asking the user: `{"amount": 2, "scope": "track"}` transposes the caret's track up a tone. Without, it runs as from its menu: a tool with a dialog opens it for the user. An edit runs only with a score open and not while the song plays, as one change the user can undo. Ask from a thread of your own, never from inside a tool's `run`: the core runs one tool at a time, and refuses that.
 - `host.select(selection)` moves the caret or the selection first, as the user would: select bars, then run a tool on the selection.
 
@@ -57,6 +58,34 @@ To let other plugins run **your** tool as told, give its manifest entry an `opti
 ```
 
 File's entries (open, save, export) are not tools: files stay the user's.
+
+## Automation: tools with options
+
+Automation is optional: nothing here runs on its own. It is how one plugin, the command line or a test drives a feature without a window, whoever asks (a script, a test, a chat with a language model). Each repository owns the tools for its own features: OxiGuitar's for the editor, yours for what your plugin adds.
+
+**The core's automation tools** (owner `"oxiguitar"`) run the editor's own commands, so each does exactly what its button, menu entry or Inspector field does, as one change the user can undo:
+
+| Tool | What it does |
+| --- | --- |
+| `palette` | Puts any palette item (note values, rest, dots, ties, triplet, repeats, dynamics, accidentals, every note and beat effect) on notes, beats or bars, or takes it off: `{"item": "palm-mute", "on": true, "where": {"track": "Rhythm", "strings": [6], "frets": [0]}}`. `on` sets rather than switches: places already so are left alone |
+| `song` | The Song tab's fields: title, subtitle, artist, album, words, music, copyright, transcriber, instructions, notices |
+| `track` | Add, duplicate, delete, move up or down; name, short name, program, drums, tuning, capo, frets, volume, pan, mute, solo, effect order, playing chord diagrams |
+| `bar` | Insert, append, delete, clear; time and key signature, clef, tempo, triplet feel, repeats, alternate endings, directions, section, double bar, free time |
+| `beat` | Insert, delete, clear, move, move to a voice; text, chord, tuplet, the whammy bar's curve |
+| `note` | Add a fret on a string, a pitch or a drum; delete; change the fret, the fingers, the bend |
+
+They work on the caret and the selection, or on the places their `where` option names: a `track` by number (from 1) or by name, `bars` and `beats` (from 1, one number or the first and last), a `voice`, and `strings`, `frets` or `pitches` to keep only matching notes. Their schemas, from `host.tools()` or `oxiguitar-cli tools`, say the rest; a mistake comes back as a sentence that says what to change.
+
+`oxiguitar-cli run SONG.gp OUT.gp TOOL '{...}'` runs the same tools on a file.
+
+**Your own automation tools**: give a tool an `options` schema, and `"hidden": true` when it has no menu entry of its own (setting a track's amp, say). Check its options and answer a mistake with a sentence a caller can act on: an unknown key, a value out of range, a track that isn't there. Name tracks the way the core does, by number from 1 or by name.
+
+```json
+"tools": [
+  { "id": "amp", "name": "Amp", "description": "Turns the amp on or off on a track and picks its model.", "hidden": true,
+    "options": { "type": "object", "properties": { "track": { "type": ["integer", "string"] }, "on": { "type": "boolean" } } } }
+]
+```
 
 ## Changing the score
 

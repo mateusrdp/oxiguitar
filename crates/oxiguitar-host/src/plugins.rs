@@ -1294,7 +1294,9 @@ impl Plugins {
     pub fn palette_tools(&self) -> Vec<ToolRef<'_>> {
         self.tools()
             .into_iter()
-            .filter(|t| t.spec.palette.is_some() && t.plugin.manifest.as_ref().is_some())
+            .filter(|t| {
+                t.spec.palette.is_some() && !t.spec.hidden && t.plugin.manifest.as_ref().is_some()
+            })
             .collect()
     }
 
@@ -1303,7 +1305,9 @@ impl Plugins {
     pub fn toolbar_tools(&self) -> Vec<ToolRef<'_>> {
         self.tools()
             .into_iter()
-            .filter(|t| t.spec.toolbar.is_some() && t.plugin.manifest.as_ref().is_some())
+            .filter(|t| {
+                t.spec.toolbar.is_some() && !t.spec.hidden && t.plugin.manifest.as_ref().is_some()
+            })
             .collect()
     }
 
@@ -1327,7 +1331,7 @@ impl Plugins {
         let mut out: Vec<(Shortcut, ToolRef<'_>)> = Vec::new();
         let mut clashes = Vec::new();
         for tool in self.tools() {
-            if !tool.plugin.manifest.as_ref().is_some() {
+            if tool.plugin.manifest.as_ref().is_none() || tool.spec.hidden {
                 continue;
             }
             let Some(keys) = tool.spec.shortcut.as_deref().and_then(Shortcut::parse) else {
