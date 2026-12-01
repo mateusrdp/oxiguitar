@@ -450,6 +450,10 @@ fn beat_notes(
         });
     let count = notes.len().max(1) as f64;
     let whammy = fx.whammy.as_ref();
+    // The picking hand both strikes and mutes, so a palm mute on any of a
+    // beat's notes mutes all it strikes (oxiguitar-midi#51); the page
+    // already marks it on the beat.
+    let palm_mute = notes.iter().any(|n| n.effects.palm_mute);
     for (rank, note) in notes.iter().enumerate() {
         let Some((key, fret)) = key_of(note, staff) else {
             continue;
@@ -477,7 +481,7 @@ fn beat_notes(
             Sound::Dead
         } else if let Some(h) = nfx.harmonic {
             Sound::Harmonic(harmonic_kind(h))
-        } else if nfx.palm_mute {
+        } else if palm_mute {
             Sound::PalmMute
         } else {
             Sound::Normal
@@ -1762,6 +1766,32 @@ mod tests {
             .filter(|n| n.beat == 3 && n.sound == Sound::Dead)
             .count();
         assert_eq!(slap, 6);
+    }
+
+    #[test]
+    fn a_palm_mute_on_one_note_mutes_its_whole_beat() {
+        let e = played(|k, b| {
+            if k == 0 {
+                // Only the chord's lowest note is marked; a dead note on
+                // it stays dead.
+                b.notes[1].effects.palm_mute = true;
+                let mut dead = Note::fretted(4, 0);
+                dead.effects.dead = true;
+                b.notes.push(dead);
+            }
+        });
+        let sounds = |beat: usize| -> Vec<Sound> {
+            e.iter()
+                .filter(|n| n.beat == beat)
+                .map(|n| n.sound)
+                .collect()
+        };
+        let chord = sounds(0);
+        assert_eq!(chord.len(), 3);
+        assert_eq!(chord.iter().filter(|s| **s == Sound::PalmMute).count(), 2);
+        assert_eq!(chord.iter().filter(|s| **s == Sound::Dead).count(), 1);
+        // The beats after it ring free.
+        assert_eq!(sounds(1), vec![Sound::Normal]);
     }
 
     #[test]
