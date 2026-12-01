@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.26.2" date="2026-12-01" type="development">
+      <description>
+        <p>The toolbar is back on the left (#368): only the Player row is centred.</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v0.26.2</url>
+    </release>
     <release version="0.26.1" date="2026-12-01" type="development">
       <description>
         <p>The score text (#367): View → Settings… → Viewer lists the Song tab's fields and the section names. A tickbox shows or hides each on the page (Notices and Instructions, new on the page, start hidden), and each has its own font (any installed font, or the bundled Noto Sans, which now comes in bold, ...</p>
