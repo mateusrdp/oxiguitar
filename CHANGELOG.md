@@ -4,6 +4,12 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-02
+
+### Fixed
+
+- **A palm mute on one note of a chord mutes the whole chord when played** (oxiguitar-midi#51). The picking hand both strikes and mutes, so it can't mute one string of a strum. A chord with only its root marked used to play the other notes ringing free, so they drowned out the muted root. Every note a beat strikes now plays palm-muted when any of them is marked; a dead note stays dead, and a harmonic keeps its harmonic. The score is unchanged: Guitar Pro and the other formats keep the mark on the notes it was written on.
+
 ## [0.27.0] - 2026-12-01
 
 ### Added
