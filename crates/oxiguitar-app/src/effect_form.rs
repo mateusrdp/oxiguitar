@@ -40,6 +40,9 @@ pub(crate) enum Kind {
     Info,
     /// A row of colour swatches; `value` is the selected index.
     Swatches,
+    /// A drop-down whose list narrows to the options holding the words
+    /// typed (#381), for long lists such as the instruments.
+    Search,
 }
 
 /// One row of the Note or Bar tab.

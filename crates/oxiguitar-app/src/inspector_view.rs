@@ -209,6 +209,7 @@ pub(crate) fn show_rows(
             effect_form::Kind::Ticks => 6,
             effect_form::Kind::Info => 7,
             effect_form::Kind::Swatches => 8,
+            effect_form::Kind::Search => 9,
         },
         value: f.value,
         options: strings(f.options.clone()),
