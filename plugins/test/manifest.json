@@ -1,12 +1,13 @@
 {
-  "interface": "3.2",
+  "interface": "3.3",
   "id": "oxiguitar.test",
   "name": "Test plugin",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": "Tests the plugin interface. Never shipped.",
   "authors": ["The OxiGuitar contributors"],
   "license": "GPL-3.0-or-later",
   "homepage": "https://github.com/mateusrdp/oxiguitar",
+  "manual": "https://mateusrdp.github.io/oxiguitar/plugin-guide/",
   "requires": ["test-echo"],
   "ui": "ui/test.slint",
   "formats": [

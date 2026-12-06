@@ -33,7 +33,8 @@ The template's:
 | `description` | no | One or two sentences for the plugin manager |
 | `authors` | no | A list of names |
 | `license` | no | An SPDX expression, such as `"MIT OR Apache-2.0"` |
-| `homepage` | no | Where the plugin comes from |
+| `homepage` | no | Where the plugin comes from, and where its users report problems |
+| `manual` | no | Where its manual is on the web, an `https:` address: the page users and the AI assistant read to learn how to use it. A plugin without one is a plugin the assistant can't explain (interface 3.3) |
 | `conditions` | no | Where it can run (below); it is never loaded elsewhere |
 | `requires` | no | The service interfaces it calls through the host ([Services](services.md)) |
 | `formats` | no | The file formats it reads or writes ([Formats](formats.md)) |

@@ -8,6 +8,12 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **Power Tab files open through the new Power Tab plugin** (#384), a package of its own (`oxiguitar-powertab`, github.com/mateusrdp/oxiguitar-powertab), which reads the `.ptb` files of Power Tab Editor 1.0 to 1.7 that Ultimate Guitar and other sites host, and saves them. The `.deb` and `.rpm` suggest it beside the other format plugins; the core itself is unchanged.
 
+## [0.29.0] - 2026-12-06
+
+### Added
+
+- **Plugins declare where their manual is** (oxiguitar-ai#29). A manifest's new `manual` key gives the web address of the plugin's manual, and plugins can ask OxiGuitar what is installed: OxiGuitar itself and every plugin in use, each with its version, description, homepage and manual (`Host::packages`). The AI assistant uses it to answer how to do things from the manuals. Plugin interface 3.3; the SDK crates are at 3.3.0.
+
 ## [0.28.0] - 2026-12-06
 
 ### Added

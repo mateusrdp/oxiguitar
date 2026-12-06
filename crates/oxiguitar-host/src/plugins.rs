@@ -65,10 +65,10 @@ use oxiguitar_plugin_api::manifest::{
     Shortcut, ToolSpec,
 };
 use oxiguitar_plugin_api::message::{
-    Answer, Availability, Clicked, DrawPlace, DrawTimes, Drawn, Engraving, Error, ErrorKind,
-    FolderPlaces, HostAnswer, HostRequest, Link, LogEntry, PERFORMED_MAX, Perform, PlayedNote,
-    PluginFile, PluginFileState, PluginFiles, PluginFolderKind, PluginFolders, Prepare,
-    PrepareEffect, Request, decode, encode, outcome,
+    Answer, Availability, CORE_TOOLS, Clicked, DrawPlace, DrawTimes, Drawn, Engraving, Error,
+    ErrorKind, FolderPlaces, HostAnswer, HostRequest, Link, LogEntry, PERFORMED_MAX, Package,
+    Perform, PlayedNote, PluginFile, PluginFileState, PluginFiles, PluginFolderKind, PluginFolders,
+    Prepare, PrepareEffect, Request, decode, encode, outcome,
 };
 use oxiguitar_plugin_api::score::Score;
 use oxiguitar_plugin_api::signature::Sniff;
@@ -2433,6 +2433,7 @@ impl Plugins {
                 self.folder_places(manifest, &name).map(HostAnswer::Folder)
             }
             HostRequest::PluginFiles => self.plugin_files().map(HostAnswer::PluginFiles),
+            HostRequest::Packages => Ok(HostAnswer::Packages(self.packages())),
             HostRequest::TrackSettings { track } => self
                 .0
                 .core
@@ -2511,6 +2512,29 @@ impl Plugins {
                 manifest.name
             ))),
         }
+    }
+
+    /// OxiGuitar and every plugin in use, in plugin order, each with its
+    /// homepage and manual: for a plugin that helps the user find their
+    /// way (oxiguitar-ai#29).
+    pub fn packages(&self) -> Vec<Package> {
+        let core = Package {
+            id: CORE_TOOLS.to_owned(),
+            name: "OxiGuitar".to_owned(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            description: "The program itself: opening, viewing, editing, playing and saving tablature and scores, its tools, and the plugin manager.".to_owned(),
+            homepage: env!("CARGO_PKG_REPOSITORY").to_owned(),
+            manual: crate::inventory::MANUAL.to_owned(),
+        };
+        let plugins = self.ready().map(|(_, _, m)| Package {
+            id: m.id.clone(),
+            name: m.name.clone(),
+            version: m.version.to_string(),
+            description: m.description.clone(),
+            homepage: m.homepage.clone(),
+            manual: m.manual.clone(),
+        });
+        std::iter::once(core).chain(plugins).collect()
     }
 
     /// Every plugin file found and the user's plugin folder, for a plugin that

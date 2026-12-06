@@ -60,6 +60,7 @@ and takes the lock only to read or change `State`.
 | `folder(name)` | Every place a shared folder of the plugin's own name is ([Settings](settings.md#shared-folders)) |
 | `score_file()` | The open score's file, or `None` before it is saved ([Settings](settings.md#the-scores-file)) |
 | `plugin_files()` | Every plugin file found and the user's plugin folder ([Settings](settings.md#the-plugin-files)) |
+| `packages()` | OxiGuitar and every plugin in use, each with its version, description, homepage and manual (interface 3.3; [Settings](settings.md#whats-installed)) |
 | `show_view(view)`, `close_view(view)`, `set_view(view, properties)`, `set_track_settings(view, settings)` | Opens and closes a view's window, brings its panel forward, sets its component's properties, and hands back a track section's settings ([Your own UI in Slint](ui.md)) |
 | `advise(advice)` | Asks the core to show a dialog with a title, a text and up to three links, once the window is up, with a "Don't show this again" box ([Advice](advice.md)) |
 
