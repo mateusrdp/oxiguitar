@@ -1629,6 +1629,8 @@ export component AppWindow inherits Window {
     // tablature each (#380).
     in-out property <bool> time-symbols-staff: false;
     in-out property <bool> time-symbols-tab: false;
+    in property <image> time-common-icon;
+    in property <image> time-cut-icon;
     in-out property <bool> play-engraved-beat: true;
     // Settings → the count-in and metronome a session starts with (#339).
     in-out property <bool> count-in-default: false;
@@ -3218,6 +3220,8 @@ export component AppWindow inherits Window {
         bar-numbers <=> root.bar-numbers;
         time-symbols-staff <=> root.time-symbols-staff;
         time-symbols-tab <=> root.time-symbols-tab;
+        time-common-icon: root.time-common-icon;
+        time-cut-icon: root.time-cut-icon;
         play-engraved-beat <=> root.play-engraved-beat;
         count-in <=> root.count-in-default;
         metronome <=> root.metronome-default;

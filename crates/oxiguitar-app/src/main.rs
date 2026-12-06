@@ -683,6 +683,14 @@ fn main() -> Result<(), slint::PlatformError> {
     // follows the desktop, and the page is white).
     let prefs = ViewPrefs::from_value(startup.settings.get(prefs::KEY).as_ref());
     apply_prefs(&ui, prefs);
+    // The time signature symbols, drawn in the music font, name their
+    // choice in the Settings dialog (#380).
+    {
+        let s = app.borrow();
+        let icon = |k| s.inspector_icons.get(k).cloned().unwrap_or_default();
+        ui.set_time_common_icon(icon("time-common"));
+        ui.set_time_cut_icon(icon("time-cut"));
+    }
     {
         let mut s = app.borrow_mut();
         s.footer.extend(startup.notices);
