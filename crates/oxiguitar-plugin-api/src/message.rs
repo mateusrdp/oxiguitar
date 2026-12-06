@@ -1008,6 +1008,31 @@ pub enum HostRequest<'a> {
         /// The settings, a JSON object as text.
         settings: String,
     },
+    /// What is installed and in use (3.3): OxiGuitar itself first, then
+    /// every plugin it uses, in the order it looks at them, each with
+    /// where its manual is. For a plugin that helps the user find their
+    /// way, such as the AI assistant. Answered with
+    /// [`HostAnswer::Packages`].
+    Packages,
+}
+
+/// OxiGuitar or a plugin it uses, as [`HostRequest::Packages`] lists it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Package {
+    /// Its id: [`CORE_TOOLS`] for OxiGuitar, the manifest's for a plugin.
+    pub id: String,
+    /// Its name, as the user sees it.
+    pub name: String,
+    /// Its version.
+    pub version: String,
+    /// What it does, one or two sentences.
+    pub description: String,
+    /// Where it comes from, and where its users report problems; may be
+    /// empty.
+    pub homepage: String,
+    /// Where its manual is on the web, an `https:` address; empty when it
+    /// declares none.
+    pub manual: String,
 }
 
 /// What [`HostRequest::PluginFiles`] answers.
@@ -1330,6 +1355,8 @@ pub enum HostAnswer<'a> {
     /// A track's settings for the plugin, a JSON object as text (`{}` when
     /// it has none).
     TrackSettings(String),
+    /// What is installed and in use, OxiGuitar first.
+    Packages(Vec<Package>),
 }
 
 impl HostAnswer<'_> {
@@ -1351,6 +1378,7 @@ impl HostAnswer<'_> {
             HostAnswer::PluginFiles(f) => HostAnswer::PluginFiles(f),
             HostAnswer::OwnFiles(f) => HostAnswer::OwnFiles(f),
             HostAnswer::TrackSettings(t) => HostAnswer::TrackSettings(t),
+            HostAnswer::Packages(p) => HostAnswer::Packages(p),
         }
     }
 }
@@ -1701,6 +1729,7 @@ mod tests {
                 },
                 24,
             ),
+            (HostRequest::Packages, 25),
         ];
         for (request, n) in host {
             assert_eq!(first(encode(&request).unwrap()), n, "{request:?}");
@@ -1719,6 +1748,7 @@ mod tests {
             (HostAnswer::Report(String::new()), 11),
             (HostAnswer::OwnFiles(String::new()), 13),
             (HostAnswer::TrackSettings(String::new()), 14),
+            (HostAnswer::Packages(Vec::new()), 15),
         ];
         for (answer, n) in answers {
             assert_eq!(first(encode(&answer).unwrap()), n, "{answer:?}");

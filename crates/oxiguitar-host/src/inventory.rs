@@ -141,7 +141,7 @@ impl Inventory {
 }
 
 /// The manual's pages that the core's advice links to.
-const MANUAL: &str = "https://mateusrdp.github.io/oxiguitar/";
+pub(crate) const MANUAL: &str = "https://mateusrdp.github.io/oxiguitar/";
 
 /// The manual's page listing the official plugins and how to install them.
 pub fn plugins_page() -> String {

@@ -39,6 +39,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::class::InstrumentClass;
 use crate::event::EventKind;
+use crate::message::is_https;
 use crate::signature::{Signature, Sniff};
 
 /// A plugin's manifest.
@@ -67,6 +68,11 @@ pub struct Manifest {
     /// Where it comes from.
     #[serde(default)]
     pub homepage: String,
+    /// Where its manual is read on the web, an `https:` address (3.3):
+    /// its home page, where an assistant such as the AI plugin reads how
+    /// to use it. Empty when it has none.
+    #[serde(default)]
+    pub manual: String,
     /// Where the plugin can run; it is never loaded elsewhere.
     #[serde(default)]
     pub conditions: Conditions,
@@ -486,6 +492,12 @@ impl Manifest {
         }
         if self.name.trim().is_empty() {
             out.push("the name is empty".into());
+        }
+        if !self.manual.is_empty() && !is_https(&self.manual) {
+            out.push(format!(
+                "the manual {:?} is not an https: address",
+                self.manual
+            ));
         }
         if self.performs_every_beat && !self.performs {
             out.push("performs_every_beat is for a plugin that performs".into());
@@ -1275,6 +1287,31 @@ mod tests {
         // Without the key, an effect runs on chord voices too.
         let e: InstrumentSpec = serde_json::from_str(r#"{"id": "e", "name": "E"}"#).unwrap();
         assert!(e.chord_voice);
+    }
+
+    /// A manual is an https: address, or nothing (3.3).
+    #[test]
+    fn a_manual_is_an_https_address() {
+        let json = |manual: &str| {
+            format!(
+                r#"{{"interface": "3.3", "id": "me.amp", "name": "Amp",
+                    "version": "0.1.0", "manual": {manual:?}}}"#
+            )
+        };
+        for ok in ["", "https://example.org/amp/"] {
+            let m: Manifest = serde_json::from_str(&json(ok)).unwrap();
+            assert!(m.problems().is_empty(), "{ok:?}: {:?}", m.problems());
+            assert_eq!(m.manual, ok);
+        }
+        for bad in [
+            "http://example.org/",
+            "example.org",
+            "https://",
+            "file:///amp",
+        ] {
+            let m: Manifest = serde_json::from_str(&json(bad)).unwrap();
+            assert!(m.problems()[0].contains("manual"), "{bad:?}");
+        }
     }
 
     /// A hidden tool has options and no place of its own (3.2).

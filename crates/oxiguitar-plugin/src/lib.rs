@@ -70,7 +70,7 @@ pub use oxiguitar_plugin_api::display;
 pub use oxiguitar_plugin_api::event::{Event, Playback, Position, Selection};
 pub use oxiguitar_plugin_api::message::{
     Advice, Availability, CORE_TOOLS, Clicked, DrawPlace, DrawTimes, Drawn, DrawnRun, Error,
-    ErrorKind, Level, LogEntry, Perform, PerformStaff, PlayedBar, PlayedBeat, PlayedNote,
+    ErrorKind, Level, LogEntry, Package, Perform, PerformStaff, PlayedBar, PlayedBeat, PlayedNote,
     PluginFile, PluginFileState, PluginFiles, PluginFolderKind, TextMeasure, ToolEntry, TrackInfo,
 };
 pub use oxiguitar_plugin_api::score;
@@ -851,6 +851,16 @@ impl Host {
         }
     }
 
+    /// What is installed and in use (interface 3.3): OxiGuitar itself
+    /// first, then every plugin it uses, each with its homepage and where
+    /// its manual is on the web.
+    pub fn packages(&self) -> Result<Vec<Package>, Error> {
+        match self.0.request(HostRequest::Packages)? {
+            HostAnswer::Packages(p) => Ok(p),
+            other => Err(unexpected(&other)),
+        }
+    }
+
     /// The folder the plugin's `.oxp` file was unpacked into (#347): its `manifest.json`, its library and its
     /// [`PACKED_FOLDERS`] as packed, so `assets/model.bin` is
     /// `own_files()?.join("assets").join("model.bin")`. To read only:
@@ -1022,6 +1032,7 @@ impl HostServices for Detached {
             | HostRequest::Folder { .. }
             | HostRequest::PluginFiles
             | HostRequest::OwnFiles => Err(Error::not_found("a detached host has no folders")),
+            HostRequest::Packages => Ok(HostAnswer::Packages(Vec::new())),
             HostRequest::Copy { .. } => Ok(HostAnswer::Done),
             HostRequest::Tools => Ok(HostAnswer::Tools(Vec::new())),
             HostRequest::MeasureText { .. }

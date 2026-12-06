@@ -87,3 +87,7 @@ A plugin that manages the others (lists them, adds or removes their files) asks 
 - `loaded`, whether its code is loaded now.
 
 Copies another file replaces are listed too, so a plugin can show every copy of a plugin and the one that is used. What changes in the folders takes effect at the next start: OxiGuitar reads the folders once, and never unloads a plugin.
+
+## What's installed
+
+A plugin that helps the user find their way, such as the AI assistant, asks what is installed: `host.packages()` (interface 3.3) answers with OxiGuitar itself first (id `oxiguitar`), then every plugin in use, in the order OxiGuitar looks at them. Each `Package` has its `id`, `name`, `version`, `description`, `homepage` and `manual`, the web address its manifest gives for its manual (empty when it gives none). Plugins that are disabled, replaced or can't be used aren't listed.
