@@ -939,6 +939,53 @@ fn hidden_tools_run_with_options_and_set_any_tracks_settings() {
     assert!(run(5).is_err());
 }
 
+/// Interface 3.3 (oxiguitar-ai#29): a plugin lists what is installed,
+/// OxiGuitar first, each with its manual; a plugin that names none (the
+/// second test plugin) has none.
+#[test]
+fn packages_list_oxiguitar_then_the_plugins_with_their_manuals() {
+    let dir = folder("packages", &["test.oxp"]);
+    std::fs::copy(second_oxp(), dir.join("second.oxp")).unwrap();
+    let plugins = Plugins::discover(
+        std::slice::from_ref(&dir),
+        SharedSettings::default(),
+        "x11",
+        Arc::new(Editor::default()),
+    );
+    let answer = plugins.call_service("test-echo", "packages", b"").unwrap();
+    // Each line is `id version manual`; versions change with every
+    // release, so only their presence is checked.
+    let mut lines: Vec<String> = String::from_utf8(answer)
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let [id, version, manual] = line.split(' ').collect::<Vec<_>>()[..] else {
+                panic!("{line:?}");
+            };
+            assert!(
+                version
+                    .parse::<oxiguitar_host::api::manifest::Version>()
+                    .is_ok(),
+                "{line:?}"
+            );
+            format!("{id} {manual}")
+        })
+        .collect();
+    assert_eq!(
+        lines.remove(0),
+        "oxiguitar https://mateusrdp.github.io/oxiguitar/"
+    );
+    lines.sort();
+    assert_eq!(
+        lines,
+        [
+            "oxiguitar.test https://mateusrdp.github.io/oxiguitar/plugin-guide/",
+            "oxiguitar.test-second -",
+        ]
+    );
+    assert_eq!(plugins.packages().len(), 3);
+}
+
 #[test]
 fn tools_edit_the_score_and_plugins_hear_the_selection() {
     use oxiguitar_host::api::score::Score;

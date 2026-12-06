@@ -15,7 +15,7 @@ As it stands, the plugin adds three things, each in its own file:
 ## Make it yours
 
 1. Copy this folder (with its hidden `.github/` folder) somewhere of your own, and make it a git repository if you like.
-2. In `Cargo.toml`, rename the package (`example-plugin`). In `manifest.json`, change the `id` (`yourname.example`: lowercase letters and digits, starting with your own name), `name`, `description`, `authors`, `license` and `homepage`. In `build-oxp.sh`, change `NAME` (the file's name) and `LIBRARY` (the package's name with `_` for `-`), and `NAME` in `.github/workflows/build.yml`. In `tests/contract.rs`, the file's name.
+2. In `Cargo.toml`, rename the package (`example-plugin`). In `manifest.json`, change the `id` (`yourname.example`: lowercase letters and digits, starting with your own name), `name`, `description`, `authors`, `license`, `homepage` and `manual`. In `build-oxp.sh`, change `NAME` (the file's name) and `LIBRARY` (the package's name with `_` for `-`), and `NAME` in `.github/workflows/build.yml`. In `tests/contract.rs`, the file's name.
 3. Delete the parts you don't need: the module, its line in `src/lib.rs`'s `Plugin` impl, and its entry in `manifest.json`. `cargo test` tells you if the two disagree.
 4. Keep the version in `manifest.json` equal to the one in `Cargo.toml`.
 

@@ -3360,7 +3360,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde_json",
@@ -3368,7 +3368,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-api"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "miniz_oxide",
  "postcard",
@@ -3378,7 +3378,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-plugin-test"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "i-slint-compiler",
  "libc",
