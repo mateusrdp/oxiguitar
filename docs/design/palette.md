@@ -115,6 +115,10 @@ Guitar Pro 8's Design Mode sets bars per system, bar widths and beat positions b
 
 oxiguitar-guitarpro reads and writes every mark (alphaTab's GPIF reader is the reference for element names, MPL-2.0, read, never copied), keeps a note's spelling (the core drops the ones it would choose itself when the file opens), reads the systems layouts, copies a simile bar's source into it, and turns the sustain-pedal automations into beat marks. Pick scrape and Force Groups have no known Guitar Pro form: the .gp writer names them as losses. The .gp5 writer keeps what GP5 holds (slight and wide vibratos, fade-out and swell, rasgueado, string numbers, fingering) and names the rest. The plugin is built on the SDK pinned to the core commit, moved to the v0.17.0 tag once it exists, and released after the core.
 
+## Vibrato and fades leave the palette (#379, #388; 6 Dec 2026)
+
+Mateus: vibrato is its own plugin (oxiguitar-vibrato), and fade in, fade out and volume swell are special cases of the volume plugin's curve (oxiguitar-volume). The core keeps reading, writing, drawing and playing the marks (slight and wide left-hand vibrato, slight and wide bridge vibrato, the three fades), and the keys (V, Ctrl + Alt + W, <) and the Note tab still write them; the palette no longer offers the seven tools, and the `palette` automation tool no longer puts them (the plugins' own tools take options). With the plugins loaded they put their tools on the palette and play the marks their way.
+
 ## Pull requests
 
 Stacked in the core, each with its tests: (1) the model, interface 1.6 and editing, with the palette and Inspector; (2) engraving; (3) playback; (4) Multivoice and Design Mode, with the manual. Then the plugin's PR.
