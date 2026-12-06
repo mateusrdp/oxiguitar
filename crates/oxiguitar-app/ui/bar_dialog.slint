@@ -1027,6 +1027,8 @@ export component SettingsDialog inherits Rectangle {
     in property <int> paper;
     in property <bool> dark-interface;
     in-out property <bool> dark-page;
+    // 0 = all, 1 = first of row, 2 = none (`BarNumbers::ALL`'s order).
+    in-out property <int> bar-numbers;
     in-out property <bool> play-engraved-beat;
     in-out property <bool> count-in;
     in-out property <bool> metronome;
@@ -1085,6 +1087,16 @@ export component SettingsDialog inherits Rectangle {
                                 model: ["A4", "Letter"];
                                 current-index: root.paper;
                                 selected => { root.paper-picked(self.current-index); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Label { text: "Show bar numbers"; min-width: 0px; vertical-alignment: center; }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                model: ["All", "First of row", "None"];
+                                current-index: root.bar-numbers;
+                                selected => { root.bar-numbers = self.current-index; root.changed(); }
                             }
                         }
                         Text { text: "Score text"; font-size: 12px; font-weight: 700; }

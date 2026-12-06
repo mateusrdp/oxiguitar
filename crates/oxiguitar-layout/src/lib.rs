@@ -187,6 +187,25 @@ pub struct Options {
     /// How the score's own text is drawn: the header's fields, the
     /// copyright and the section names (#367).
     pub page_text: PageText,
+    /// Which bars show their number (#378).
+    pub bar_numbers: BarNumbers,
+}
+
+/// Which bars show their number above the staff (#378).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BarNumbers {
+    /// Every bar.
+    All,
+    /// The first bar of each system but the first.
+    #[default]
+    FirstOfRow,
+    /// None.
+    None,
+}
+
+impl BarNumbers {
+    /// Every choice, in the order the settings list them.
+    pub const ALL: [BarNumbers; 3] = [BarNumbers::All, BarNumbers::FirstOfRow, BarNumbers::None];
 }
 
 /// Which notations a track shows (VIEW-1).
@@ -265,6 +284,7 @@ impl Default for Options {
             bar_colour_global: false,
             drawings: Drawings::new(),
             page_text: PageText::default(),
+            bar_numbers: BarNumbers::default(),
         }
     }
 }
@@ -315,21 +335,7 @@ pub fn engrave(score: &Score, fonts: &FontSet, meta: &Metadata, options: &Option
         let systems = system::break_systems(score, &views, &plans, &painter, (width, stored));
         let drawn: Vec<engrave::DrawnSystem> = systems
             .iter()
-            .map(|s| {
-                engrave::system(
-                    score,
-                    &views,
-                    &plans,
-                    s,
-                    &painter,
-                    &options.marked,
-                    (
-                        options.active_voice,
-                        options.design,
-                        options.bar_colour_global,
-                    ),
-                )
-            })
+            .map(|s| engrave::system(score, &views, &plans, s, &painter, options))
             .collect();
         let tallest = drawn.iter().map(|d| d.height).fold(0.0, f32::max);
         if layout.has_pages()

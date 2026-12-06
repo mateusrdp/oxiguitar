@@ -1427,6 +1427,9 @@ export component AppWindow inherits Window {
     // The plugin windows, tabs and the settings follow it.
     changed dark-interface => { root.settings-changed(); }
     in-out property <bool> dynamics: false;
+    // Settings → Viewer → Show bar numbers (#378), in `BarNumbers::ALL`
+    // order: all, first of row, none.
+    in-out property <int> bar-numbers: 1;
     in-out property <bool> play-engraved-beat: true;
     // Settings → the count-in and metronome a session starts with (#339).
     in-out property <bool> count-in-default: false;
@@ -2971,6 +2974,7 @@ export component AppWindow inherits Window {
         paper: root.paper;
         dark-interface: root.dark-interface;
         dark-page <=> root.dark-page;
+        bar-numbers <=> root.bar-numbers;
         play-engraved-beat <=> root.play-engraved-beat;
         count-in <=> root.count-in-default;
         metronome <=> root.metronome-default;
