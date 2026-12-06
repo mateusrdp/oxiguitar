@@ -1029,7 +1029,9 @@ export component SettingsDialog inherits Rectangle {
     in-out property <bool> dark-page;
     // 0 = all, 1 = first of row, 2 = none (`BarNumbers::ALL`'s order).
     in-out property <int> bar-numbers;
-    in-out property <bool> time-symbols;
+    // 4/4 and 2/2 as C and the cut C, on the score and the tablature each.
+    in-out property <bool> time-symbols-staff;
+    in-out property <bool> time-symbols-tab;
     in-out property <bool> play-engraved-beat;
     in-out property <bool> count-in;
     in-out property <bool> metronome;
@@ -1100,10 +1102,20 @@ export component SettingsDialog inherits Rectangle {
                                 selected => { root.bar-numbers = self.current-index; root.changed(); }
                             }
                         }
-                        CheckBox {
-                            text: "Use Time Signature Symbols";
-                            checked: root.time-symbols;
-                            toggled => { root.time-symbols = self.checked; root.changed(); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Label { text: "Time signature symbols (C, cut C)"; min-width: 0px; vertical-alignment: center; }
+                            CheckBox {
+                                text: "Score";
+                                checked: root.time-symbols-staff;
+                                toggled => { root.time-symbols-staff = self.checked; root.changed(); }
+                            }
+                            CheckBox {
+                                text: "Tab";
+                                checked: root.time-symbols-tab;
+                                toggled => { root.time-symbols-tab = self.checked; root.changed(); }
+                            }
                         }
                         Text { text: "Score text"; font-size: 12px; font-weight: 700; }
                         HorizontalLayout {

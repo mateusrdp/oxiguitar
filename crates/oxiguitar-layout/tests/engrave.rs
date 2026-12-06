@@ -17,7 +17,9 @@ use std::path::{Path, PathBuf};
 
 use oxiguitar_display::smufl::Metadata;
 use oxiguitar_display::{DisplayList, FontSet, Item};
-use oxiguitar_layout::{BarNumbers, Engraved, Layout, Notation, Options, Paper, engrave};
+use oxiguitar_layout::{
+    BarNumbers, Engraved, Layout, Notation, Options, Paper, TimeSymbols, engrave,
+};
 use oxiguitar_model::{
     Bar, Beat, BeatKind, Duration, MasterBar, Note, NotePlace, NoteValue, Pitch, Score, Staff,
     TimeSignature, Track, Tuplet, Voice,
@@ -1262,37 +1264,56 @@ fn bar_numbers_follow_the_setting() {
     assert!(numbers(BarNumbers::None).0.is_empty());
 }
 
-/// #380: with symbols asked for, 4/4 is drawn as C and 2/2 as the cut C,
-/// in place of their digits; other time signatures keep their digits.
+/// #380: 4/4 is drawn as C and 2/2 as the cut C where symbols are asked
+/// for, the staff and the tablature each on its own; other time signatures
+/// keep their digits.
 #[test]
 fn common_and_cut_time_can_be_drawn_as_symbols() {
     let (fonts, meta) = setup();
     let mut score = tune_in_g(4);
-    let symbols = Options {
-        time_symbols: true,
+    score.tracks[0].staves[0].show_tablature = true;
+    score.tracks[0].staves[0].tuning = oxiguitar_model::Staff::standard_guitar_tuning();
+    let both = Notation {
+        standard: true,
+        tablature: true,
+    };
+    let with = |staff, tab| Options {
+        time_symbols: TimeSymbols { staff, tab },
+        notation: [(0, both)].into(),
         ..Options::default()
     };
-    let digits = engrave(&score, &fonts, &meta, &Options::default());
-    assert_eq!(count_char(&digits, '\u{E08A}'), 0);
-    assert!(count_char(&digits, '\u{E084}') > 0, "the digit 4");
-    let e = engrave(&score, &fonts, &meta, &symbols);
-    assert!(count_char(&e, '\u{E08A}') > 0, "common time's C");
-    assert_eq!(count_char(&e, '\u{E084}'), 0, "no digits for 4/4");
+    let common = |e: &Engraved| count_char(e, '\u{E08A}');
+    let fours = |e: &Engraved| count_char(e, '\u{E084}');
+    let digits = engrave(&score, &fonts, &meta, &with(false, false));
+    assert_eq!(common(&digits), 0);
+    // 4/4 as two 4s on the staff and two on the tablature.
+    let digit_fours = fours(&digits);
+    assert!(digit_fours >= 4, "{digit_fours}");
+    // One C on one of the two, the digits on the other.
+    let staff = engrave(&score, &fonts, &meta, &with(true, false));
+    let tab = engrave(&score, &fonts, &meta, &with(false, true));
+    for one in [&staff, &tab] {
+        assert_eq!(common(one), 1);
+        assert_eq!(fours(one), digit_fours - 2);
+    }
+    let all = engrave(&score, &fonts, &meta, &with(true, true));
+    assert_eq!((common(&all), fours(&all)), (2, digit_fours - 4));
     for mb in &mut score.master_bars {
         mb.time_signature = TimeSignature {
             numerator: 2,
             denominator: 2,
         };
     }
-    assert!(count_char(&engrave(&score, &fonts, &meta, &symbols), '\u{E08B}') > 0);
+    let cut = engrave(&score, &fonts, &meta, &with(true, true));
+    assert_eq!(count_char(&cut, '\u{E08B}'), 2);
     for mb in &mut score.master_bars {
         mb.time_signature = TimeSignature {
             numerator: 3,
             denominator: 4,
         };
     }
-    let e = engrave(&score, &fonts, &meta, &symbols);
-    assert_eq!(count_char(&e, '\u{E08A}') + count_char(&e, '\u{E08B}'), 0);
+    let e = engrave(&score, &fonts, &meta, &with(true, true));
+    assert_eq!(common(&e) + count_char(&e, '\u{E08B}'), 0);
 }
 
 /// docs/design/drums.md: a drum track's tablature shows each element's
