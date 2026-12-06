@@ -29,6 +29,24 @@ impl Pitch {
         let name = NAMES.get(usize::from(self.0 % 12)).copied().unwrap_or("?");
         format!("{name}{octave}")
     }
+
+    /// The note a step of the key above (`up`) or below this one: the next
+    /// note of the major scale of the key signature with `fifths` sharps
+    /// (or flats, negative), which its relative minor shares. A note
+    /// outside the scale goes to the nearest scale note that way, at most
+    /// two semitones off. Trills and ornaments move by it (#385).
+    pub fn step_in_key(self, fifths: i8, up: bool) -> Pitch {
+        const MAJOR: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
+        let tonic = (7 * i32::from(fifths)).rem_euclid(12);
+        let in_scale = |p: i32| MAJOR.contains(&(p - tonic).rem_euclid(12));
+        let k = i32::from(self.0);
+        let step = if up { 1 } else { -1 };
+        let mut p = k + step;
+        while !in_scale(p) && (p - k).abs() < 3 {
+            p += step;
+        }
+        Pitch(u8::try_from(p.clamp(0, 127)).unwrap_or(self.0))
+    }
 }
 
 /// Where a note is: on a string and fret, or as a plain pitch for instruments
@@ -339,6 +357,22 @@ pub struct Trill {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_step_of_the_key() {
+        let step = |k: u8, fifths: i8, up: bool| Pitch(k).step_in_key(fifths, up).0;
+        // In C: above E is F, below C is B, above G is A; in G, above E is
+        // F sharp; in F, above A is B flat.
+        assert_eq!(step(64, 0, true), 65);
+        assert_eq!(step(60, 0, false), 59);
+        assert_eq!(step(67, 0, true), 69);
+        assert_eq!(step(64, 1, true), 66);
+        assert_eq!(step(69, -1, true), 70);
+        // Out of the scale: C sharp in C goes up to D, down to C.
+        assert_eq!(step(61, 0, true), 62);
+        assert_eq!(step(61, 0, false), 60);
+        assert_eq!(step(127, 0, true), 127, "no higher");
+    }
 
     #[test]
     fn pitch_names() {

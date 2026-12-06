@@ -227,7 +227,7 @@ Guitar Pro 8's keys, and a few of our own for effects it gives none (the effect'
 | Ctrl + Alt + Y | Artificial harmonic (an octave up) | Note |
 | Alt + P | Pinch harmonic | Note |
 | Alt + T | Tapped harmonic (12 frets up) | Note |
-| N | Trill with the next fret up, in sixteenths | Note |
+| N | Trill with the next note of the key (up the string, or down it at the last fret), in sixteenths | Note |
 | B | The bend editor | Note |
 | " | Tremolo picking, in thirty-seconds | Beat |
 | T or ) | Tapping | Beat |
