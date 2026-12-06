@@ -73,7 +73,8 @@ packages of their own: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa
 and oxiguitar-pipewire (installed with it by default), oxiguitar-picking
 for how strings are picked, oxiguitar-vibrato for vibrato,
 oxiguitar-volume for fades and swells, oxiguitar-nam for amplifier models,
-oxiguitar-eq for an equalizer and oxiguitar-wah for a wah-wah pedal. No telemetry: it never uploads anything."
+oxiguitar-eq for an equalizer and oxiguitar-wah for a wah-wah pedal. No
+telemetry: it never uploads anything."
 if [[ "$build" == x11 ]]; then
     summary="$summary (X11 build, deprecated)"
     description="$description
