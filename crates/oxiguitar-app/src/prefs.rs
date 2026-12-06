@@ -6,7 +6,7 @@
 //! the Settings dialog's. They are things a user sets once (Mateus, 18 Oct
 //! 2026), so the app remembers them. No window code here.
 
-use oxiguitar_layout::{Layout, Paper};
+use oxiguitar_layout::{BarNumbers, Layout, Paper};
 use serde_json::{Map, Value, json};
 
 /// The settings key.
@@ -15,6 +15,8 @@ pub(crate) const KEY: &str = "view";
 /// Names in settings.json, in `Layout::ALL` and `Paper::ALL` order.
 const LAYOUTS: [&str; 4] = ["page", "vertical", "horizontal", "parchment"];
 const PAPERS: [&str; 2] = ["a4", "letter"];
+/// In `BarNumbers::ALL` order.
+const BAR_NUMBERS: [&str; 3] = ["all", "first_of_row", "none"];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ViewPrefs {
@@ -43,6 +45,8 @@ pub(crate) struct ViewPrefs {
     /// session only. Both off by default.
     pub(crate) count_in: bool,
     pub(crate) metronome: bool,
+    /// Settings → Viewer → Show bar numbers (#378).
+    pub(crate) bar_numbers: BarNumbers,
 }
 
 // f32 doesn't implement Eq (NaN != NaN), but our zoom values are never NaN.
@@ -61,6 +65,7 @@ impl Default for ViewPrefs {
             play_engraved_beat: true,
             count_in: false,
             metronome: false,
+            bar_numbers: BarNumbers::default(),
         }
     }
 }
@@ -102,6 +107,9 @@ impl ViewPrefs {
             play_engraved_beat: flag("play_engraved_beat", d.play_engraved_beat),
             count_in: flag("count_in", d.count_in),
             metronome: flag("metronome", d.metronome),
+            bar_numbers: pick("bar_numbers", &BAR_NUMBERS)
+                .and_then(|i| BarNumbers::ALL.get(i).copied())
+                .unwrap_or(d.bar_numbers),
         }
     }
 
@@ -138,6 +146,13 @@ impl ViewPrefs {
         map.insert("play_engraved_beat".into(), json!(self.play_engraved_beat));
         map.insert("count_in".into(), json!(self.count_in));
         map.insert("metronome".into(), json!(self.metronome));
+        map.insert(
+            "bar_numbers".into(),
+            json!(name(
+                &BAR_NUMBERS,
+                BarNumbers::ALL.iter().position(|b| *b == self.bar_numbers)
+            )),
+        );
         Value::Object(map)
     }
 }
@@ -153,6 +168,7 @@ mod tests {
         assert_eq!(ViewPrefs::from_value(Some(&json!("nonsense"))), d);
         assert_eq!(d.score_zoom, 1.0);
         assert_eq!(d.ui_zoom, 1.0);
+        assert_eq!(d.bar_numbers, BarNumbers::FirstOfRow);
     }
 
     #[test]
@@ -177,9 +193,11 @@ mod tests {
             play_engraved_beat: true,
             count_in: true,
             metronome: true,
+            bar_numbers: BarNumbers::All,
         };
         let v = p.to_value(Some(&json!({"later": 3})));
         assert_eq!(v["layout"], json!("horizontal"));
+        assert_eq!(v["bar_numbers"], json!("all"));
         assert_eq!(v["paper"], json!("letter"));
         assert_eq!(v["later"], json!(3));
         assert_eq!(v["score_zoom"], json!(2.0));

@@ -103,7 +103,7 @@ use i_slint_backend_winit::winit::keyboard::{Key, KeyCode, PhysicalKey};
 use i_slint_backend_winit::{EventResult, WinitWindowAccessor};
 use oxiguitar_display::Rect;
 use oxiguitar_host::Level;
-use oxiguitar_layout::{Layout, Paper};
+use oxiguitar_layout::{BarNumbers, Layout, Paper};
 use slint::{
     ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel,
     Weak,
@@ -1406,6 +1406,9 @@ fn apply_prefs(ui: &AppWindow, p: ViewPrefs) {
     ui.set_count_in_default(p.count_in);
     ui.set_metronome_default(p.metronome);
     let index = |found: Option<usize>| found.unwrap_or(0) as i32;
+    ui.set_bar_numbers(index(
+        BarNumbers::ALL.iter().position(|b| *b == p.bar_numbers),
+    ));
     ui.invoke_pick_layout(index(Layout::ALL.iter().position(|l| *l == p.layout)));
     ui.invoke_pick_paper(index(Paper::ALL.iter().position(|q| *q == p.paper)));
     // Restore the score zoom the user left it at.
@@ -1705,6 +1708,10 @@ fn settings_changed(app: &Shared) {
         .copied()
         .unwrap_or_default();
     s.settings.dynamics = ui.get_dynamics();
+    s.settings.bar_numbers = BarNumbers::ALL
+        .get(ui.get_bar_numbers() as usize)
+        .copied()
+        .unwrap_or_default();
     s.settings.design = ui.get_design_mode();
     s.settings.screen_width = screen_width(&ui, s.zoom);
     // Remember the View menu for next time, when it changed.
@@ -1721,6 +1728,7 @@ fn settings_changed(app: &Shared) {
         play_engraved_beat: ui.get_play_engraved_beat(),
         count_in: ui.get_count_in_default(),
         metronome: ui.get_metronome_default(),
+        bar_numbers: s.settings.bar_numbers,
     };
     if prefs != s.prefs {
         s.prefs = prefs;

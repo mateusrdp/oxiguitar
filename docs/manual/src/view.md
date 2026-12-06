@@ -2,7 +2,7 @@
 
 **View → Settings…** opens one dialog for what you set once, with a tab for each part of OxiGuitar:
 
-- **Viewer**: **Dark interface**, **Dark page**, **Paper size** (A4 or Letter, for PDFs) and the **score text** (below).
+- **Viewer**: **Dark interface**, **Dark page**, **Paper size** (A4 or Letter, for PDFs), **Show bar numbers** (**All**, **First of row**, the default, or **None**; PDFs follow it too) and the **score text** (below).
 - **Editor**: **Play the beat after each note edit**.
 - **Player**: **Output**, where the sound goes ([Playing a score](playback.md#output)), and **Start with the count-in on** and **Start with the metronome on**, which are what each session starts with: the Player tab's buttons still change them while you play.
 

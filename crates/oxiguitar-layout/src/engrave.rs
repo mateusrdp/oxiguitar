@@ -31,6 +31,7 @@ use crate::system::{
     Plans, SystemSpec, TAB_GAP, View, bar_prefix, bar_suffix, track_name_size, track_names,
 };
 use crate::text::{Align, PageField, STANDARD_STAFF_SPACE, TextStyle};
+use crate::{BarNumbers, Options};
 
 /// Length of rhythm stems below a tab staff, in staff spaces from its
 /// bottom line.
@@ -198,9 +199,16 @@ pub(crate) fn system(
     plans: &Plans,
     spec: &SystemSpec,
     p: &Painter<'_>,
-    marked: &BTreeSet<(usize, usize, usize)>,
-    (active_voice, design, bar_colour_global): (Option<usize>, bool, bool),
+    options: &Options,
 ) -> DrawnSystem {
+    let Options {
+        ref marked,
+        active_voice,
+        design,
+        bar_colour_global,
+        bar_numbers,
+        ..
+    } = *options;
     let sp = p.sp;
     let tg = TAB_GAP * sp;
 
@@ -459,8 +467,14 @@ pub(crate) fn system(
         };
         // Staff lines are drawn per-bar below so they pick up the bar colour.
         ctx.clefs_and_key(&mut list, spec.indent, clef, fifths);
-        if vi == 0 && (spec.index > 0 || design) {
-            let mut label = if spec.index > 0 {
+        // The first system's first bar is numbered only when every bar is.
+        let numbered = match bar_numbers {
+            BarNumbers::All => true,
+            BarNumbers::FirstOfRow => spec.index > 0,
+            BarNumbers::None => false,
+        };
+        if vi == 0 && (numbered || design) {
+            let mut label = if numbered {
                 (spec.first + 1).to_string()
             } else {
                 String::new()
@@ -489,6 +503,19 @@ pub(crate) fn system(
                 band.top - 2.0 * sp,
                 paint,
             );
+        }
+        // Every bar after the system's first, at its bar line.
+        if vi == 0 && bar_numbers == BarNumbers::All {
+            for bx in bars.iter().skip(1) {
+                p.text(
+                    &mut list,
+                    &(bx.index + 1).to_string(),
+                    1.6 * sp,
+                    bx.start,
+                    band.top - 2.0 * sp,
+                    Paint::Muted,
+                );
+            }
         }
         // Draw staff lines once at system level so they span the full
         // system width. Bar colour is applied to bar elements below.

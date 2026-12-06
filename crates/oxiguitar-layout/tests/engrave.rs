@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use oxiguitar_display::smufl::Metadata;
 use oxiguitar_display::{DisplayList, FontSet, Item};
-use oxiguitar_layout::{Engraved, Layout, Notation, Options, Paper, engrave};
+use oxiguitar_layout::{BarNumbers, Engraved, Layout, Notation, Options, Paper, engrave};
 use oxiguitar_model::{
     Bar, Beat, BeatKind, Duration, MasterBar, Note, NotePlace, NoteValue, Pitch, Score, Staff,
     TimeSignature, Track, Tuplet, Voice,
@@ -1217,6 +1217,49 @@ fn systems_hold_the_bars_set_in_design_mode() {
         _ => false,
     });
     assert!(red, "the count in red");
+}
+
+/// #378: every bar, the first of each system but the first, or none.
+#[test]
+fn bar_numbers_follow_the_setting() {
+    let (fonts, meta) = setup();
+    let score = tune_in_g(20);
+    let numbers = |bar_numbers: BarNumbers| -> (Vec<usize>, Vec<usize>) {
+        let e = engrave(
+            &score,
+            &fonts,
+            &meta,
+            &Options {
+                bar_numbers,
+                ..Options::default()
+            },
+        );
+        let mut shown: Vec<usize> = e
+            .pages
+            .iter()
+            .flat_map(|page| &page.items)
+            .filter_map(|i| match i {
+                Item::Glyphs(run) if run.paint == oxiguitar_display::Paint::Muted => {
+                    run.text.parse().ok()
+                }
+                _ => None,
+            })
+            .collect();
+        shown.sort_unstable();
+        let firsts = e
+            .hits
+            .systems
+            .iter()
+            .map(|s| s.staves[0].bars[0].bar + 1)
+            .collect();
+        (shown, firsts)
+    };
+    let (all, firsts) = numbers(BarNumbers::All);
+    assert_eq!(all, (1..=20).collect::<Vec<_>>());
+    assert!(firsts.len() > 1, "several systems: {firsts:?}");
+    let (first_of_row, _) = numbers(BarNumbers::FirstOfRow);
+    assert_eq!(first_of_row, firsts[1..]);
+    assert!(numbers(BarNumbers::None).0.is_empty());
 }
 
 /// docs/design/drums.md: a drum track's tablature shows each element's

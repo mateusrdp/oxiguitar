@@ -15,7 +15,7 @@ use oxiguitar_edit::{BarCheck, Caret, Command, History, Region, Selection};
 use oxiguitar_host::Plugins;
 use oxiguitar_host::api::message::{Level as LogLevel, LogEntry};
 use oxiguitar_host::sidecar::{Kept, KeptEntry, KeptScore, Sidecar, TrackEntry};
-use oxiguitar_layout::{Engraved, Hits, Layout, Notation, Options, Paper, engrave};
+use oxiguitar_layout::{BarNumbers, Engraved, Hits, Layout, Notation, Options, Paper, engrave};
 use oxiguitar_model::{Mix, Score};
 use oxiguitar_tools::Availability;
 
@@ -43,6 +43,8 @@ pub(crate) struct Settings {
     pub(crate) design: bool,
     /// How the score's own text is drawn: View → Settings → Viewer.
     pub(crate) page_text: PageTextPrefs,
+    /// Which bars show their number: View → Settings → Viewer (#378).
+    pub(crate) bar_numbers: BarNumbers,
 }
 
 impl Default for Settings {
@@ -57,6 +59,7 @@ impl Default for Settings {
             active_voice: Some(0),
             design: false,
             page_text: PageTextPrefs::default(),
+            bar_numbers: BarNumbers::default(),
         }
     }
 }
@@ -72,6 +75,7 @@ impl Settings {
             notation: self.notation.clone(),
             active_voice: self.active_voice,
             design: self.design,
+            bar_numbers: self.bar_numbers,
             ..Options::default().with_paper(self.paper)
         }
     }
