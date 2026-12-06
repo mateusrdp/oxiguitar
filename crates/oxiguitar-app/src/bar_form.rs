@@ -162,11 +162,11 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
             ],
             ..effect_form::swatches("bar-colour", "", f.bar_colour_index as i32)
         },
-        effect_form::heading("Time".to_owned()),
+        effect_form::heading("heading-time", "Time".to_owned()),
         effect_form::number_in("numerator", "Beats a bar", f.numerator, 1, 32),
         effect_form::choice("denominator", "Beat unit", &UNITS, pick(f.denominator)),
         effect_form::switch("free-time", "Free time", f.free_time),
-        effect_form::heading("Key and clef".to_owned()),
+        effect_form::heading("heading-key-clef", "Key and clef".to_owned()),
         Field {
             options: key_names(),
             ..effect_form::choice("key", "Key", &[], pick(f.key))
@@ -176,13 +176,13 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
             options: CLEFS.iter().map(|(n, _)| (*n).to_owned()).collect(),
             ..effect_form::choice("clef", "Clef", &[], pick(f.clef))
         },
-        effect_form::heading("Tempo".to_owned()),
+        effect_form::heading("heading-tempo", "Tempo".to_owned()),
         effect_form::number_in("tempo", "BPM", f.tempo, 1, 2000),
         Field {
             options: FEELS.iter().map(|(n, _)| (*n).to_owned()).collect(),
             ..effect_form::choice("feel", "Feel", &[], pick(f.feel))
         },
-        effect_form::heading("Repeats".to_owned()),
+        effect_form::heading("heading-repeats", "Repeats".to_owned()),
         effect_form::switch("repeat-start", "Opens", f.repeat_start),
         effect_form::switch("repeat-end", "Closes", f.repeat_count >= 2),
     ];
@@ -207,15 +207,24 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
         (1..=ENDINGS).map(|n| n.to_string()).collect(),
         bits,
     ));
-    rows.push(effect_form::heading("Section".to_owned()));
+    rows.push(effect_form::heading(
+        "heading-section",
+        "Section".to_owned(),
+    ));
     rows.push(effect_form::text("letter", "Letter", &f.letter));
     rows.push(effect_form::text("section", "Name", &f.section));
-    rows.push(effect_form::heading("Bar line".to_owned()));
+    rows.push(effect_form::heading(
+        "heading-bar-line",
+        "Bar line".to_owned(),
+    ));
     rows.push(Field {
         parts: vec![Part::Symbol("double-bar")],
         ..effect_form::switch("double-bar", "Double bar line", f.double_bar)
     });
-    rows.push(effect_form::heading("Directions".to_owned()));
+    rows.push(effect_form::heading(
+        "heading-directions",
+        "Directions".to_owned(),
+    ));
     for (i, (name, d)) in DIRECTIONS.iter().enumerate() {
         rows.push(Field {
             parts: parts_of(*d),

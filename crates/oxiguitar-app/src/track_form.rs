@@ -337,7 +337,7 @@ pub(crate) fn fields(
         effect_form::number_in("capo", "Capo", f.capo, 0, 24),
         effect_form::number_in("frets", "Frets", f.frets, 12, 36),
         effect_form::switch("chords", "Play chords", f.play_chords),
-        effect_form::heading("Tuning".to_owned()),
+        effect_form::heading("heading-tuning", "Tuning".to_owned()),
         // What the tuning comes to (or why it can't be), first under its
         // heading (#353).
         effect_form::info(message, error),

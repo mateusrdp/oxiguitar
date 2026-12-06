@@ -50,6 +50,7 @@ mod editing;
 mod effect_form;
 mod engraving;
 mod faces;
+mod folds;
 mod footer;
 mod icons;
 mod inspector;
@@ -187,6 +188,8 @@ struct App {
     palette_shown: Arc<Vec<palette::ShownGroup>>,
     /// Which palette groups are collapsed.
     palette: palette::Palette,
+    /// Which Inspector sections are folded (#389), kept in settings.json.
+    folds: folds::Folds,
     /// The scale the icons were drawn for.
     icons_scale: f32,
     /// The newest engraving: its id and where its sheets sit, in points.
@@ -483,6 +486,7 @@ fn main() -> Result<(), slint::PlatformError> {
         palette_icons: None,
         palette_shown: Arc::new(palette::shown(&plugin_palette_tools(&startup.plugins))),
         palette: palette::Palette::default(),
+        folds: folds::Folds::default(),
         icons_scale: 0.0,
         engraving: 0,
         sheets: Sheets::default(),
@@ -691,6 +695,7 @@ fn main() -> Result<(), slint::PlatformError> {
         for asked in startup.advice {
             advice::ask(asked);
         }
+        s.folds = folds::Folds::from_value(startup.settings.get(folds::KEY).as_ref());
         s.stored = startup.settings;
         s.prefs = prefs;
         // s.zoom and s.ui_zoom default to 1.0; restore the persisted
@@ -837,6 +842,10 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_track_edited(move |id, text| track_changed(&a, id.as_str(), 0, text.as_str()));
     let a = app.clone();
     ui.on_track_section_moved(move |i, up| track_section_moved(&a, i, up));
+    let a = app.clone();
+    ui.on_inspector_folded(move |id| inspector_folded(&a, &id));
+    let a = app.clone();
+    ui.on_track_section_folded(move |i| track_section_folded(&a, i));
     let a = app.clone();
     ui.on_transpose_dialog_done(move |ok| transpose_dialog_done(&a, ok));
     let a = app.clone();
