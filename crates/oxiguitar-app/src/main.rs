@@ -126,7 +126,7 @@ mod ui {
 use ui::{
     AdviceLink, AppWindow, AreaState, BoxItem, FieldPart, FooterRow, GridPoint, InspectorField,
     InspectorVoice, ManagerRow, PaletteGroupRow, PaletteToolRow, PluginLinks, PluginManagerWindow,
-    PluginMenu, PluginMenuItem, PluginSection, ShortcutLine, SongField, TileItem, ToolRow,
+    PluginMenu, PluginMenuItem, PluginSection, Search, ShortcutLine, SongField, TileItem, ToolRow,
     ToolbarItemRow, ToolbarSectionRow, TrackRow,
 };
 
@@ -1262,6 +1262,16 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     install_plugin_links(&ui.global::<PluginLinks<'_>>(), &app);
+    // Long drop-downs narrow as the palette's search does (#381).
+    let search = ui.global::<Search<'_>>();
+    search.on_matches(|name, query| palette::matches(&name, &query.to_lowercase()));
+    search.on_first(|options, query| {
+        let query = query.to_lowercase();
+        options
+            .iter()
+            .position(|o| palette::matches(&o, &query))
+            .map_or(-1, |i| i32::try_from(i).unwrap_or(-1))
+    });
     let a = app.clone();
     ui.on_open_plugin_manager(move || open_plugin_manager(&a));
     let a = app.clone();

@@ -699,7 +699,8 @@ export struct InspectorField {
     // 6 a row of numbered tickboxes (`value` holds one bit for each),
     // 7 a line of small text (red when `value` is 1),
     // 8 a row of colour swatches (`value` holds the selected index),
-    //    with `global` true when the checkbox is checked.
+    //    with `global` true when the checkbox is checked,
+    // 9 a drop-down whose list narrows as one types (#381).
     kind: int,
     value: int,
     options: [string],
@@ -712,6 +713,111 @@ export struct InspectorField {
     parts: [FieldPart],
 }
 
+
+// Which options a search shows (#381): main.rs answers with the palette
+// search's rule, every word typed in the name, whatever the case.
+export global Search {
+    pure callback matches(string, string) -> bool;
+    // The first of the options that matches the query, or -1: Enter
+    // picks it.
+    pure callback first([string], string) -> int;
+}
+
+// A drop-down for long lists (#381): it shows the option picked; a click
+// opens a search field over the options, and typing keeps only those
+// whose names hold every word typed. Enter or a click picks one.
+component SearchChoice inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    callback selected(int);
+    property <string> query;
+    min-height: 32px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Palette.border;
+    background: touch.has-hover ? Palette.control-background.darker(0.05) : Palette.control-background;
+    accessible-role: combobox;
+    accessible-value: root.options[root.current];
+    accessible-action-default => { root.query = ""; popup.show(); }
+    touch := TouchArea {
+        clicked => { root.query = ""; popup.show(); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        Text {
+            text: root.options[root.current];
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            color: Palette.control-foreground;
+        }
+        Image {
+            width: 12px;
+            source: @image-url("../../../assets/icons/ui/chevron-down.svg");
+            colorize: Palette.control-foreground.transparentize(0.4);
+        }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 2px;
+        width: max(root.width, 220px);
+        height: 300px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Palette.border;
+            background: Palette.background;
+            drop-shadow-blur: 6px;
+            drop-shadow-color: #0004;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 4px;
+                search := LineEdit {
+                    placeholder-text: "Type to filter";
+                    text <=> root.query;
+                    init => { self.focus(); }
+                    accepted => {
+                        let i = Search.first(root.options, root.query);
+                        if (i >= 0) {
+                            root.selected(i);
+                            popup.close();
+                        }
+                    }
+                }
+                ScrollView {
+                    VerticalLayout {
+                        alignment: start;
+                        for o[i] in root.options : Rectangle {
+                            property <bool> shown: Search.matches(o, root.query);
+                            visible: self.shown;
+                            height: self.shown ? 26px : 0px;
+                            border-radius: 3px;
+                            background: i == root.current ? Palette.selection-background.transparentize(0.6)
+                                : row-touch.has-hover ? Palette.foreground.transparentize(0.92) : transparent;
+                            row-touch := TouchArea {
+                                clicked => {
+                                    root.selected(i);
+                                    popup.close();
+                                }
+                            }
+                            Text {
+                                x: 8px;
+                                width: parent.width - 16px;
+                                height: parent.height;
+                                text: o;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 // The rows of the Bar and Note tabs, each as its kind says: label on the
 // left (40 %), control filling the rest.
@@ -799,6 +905,18 @@ component FieldRows inherits VerticalLayout {
                 model: f.options;
                 current-index: f.value;
                 selected => { root.changed(f.id, self.current-index); }
+            }
+        }
+        if f.kind == 9 : HorizontalLayout {
+            spacing: 6px;
+            max-height: 40px;
+            Text { text: f.label; font-size: 12px; vertical-alignment: center; width: 40%; wrap: word-wrap; }
+            SearchChoice {
+                min-width: 60px;
+                horizontal-stretch: 1;
+                options: f.options;
+                current: f.value;
+                selected(i) => { root.changed(f.id, i); }
             }
         }
         if f.kind == 3 : HorizontalLayout {
