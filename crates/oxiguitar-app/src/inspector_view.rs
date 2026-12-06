@@ -174,6 +174,8 @@ pub(crate) fn sync_inspector(app: &Shared, ui: &AppWindow) {
                 inspector::Fill::Unknown => 3,
             },
             current: r.current,
+            voice: i32::try_from(r.voice).unwrap_or(0),
+            compact: r.compact,
         })
         .collect();
     ui.set_bar_info_voices(ModelRc::new(VecModel::from(rows)));

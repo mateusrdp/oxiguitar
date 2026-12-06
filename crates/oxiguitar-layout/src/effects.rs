@@ -37,6 +37,9 @@ pub(crate) struct Geometry<'a> {
     pub(crate) tg: f32,
     /// The system's right edge.
     pub(crate) right: f32,
+    /// Hammer-ons and pull-offs are told apart (#387): a run of legato
+    /// notes is split where it turns, and each arc has its H or P.
+    pub(crate) hp_letters: bool,
 }
 
 impl Geometry<'_> {
@@ -360,19 +363,94 @@ fn tab_half(p: &Painter<'_>, g: &Geometry<'_>, n: &NoteInfo) -> f32 {
         .map_or(0.0, |(_, label)| p.tab_number_width(g.tg, label) / 2.0)
 }
 
-/// The next note on the same string after mark `i` in the same voice.
-fn next_on_string<'m, 'a>(
-    marks: &[&'m Mark<'a>],
-    i: usize,
-    string: u8,
-) -> Option<(&'m Mark<'a>, &'a NoteInfo)> {
-    marks.iter().skip(i + 1).find_map(|m| {
-        m.beat
-            .notes
+/// The next note on the same string after mark `i` in the same voice, and
+/// its mark's index.
+fn next_on_string<'a>(marks: &[&Mark<'a>], i: usize, string: u8) -> Option<(usize, &'a NoteInfo)> {
+    marks
+        .iter()
+        .enumerate()
+        .skip(i + 1)
+        .find_map(|(j, m)| on_string(m, string).map(|n| (j, n)))
+}
+
+/// The last note on the same string before mark `i` in the same voice.
+fn previous_on_string<'a>(marks: &[&Mark<'a>], i: usize, string: u8) -> Option<&'a NoteInfo> {
+    marks[..i].iter().rev().find_map(|m| on_string(m, string))
+}
+
+fn on_string<'a>(m: &Mark<'a>, string: u8) -> Option<&'a NoteInfo> {
+    m.beat
+        .notes
+        .iter()
+        .find(|n| n.tab.as_ref().is_some_and(|(s, _)| *s == string))
+}
+
+/// Whether going from `a` to `b` goes up the neck (a hammer-on) or down (a
+/// pull-off); `None` when a fret is unknown.
+fn rising(a: &NoteInfo, b: &NoteInfo) -> Option<bool> {
+    Some(b.fret? >= a.fret?)
+}
+
+/// A note that hammers or pulls to the next on its string, not by a slide
+/// (a slide draws its own line).
+fn legato(n: &NoteInfo) -> bool {
+    n.effects.hammer_pull
+        && !n
+            .effects
+            .slides
             .iter()
-            .find(|n| n.tab.as_ref().is_some_and(|(s, _)| *s == string))
-            .map(|n| (*m, n))
-    })
+            .any(|s| matches!(s, Slide::Shift | Slide::Legato))
+}
+
+/// Whether the legato from `prev` into `n` carries on through `n` in one
+/// arc (#387): always, unless hammer-ons and pull-offs are told apart and
+/// the way turns at `n`.
+fn carries_on(marks: &[&Mark<'_>], i: usize, prev: &NoteInfo, n: &NoteInfo, letters: bool) -> bool {
+    if !legato(n) {
+        return false;
+    }
+    if !letters {
+        return true;
+    }
+    let string = n.tab.as_ref().map(|(s, _)| *s);
+    let next = string.and_then(|s| next_on_string(marks, i, s));
+    match (rising(prev, n), next.and_then(|(_, t)| rising(n, t))) {
+        (Some(a), Some(b)) => a == b,
+        _ => true,
+    }
+}
+
+/// A run of legato notes on one string: one arc from its first note to the
+/// note after its last (the system's end when that is on a later line).
+struct Run<'a> {
+    /// The note after the run's last legato note, and its mark's x.
+    end: Option<(f32, &'a NoteInfo)>,
+    /// Up the neck (H) or down (P), from its first step.
+    up: bool,
+}
+
+/// The run starting at note `n` of mark `i`.
+fn run_from<'a>(marks: &[&Mark<'a>], i: usize, n: &'a NoteInfo, letters: bool) -> Run<'a> {
+    let Some(string) = n.tab.as_ref().map(|(s, _)| *s) else {
+        return Run {
+            end: None,
+            up: true,
+        };
+    };
+    let first = next_on_string(marks, i, string);
+    let up = first.and_then(|(_, t)| rising(n, t)).unwrap_or(true);
+    let (mut cur, mut next) = (n, first);
+    while let Some((j, t)) = next {
+        if !carries_on(marks, j, cur, t, letters) {
+            break;
+        }
+        cur = t;
+        next = next_on_string(marks, j, string);
+    }
+    Run {
+        end: next.map(|(j, t)| (marks[j].x, t)),
+        up,
+    }
 }
 
 /// Hammer-ons, pull-offs and slides: from a note to the next note on the
@@ -382,98 +460,27 @@ fn connections(p: &Painter<'_>, list: &mut DisplayList, marks: &[&Mark<'_>], g: 
     let hw = p.width(glyphs::NOTEHEAD_BLACK);
     for (i, m) in marks.iter().enumerate() {
         for n in &m.beat.notes {
-            let hp = n.effects.hammer_pull;
+            let string = n.tab.as_ref().map(|(s, _)| *s);
             let slide_to = n
                 .effects
                 .slides
                 .iter()
                 .find(|s| matches!(s, Slide::Shift | Slide::Legato))
                 .copied();
-            let string = n.tab.as_ref().map(|(s, _)| *s);
-            let target = string.and_then(|s| next_on_string(marks, i, s));
-            if hp || slide_to.is_some() {
-                let (nx, next) = match target {
-                    Some((t, tn)) => (Some(t.x), Some(tn)),
-                    None => (None, None),
-                };
-                // On the tablature.
-                if let Some(y) = string.and_then(|s| g.string_y(s)) {
-                    let a = m.x + tab_half(p, g, n);
-                    let b = nx.map_or(g.right - 0.5 * sp, |x| {
-                        x - next.map_or(0.0, |t| tab_half(p, g, t))
+            if let Some(kind) = slide_to {
+                let target = string.and_then(|s| next_on_string(marks, i, s));
+                let end = target.map(|(j, t)| (marks[j].x, t));
+                slide(p, list, g, m, n, end, kind);
+            } else if legato(n) {
+                // A legato note inside a run is drawn with its run's first.
+                let inside = string
+                    .and_then(|s| previous_on_string(marks, i, s))
+                    .is_some_and(|prev| {
+                        legato(prev) && carries_on(marks, i, prev, n, g.hp_letters)
                     });
-                    if b > a {
-                        if let Some(kind) = slide_to {
-                            let rising = match (n.fret, next.and_then(|t| t.fret)) {
-                                (Some(f), Some(t)) => t >= f,
-                                _ => true,
-                            };
-                            let d = if rising { 1.0 } else { -1.0 };
-                            p.line_between(
-                                list,
-                                Point::new(a + 0.1 * sp, y + d * 0.25 * g.tg),
-                                Point::new(b - 0.1 * sp, y - d * 0.25 * g.tg),
-                                0.12 * sp,
-                            );
-                            if kind == Slide::Legato {
-                                p.slur(
-                                    list,
-                                    Point::new(a, y - 0.5 * g.tg),
-                                    Point::new(b, y - 0.5 * g.tg),
-                                    -0.5 * sp,
-                                );
-                            }
-                        } else {
-                            p.slur(
-                                list,
-                                Point::new(a, y - 0.5 * g.tg),
-                                Point::new(b, y - 0.5 * g.tg),
-                                -0.5 * sp,
-                            );
-                            if let Some(lane) = g.band.lane(Lane::Hp) {
-                                let up = match (n.fret, next.and_then(|t| t.fret)) {
-                                    (Some(f), Some(t)) => t >= f,
-                                    _ => true,
-                                };
-                                let letter = if up { "H" } else { "P" };
-                                p.text_centred(
-                                    list,
-                                    letter,
-                                    1.5 * sp,
-                                    (a + b) / 2.0,
-                                    lane.base,
-                                    Paint::Ink,
-                                );
-                            }
-                        }
-                    }
-                }
-                // On the staff: a slur, or a straight line for a slide.
-                if let (Some(y), Some(top)) = (g.step_y(n.step, sp), g.band.std_top) {
-                    let _ = top;
-                    let a = m.x + hw / 2.0 + 0.1 * sp;
-                    let target_y = next.and_then(|t| g.step_y(t.step, sp)).unwrap_or(y);
-                    let b = nx.map_or(g.right - 0.5 * sp, |x| x - hw / 2.0 - 0.1 * sp);
-                    if b > a {
-                        if slide_to.is_some() {
-                            p.line_between(
-                                list,
-                                Point::new(a + 0.2 * sp, y),
-                                Point::new(b - 0.2 * sp, target_y),
-                                0.12 * sp,
-                            );
-                        }
-                        if hp || slide_to == Some(Slide::Legato) {
-                            let dir = if m.beat.up { 1.0 } else { -1.0 };
-                            let off = dir * 0.7 * sp;
-                            p.slur(
-                                list,
-                                Point::new(a - 0.3 * sp, y + off),
-                                Point::new(b + 0.3 * sp, target_y + off),
-                                dir * (0.4 * sp + 0.05 * (b - a)).min(1.2 * sp),
-                            );
-                        }
-                    }
+                if !inside {
+                    let run = run_from(marks, i, n, g.hp_letters);
+                    legato_arc(p, list, g, m, n, &run);
                 }
             }
             // Slides into and out of the note.
@@ -1255,6 +1262,124 @@ pub(crate) fn dynamic_glyph(d: Dynamic) -> G {
     }
 }
 
+/// A legato run's arc over the tablature, with its H or P when they are
+/// told apart, and its slur on the staff.
+fn legato_arc(
+    p: &Painter<'_>,
+    list: &mut DisplayList,
+    g: &Geometry<'_>,
+    m: &Mark<'_>,
+    n: &NoteInfo,
+    run: &Run<'_>,
+) {
+    let sp = p.sp;
+    let hw = p.width(glyphs::NOTEHEAD_BLACK);
+    let next = run.end.map(|(_, t)| t);
+    if let Some(y) = n.tab.as_ref().and_then(|(s, _)| g.string_y(*s)) {
+        let a = m.x + tab_half(p, g, n);
+        let b = run
+            .end
+            .map_or(g.right - 0.5 * sp, |(x, t)| x - tab_half(p, g, t));
+        if b > a {
+            p.slur(
+                list,
+                Point::new(a, y - 0.5 * g.tg),
+                Point::new(b, y - 0.5 * g.tg),
+                -0.5 * sp,
+            );
+            if let (true, Some(lane)) = (g.hp_letters, g.band.lane(Lane::Hp)) {
+                let letter = if run.up { "H" } else { "P" };
+                p.text_centred(list, letter, 1.5 * sp, (a + b) / 2.0, lane.base, Paint::Ink);
+            }
+        }
+    }
+    if let Some(y) = g.step_y(n.step, sp) {
+        let a = m.x + hw / 2.0 + 0.1 * sp;
+        let target_y = next.and_then(|t| g.step_y(t.step, sp)).unwrap_or(y);
+        let b = run
+            .end
+            .map_or(g.right - 0.5 * sp, |(x, _)| x - hw / 2.0 - 0.1 * sp);
+        if b > a {
+            staff_slur(p, list, m, a, b, y, target_y);
+        }
+    }
+}
+
+/// A slur on the staff from `a` to `b`, on the stems' other side.
+fn staff_slur(
+    p: &Painter<'_>,
+    list: &mut DisplayList,
+    m: &Mark<'_>,
+    a: f32,
+    b: f32,
+    y: f32,
+    target_y: f32,
+) {
+    let sp = p.sp;
+    let dir = if m.beat.up { 1.0 } else { -1.0 };
+    let off = dir * 0.7 * sp;
+    p.slur(
+        list,
+        Point::new(a - 0.3 * sp, y + off),
+        Point::new(b + 0.3 * sp, target_y + off),
+        dir * (0.4 * sp + 0.05 * (b - a)).min(1.2 * sp),
+    );
+}
+
+/// A shift or legato slide from note `n` to the next on its string (`end`,
+/// or the system's end): a line on the tablature and the staff, and a
+/// slur over a legato slide.
+fn slide(
+    p: &Painter<'_>,
+    list: &mut DisplayList,
+    g: &Geometry<'_>,
+    m: &Mark<'_>,
+    n: &NoteInfo,
+    end: Option<(f32, &NoteInfo)>,
+    kind: Slide,
+) {
+    let sp = p.sp;
+    let hw = p.width(glyphs::NOTEHEAD_BLACK);
+    let next = end.map(|(_, t)| t);
+    if let Some(y) = n.tab.as_ref().and_then(|(s, _)| g.string_y(*s)) {
+        let a = m.x + tab_half(p, g, n);
+        let b = end.map_or(g.right - 0.5 * sp, |(x, t)| x - tab_half(p, g, t));
+        if b > a {
+            let up = next.and_then(|t| rising(n, t)).unwrap_or(true);
+            let d = if up { 1.0 } else { -1.0 };
+            p.line_between(
+                list,
+                Point::new(a + 0.1 * sp, y + d * 0.25 * g.tg),
+                Point::new(b - 0.1 * sp, y - d * 0.25 * g.tg),
+                0.12 * sp,
+            );
+            if kind == Slide::Legato {
+                p.slur(
+                    list,
+                    Point::new(a, y - 0.5 * g.tg),
+                    Point::new(b, y - 0.5 * g.tg),
+                    -0.5 * sp,
+                );
+            }
+        }
+    }
+    if let Some(y) = g.step_y(n.step, sp) {
+        let a = m.x + hw / 2.0 + 0.1 * sp;
+        let target_y = next.and_then(|t| g.step_y(t.step, sp)).unwrap_or(y);
+        let b = end.map_or(g.right - 0.5 * sp, |(x, _)| x - hw / 2.0 - 0.1 * sp);
+        if b > a {
+            p.line_between(
+                list,
+                Point::new(a + 0.2 * sp, y),
+                Point::new(b - 0.2 * sp, target_y),
+                0.12 * sp,
+            );
+            if kind == Slide::Legato {
+                staff_slur(p, list, m, a, b, y, target_y);
+            }
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
