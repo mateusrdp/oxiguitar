@@ -15,7 +15,9 @@ use oxiguitar_edit::{BarCheck, Caret, Command, History, Region, Selection};
 use oxiguitar_host::Plugins;
 use oxiguitar_host::api::message::{Level as LogLevel, LogEntry};
 use oxiguitar_host::sidecar::{Kept, KeptEntry, KeptScore, Sidecar, TrackEntry};
-use oxiguitar_layout::{BarNumbers, Engraved, Hits, Layout, Notation, Options, Paper, engrave};
+use oxiguitar_layout::{
+    BarNumbers, Engraved, Hits, Layout, Notation, Options, Paper, TimeSymbols, engrave,
+};
 use oxiguitar_model::{Mix, Score};
 use oxiguitar_tools::Availability;
 
@@ -45,6 +47,9 @@ pub(crate) struct Settings {
     pub(crate) page_text: PageTextPrefs,
     /// Which bars show their number: View → Settings → Viewer (#378).
     pub(crate) bar_numbers: BarNumbers,
+    /// Where 4/4 and 2/2 are drawn as their symbols: View → Settings →
+    /// Viewer (#380).
+    pub(crate) time_symbols: TimeSymbols,
 }
 
 impl Default for Settings {
@@ -60,6 +65,7 @@ impl Default for Settings {
             design: false,
             page_text: PageTextPrefs::default(),
             bar_numbers: BarNumbers::default(),
+            time_symbols: TimeSymbols::default(),
         }
     }
 }
@@ -76,6 +82,7 @@ impl Settings {
             active_voice: self.active_voice,
             design: self.design,
             bar_numbers: self.bar_numbers,
+            time_symbols: self.time_symbols,
             ..Options::default().with_paper(self.paper)
         }
     }

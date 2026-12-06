@@ -6,7 +6,7 @@
 //! the Settings dialog's. They are things a user sets once (Mateus, 18 Oct
 //! 2026), so the app remembers them. No window code here.
 
-use oxiguitar_layout::{BarNumbers, Layout, Paper};
+use oxiguitar_layout::{BarNumbers, Layout, Paper, TimeSymbols};
 use serde_json::{Map, Value, json};
 
 /// The settings key.
@@ -47,6 +47,10 @@ pub(crate) struct ViewPrefs {
     pub(crate) metronome: bool,
     /// Settings → Viewer → Show bar numbers (#378).
     pub(crate) bar_numbers: BarNumbers,
+    /// Settings → Viewer → Time signature symbols, for the score (the
+    /// staff) and the tablature each (#380); both off by default. Kept as
+    /// `{"staff": bool, "tab": bool}`.
+    pub(crate) time_symbols: TimeSymbols,
 }
 
 // f32 doesn't implement Eq (NaN != NaN), but our zoom values are never NaN.
@@ -66,6 +70,7 @@ impl Default for ViewPrefs {
             count_in: false,
             metronome: false,
             bar_numbers: BarNumbers::default(),
+            time_symbols: TimeSymbols::default(),
         }
     }
 }
@@ -110,6 +115,14 @@ impl ViewPrefs {
             bar_numbers: pick("bar_numbers", &BAR_NUMBERS)
                 .and_then(|i| BarNumbers::ALL.get(i).copied())
                 .unwrap_or(d.bar_numbers),
+            time_symbols: {
+                let symbols = map.get("time_symbols");
+                let on = |k: &str| symbols.and_then(|v| v.get(k)).and_then(Value::as_bool);
+                TimeSymbols {
+                    staff: on("staff").unwrap_or(d.time_symbols.staff),
+                    tab: on("tab").unwrap_or(d.time_symbols.tab),
+                }
+            },
         }
     }
 
@@ -153,6 +166,10 @@ impl ViewPrefs {
                 BarNumbers::ALL.iter().position(|b| *b == self.bar_numbers)
             )),
         );
+        map.insert(
+            "time_symbols".into(),
+            json!({"staff": self.time_symbols.staff, "tab": self.time_symbols.tab}),
+        );
         Value::Object(map)
     }
 }
@@ -169,6 +186,7 @@ mod tests {
         assert_eq!(d.score_zoom, 1.0);
         assert_eq!(d.ui_zoom, 1.0);
         assert_eq!(d.bar_numbers, BarNumbers::FirstOfRow);
+        assert_eq!(d.time_symbols, TimeSymbols::default());
     }
 
     #[test]
@@ -194,10 +212,15 @@ mod tests {
             count_in: true,
             metronome: true,
             bar_numbers: BarNumbers::All,
+            time_symbols: TimeSymbols {
+                staff: false,
+                tab: true,
+            },
         };
         let v = p.to_value(Some(&json!({"later": 3})));
         assert_eq!(v["layout"], json!("horizontal"));
         assert_eq!(v["bar_numbers"], json!("all"));
+        assert_eq!(v["time_symbols"], json!({"staff": false, "tab": true}));
         assert_eq!(v["paper"], json!("letter"));
         assert_eq!(v["later"], json!(3));
         assert_eq!(v["score_zoom"], json!(2.0));
