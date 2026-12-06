@@ -727,14 +727,35 @@ component FieldRows inherits VerticalLayout {
     callback changed(string, int);
     callback edited(string, string);
     callback global-changed(string, bool);
+    // A heading was clicked: its section folds or unfolds (#389).
+    callback folded(string);
     spacing: 6px;
     for f in root.fields : VerticalLayout {
-        if f.kind == 0 : VerticalLayout {
-            padding-top: 6px;
-            Text {
-                text: f.label;
-                font-size: 13px;
-                font-weight: 700;
+        // A heading: a chevron and the title, as the palette's groups have
+        // (its value is 1 while folded).
+        if f.kind == 0 : Rectangle {
+            height: 26px;
+            accessible-role: button;
+            accessible-label: f.label;
+            accessible-expandable: true;
+            accessible-expanded: f.value == 0;
+            fold-touch := TouchArea {
+                clicked => { root.folded(f.id); }
+            }
+            HorizontalLayout {
+                padding-top: 6px;
+                spacing: 4px;
+                Image {
+                    width: 12px;
+                    source: f.value == 1 ? @image-url("../../../assets/icons/ui/chevron-right.svg") : @image-url("../../../assets/icons/ui/chevron-down.svg");
+                    colorize: Palette.foreground.transparentize(fold-touch.has-hover ? 0.2 : 0.5);
+                }
+                Text {
+                    text: f.label;
+                    font-size: 13px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
             }
         }
         if f.kind == 1 : HorizontalLayout {
@@ -871,6 +892,10 @@ component TrackTab inherits Rectangle {
     // The section at the index moves up (true) or down: its effects run
     // earlier or later.
     callback section-moved(int, bool);
+    // A heading of the track's rows, or the title of the plugin section at
+    // the index, was clicked: it folds or unfolds (#389).
+    callback folded(string);
+    callback section-folded(int);
     // As wide as the panel, or wider when something in it can't be
     // narrower (a plugin's label never wraps): then it scrolls sideways.
     scroll := ScrollView {
@@ -885,18 +910,37 @@ component TrackTab inherits Rectangle {
                 fields: root.fields;
                 changed(id, v) => { root.changed(id, v); }
                 edited(id, t) => { root.edited(id, t); }
+                folded(id) => { root.folded(id); }
             }
             for section[i] in root.sections : VerticalLayout {
                 spacing: 2px;
                 Rectangle { height: 1px; background: Palette.border; }
                 HorizontalLayout {
                     spacing: 2px;
-                    Text {
-                        text: section.title;
-                        font-size: 13px;
-                        font-weight: 700;
-                        vertical-alignment: center;
+                    Rectangle {
                         horizontal-stretch: 1;
+                        accessible-role: button;
+                        accessible-label: section.title;
+                        accessible-expandable: true;
+                        accessible-expanded: !section.folded;
+                        section-touch := TouchArea {
+                            clicked => { root.section-folded(i); }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Image {
+                                width: 12px;
+                                source: section.folded ? @image-url("../../../assets/icons/ui/chevron-right.svg") : @image-url("../../../assets/icons/ui/chevron-down.svg");
+                                colorize: Palette.foreground.transparentize(section-touch.has-hover ? 0.2 : 0.5);
+                            }
+                            Text {
+                                text: section.title;
+                                font-size: 13px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
                     }
                     if section.up || section.down : IconButton {
                         width: 24px;
@@ -915,7 +959,11 @@ component TrackTab inherits Rectangle {
                         clicked => { root.section-moved(i, false); }
                     }
                 }
+                // Folded, the plugin's view stays made but takes no room,
+                // so unfolding it doesn't build it again.
                 ComponentContainer {
+                    visible: !section.folded;
+                    height: section.folded ? 0px : self.preferred-height;
                     component-factory: section.factory;
                 }
             }
@@ -1004,6 +1052,7 @@ component BarTab inherits Rectangle {
     callback changed(string, int);
     callback edited(string, string);
     callback global-changed(string, bool);
+    callback folded(string);
     // As wide as the panel, or wider when something in it can't be
     // narrower (a plugin's label never wraps): then it scrolls sideways.
     scroll := ScrollView {
@@ -1024,6 +1073,7 @@ component BarTab inherits Rectangle {
                 changed(id, v) => { root.changed(id, v); }
                 edited(id, t) => { root.edited(id, t); }
                 global-changed(id, g) => { root.global-changed(id, g); }
+                folded(id) => { root.folded(id); }
             }
         }
     }
@@ -1034,6 +1084,7 @@ component BarTab inherits Rectangle {
 component NoteTab inherits Rectangle {
     in property <[InspectorField]> fields;
     callback changed(string, int);
+    callback folded(string);
     // As wide as the panel, or wider when something in it can't be
     // narrower (a plugin's label never wraps): then it scrolls sideways.
     scroll := ScrollView {
@@ -1046,6 +1097,7 @@ component NoteTab inherits Rectangle {
             FieldRows {
                 fields: root.fields;
                 changed(id, v) => { root.changed(id, v); }
+                folded(id) => { root.folded(id); }
             }
         }
     }
@@ -1643,6 +1695,10 @@ export component AppWindow inherits Window {
     // plugin's own view.
     in property <[PluginSection]> track-sections;
     callback track-section-moved(int, bool);
+    // An Inspector heading, or a plugin's section in the Track tab, was
+    // clicked: it folds or unfolds (#389).
+    callback inspector-folded(string);
+    callback track-section-folded(int);
     in property <bool> transpose-dialog-shown: false;
     in property <string> transpose-heading;
     in-out property <int> transpose-amount;
@@ -2603,6 +2659,8 @@ export component AppWindow inherits Window {
                             changed(id, v) => { root.track-changed(id, v); }
                             edited(id, t) => { root.track-edited(id, t); }
                             section-moved(i, up) => { root.track-section-moved(i, up); }
+                            folded(id) => { root.inspector-folded(id); }
+                            section-folded(i) => { root.track-section-folded(i); }
                         }
                         if root.right-area.active-id == "bar" && root.has-score : BarTab {
                             scope: root.bar-scope;
@@ -2610,10 +2668,12 @@ export component AppWindow inherits Window {
                             changed(id, v) => { root.bar-changed(id, v); }
                             edited(id, t) => { root.bar-edited(id, t); }
                             global-changed(id, g) => { root.bar-global-changed(id, g); }
+                            folded(id) => { root.inspector-folded(id); }
                         }
                         if root.right-area.active-id == "note" && root.has-score : NoteTab {
                             fields: root.note-fields;
                             changed(id, v) => { root.note-changed(id, v); }
+                            folded(id) => { root.inspector-folded(id); }
                         }
                         if root.right-area.active-id == "song" && root.has-score : SongView {
                             fields: root.song-fields;

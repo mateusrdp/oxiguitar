@@ -190,6 +190,7 @@ pub(crate) fn show_rows(
     model: ModelRc<InspectorField>,
     replace: impl FnOnce(ModelRc<InspectorField>),
 ) {
+    let rows = app.borrow().folds.fold(rows);
     let shown = std::mem::take(&mut app.borrow_mut().shown_rows[which]);
     if shown == rows {
         app.borrow_mut().shown_rows[which] = shown;
@@ -598,6 +599,9 @@ pub(crate) fn sync_track_sections(app: &Shared) {
                 title: shown.title.as_str().into(),
                 up,
                 down,
+                folded: s
+                    .folds
+                    .is_folded(&folds::section_key(&shown.plugin, &shown.section)),
                 factory,
             }
         })
@@ -628,5 +632,57 @@ pub(crate) fn track_section_moved(app: &Shared, index: i32, up: bool) {
     if moved {
         sync_track_sections(app);
         apply_section_settings(app);
+    }
+}
+
+/// An Inspector heading was clicked: its section folds or unfolds, and the
+/// choice is saved (#389).
+pub(crate) fn inspector_folded(app: &Shared, key: &str) {
+    if key.is_empty() {
+        return;
+    }
+    toggle_fold(app, key);
+    if let Some(ui) = app.borrow().ui.upgrade() {
+        sync_inspector(app, &ui);
+    }
+}
+
+/// The title of the Track tab's plugin section `index` was clicked: it
+/// folds or unfolds in place, so the plugin's view isn't made again.
+pub(crate) fn track_section_folded(app: &Shared, index: i32) {
+    let key = {
+        let s = app.borrow();
+        let Some(shown) = s
+            .sections
+            .as_ref()
+            .and_then(|t| t.sections.get(usize::try_from(index).ok()?))
+        else {
+            return;
+        };
+        folds::section_key(&shown.plugin, &shown.section)
+    };
+    toggle_fold(app, &key);
+    let s = app.borrow();
+    let Some(ui) = s.ui.upgrade() else {
+        return;
+    };
+    let model = ui.get_track_sections();
+    let i = index as usize;
+    if let Some(mut row) = model.row_data(i) {
+        row.folded = s.folds.is_folded(&key);
+        model.set_row_data(i, row);
+    }
+}
+
+/// Folds or unfolds the section `key` and keeps the choice in
+/// settings.json.
+fn toggle_fold(app: &Shared, key: &str) {
+    let mut s = app.borrow_mut();
+    s.folds.toggle(key);
+    let value = s.folds.to_value(s.stored.get(folds::KEY).as_ref());
+    if let Err(e) = s.stored.set(folds::KEY, value) {
+        s.footer.push(Level::Error, e);
+        drop(s);
+        sync_footer(app);
     }
 }

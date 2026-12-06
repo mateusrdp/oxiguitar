@@ -71,9 +71,10 @@ pub(crate) enum Part {
     Symbol(&'static str),
 }
 
-pub(crate) fn heading(label: String) -> Field {
+/// A section's heading; `id` names it for folding (#389).
+pub(crate) fn heading(id: &'static str, label: String) -> Field {
     Field {
-        id: "",
+        id,
         label,
         kind: Kind::Heading,
         value: 0,
@@ -382,15 +383,18 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
         .is_some_and(|t| t.instrument.percussion);
     if let Some(n) = note {
         let fx = &n.effects;
-        out.push(heading(match n.place {
-            // The string and fret are on the page already (#353).
-            NotePlace::Fretted { .. } => "Note".to_owned(),
-            NotePlace::Pitched(p) if drums => {
-                let e = oxiguitar_model::drums::element(p);
-                format!("Note · {} ({})", e.name, e.key)
-            }
-            NotePlace::Pitched(p) => format!("Note · {}", p.name()),
-        }));
+        out.push(heading(
+            "heading-note",
+            match n.place {
+                // The string and fret are on the page already (#353).
+                NotePlace::Fretted { .. } => "Note".to_owned(),
+                NotePlace::Pitched(p) if drums => {
+                    let e = oxiguitar_model::drums::element(p);
+                    format!("Note · {} ({})", e.name, e.key)
+                }
+                NotePlace::Pitched(p) => format!("Note · {}", p.name()),
+            },
+        ));
         if let (true, NotePlace::Pitched(p)) = (drums, n.place) {
             // Any General MIDI drum, for the elements of the middle line and
             // to change one without the keys.
@@ -505,11 +509,14 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
     }
     let fx = &beat.effects;
     let rest = beat.kind == BeatKind::Rest;
-    out.push(heading(format!(
-        "{} · {}",
-        if rest { "Rest" } else { "Beat" },
-        note_value_name(beat.duration.value)
-    )));
+    out.push(heading(
+        "heading-beat",
+        format!(
+            "{} · {}",
+            if rest { "Rest" } else { "Beat" },
+            note_value_name(beat.duration.value)
+        ),
+    ));
     let dynamic = fx
         .dynamic
         .or_else(|| beat.notes.first().map(|n| n.dynamic))
