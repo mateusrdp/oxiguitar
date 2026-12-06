@@ -211,17 +211,6 @@ impl Pen<'_> {
         self.list.rect(Rect::new(x, y, w, h), Paint::Ink);
     }
 
-    /// A rectangle's outline.
-    pub(crate) fn frame(&mut self, x: f32, y: f32, w: f32, h: f32, width: f32) {
-        let path = Path::new()
-            .move_to(x, y)
-            .line_to(x + w, y)
-            .line_to(x + w, y + h)
-            .line_to(x, y + h)
-            .close();
-        self.stroke(path, width);
-    }
-
     /// A circle's outline (`width` > 0) or a filled disc (`width` = 0).
     pub(crate) fn circle(&mut self, cx: f32, cy: f32, r: f32, width: f32) {
         // Four cubic quarter circles.

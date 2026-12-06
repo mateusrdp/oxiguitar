@@ -187,6 +187,10 @@ pub struct Options {
     /// Where 4/4 and 2/2 are drawn as their symbols, C and the cut C
     /// (#380).
     pub time_symbols: TimeSymbols,
+    /// Hammer-ons and pull-offs told apart (#387): a run of legato notes is
+    /// split where it turns up or down the neck, with an H or a P over each
+    /// arc. Otherwise one arc covers the run, with no letter.
+    pub hp_letters: bool,
 }
 
 /// Where 4/4 and 2/2 are drawn as C and the cut C rather than digits
@@ -294,6 +298,7 @@ impl Default for Options {
             page_text: PageText::default(),
             bar_numbers: BarNumbers::default(),
             time_symbols: TimeSymbols::default(),
+            hp_letters: false,
         }
     }
 }

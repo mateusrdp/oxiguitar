@@ -134,9 +134,18 @@ pub(crate) fn caret_moved(app: &Shared) {
 /// Multivoice on or off (Ctrl + M, the palette's button): every voice in
 /// ink and the caret walking all of them, or back to the caret's voice.
 pub(crate) fn toggle_multivoice(app: &Shared) {
-    app.borrow_mut().editing.toggle_multivoice();
+    let on = !app.borrow().editing.multivoice();
+    set_multivoice(app, on);
+}
+
+/// Multivoice on or off: from its key and from the Edit menu, whose tick
+/// follows it (#387).
+pub(crate) fn set_multivoice(app: &Shared, on: bool) {
+    app.borrow_mut().editing.set_multivoice(on);
     caret_moved(app);
-    if let Some(ui) = app.borrow().ui.upgrade() {
+    let ui = app.borrow().ui.upgrade();
+    if let Some(ui) = ui {
+        ui.set_multivoice(on);
         set_palette(app, &ui, false);
     }
 }

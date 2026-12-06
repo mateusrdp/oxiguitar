@@ -159,11 +159,12 @@ impl Band {
 }
 
 /// The lanes present in a system and their heights, in staff spaces,
-/// nearest the staff first. The H/P lane leaves room under its letters for
-/// the arcs over the top string's numbers.
-fn lane_list(l: Lanes, tab: bool) -> Vec<(Lane, f32)> {
+/// nearest the staff first. The H/P lane, there only when hammer-ons and
+/// pull-offs are told apart (#387), leaves room under its letters for the
+/// arcs over the top string's numbers.
+fn lane_list(l: Lanes, tab: bool, hp_letters: bool) -> Vec<(Lane, f32)> {
     [
-        (Lane::Hp, tab && l.hp, 2.6),
+        (Lane::Hp, tab && l.hp && hp_letters, 2.6),
         (Lane::Bend, tab && l.bend, 3.6),
         (Lane::Whammy, tab && l.whammy, 3.4),
         (Lane::Vibrato, l.vibrato, 1.4),
@@ -234,6 +235,7 @@ pub(crate) fn system(
         active_voice,
         design,
         bar_numbers,
+        hp_letters,
         ..
     } = *options;
     let sp = p.sp;
@@ -313,7 +315,7 @@ pub(crate) fn system(
             .iter()
             .map(|b| b.lanes)
             .fold(Lanes::default(), Lanes::or);
-        let lane_kinds = lane_list(lanes_used, v.show_tab);
+        let lane_kinds = lane_list(lanes_used, v.show_tab, hp_letters);
         let lanes_height: f32 = lane_kinds.iter().map(|(_, h)| h * sp).sum();
         let has_dynamics = any_beat(&|bt| bt.show_dynamic.is_some() || bt.hairpin.is_some());
         let has_pedal = any_beat(&|bt| bt.effects.pedal.is_some());
@@ -620,7 +622,12 @@ pub(crate) fn system(
                 }
             }
         }
-        let geometry = effects::Geometry { band, tg, right };
+        let geometry = effects::Geometry {
+            band,
+            tg,
+            right,
+            hp_letters,
+        };
         let mut started = Vec::new();
         effects::draw(
             p,

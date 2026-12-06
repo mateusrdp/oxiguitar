@@ -373,8 +373,17 @@ fn effects_lyrics_and_diagrams_are_drawn() {
     check("gp", &e, &fonts);
     let t = texts(&e.pages[0]);
     assert!(
-        t.iter().any(|s| s == "H" || s == "P"),
-        "hammer-on letter: {t:?}"
+        !t.iter().any(|s| s == "H" || s == "P"),
+        "no hammer-on letter unless asked (#387): {t:?}"
+    );
+    let lettered = Options {
+        hp_letters: true,
+        ..Options::default()
+    };
+    let with = texts(&engrave(&score, &fonts, &meta, &lettered).pages[0]);
+    assert!(
+        with.iter().any(|s| s == "H" || s == "P"),
+        "hammer-on letter: {with:?}"
     );
     assert!(t.iter().any(|s| s == "full"), "bend amount: {t:?}");
     assert_eq!(t.iter().filter(|s| *s == "la").count(), 3, "lyrics: {t:?}");
@@ -1055,6 +1064,59 @@ fn marked_bar(mark: impl Fn(usize, &mut Beat)) -> Bar {
         voices: vec![Voice { beats }],
         ..Bar::default()
     }
+}
+
+/// A run of legato notes (#387): one arc over all of it with no letter,
+/// or, with hammer-ons and pull-offs told apart, one arc each time it turns
+/// up or down the neck, with its H or P.
+#[test]
+fn a_legato_run_is_one_arc_unless_told_apart() {
+    let (fonts, meta) = setup();
+    let song = |legato: bool| {
+        // Frets 5 7 5 7 on the second string: up, down, up.
+        let mut bar = marked_bar(|k, b| {
+            b.notes = vec![Note::fretted(2, if k % 2 == 0 { 5 } else { 7 })];
+            b.notes[0].effects.hammer_pull = legato && k < 3;
+        });
+        bar.voices[0].beats.truncate(4);
+        let mut score = Score::new();
+        score.master_bars = vec![MasterBar::default()];
+        score.tracks.push(Track {
+            staves: vec![Staff {
+                tuning: Staff::standard_guitar_tuning(),
+                bars: vec![bar],
+                ..Staff::default()
+            }],
+            ..Track::default()
+        });
+        score
+    };
+    let count = |score: &Score, hp_letters: bool| {
+        let options = Options {
+            hp_letters,
+            ..Options::default()
+        };
+        let e = engrave(score, &fonts, &meta, &options);
+        let page = &e.pages[0];
+        let paths = page
+            .items
+            .iter()
+            .filter(|i| matches!(i, Item::Path { .. }))
+            .count();
+        let letters: Vec<String> = texts(page)
+            .into_iter()
+            .filter(|t| t == "H" || t == "P")
+            .collect();
+        (paths, letters)
+    };
+    let (plain, _) = count(&song(false), false);
+    let (one, none) = count(&song(true), false);
+    let (three, letters) = count(&song(true), true);
+    let arcs = one - plain;
+    assert!(arcs > 0, "an arc for the run");
+    assert!(none.is_empty(), "no letters: {none:?}");
+    assert_eq!(three - plain, 3 * arcs, "one arc per way");
+    assert_eq!(letters, ["H", "P", "H"]);
 }
 
 /// Every mark of the rest of the palette (v0.17), a bar or two each.

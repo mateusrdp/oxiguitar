@@ -429,6 +429,13 @@ pub enum BeatChange {
     Fade(Option<Fade>),
     /// A vibrato with the whammy bar, slight or wide, or none.
     BridgeVibrato(Option<Vibrato>),
+    /// The chord spread as an arpeggio, up or down, or none (#387).
+    Arpeggio(Option<StrokeDirection>),
+    /// A pick scrape, up or down, or none (#387).
+    PickScrape(Option<StrokeDirection>),
+    /// How the beat's beam joins the next beat's (#387: off the palette,
+    /// the Note tab sets it).
+    Beaming(Beaming),
 }
 
 impl BeatChange {
@@ -436,7 +443,10 @@ impl BeatChange {
     fn needs_strings(self) -> bool {
         !matches!(
             self,
-            BeatChange::Tremolo(_) | BeatChange::Grace(_) | BeatChange::Fade(_)
+            BeatChange::Tremolo(_)
+                | BeatChange::Grace(_)
+                | BeatChange::Fade(_)
+                | BeatChange::Beaming(_)
         )
     }
 
@@ -457,6 +467,9 @@ impl BeatChange {
             BeatChange::Barre(_) => "Extended Barre",
             BeatChange::Fade(_) => "Fade",
             BeatChange::BridgeVibrato(_) => "Bridge Vibrato",
+            BeatChange::Arpeggio(_) => "Arpeggio",
+            BeatChange::PickScrape(_) => "Pick Scrape",
+            BeatChange::Beaming(_) => "Beaming",
         }
     }
 }
@@ -938,6 +951,15 @@ fn beat_change(b: &mut Beat, change: BeatChange) {
         BeatChange::Barre(barre) => b.barre = barre,
         BeatChange::Fade(f) => fx.fade = f,
         BeatChange::BridgeVibrato(v) => fx.bridge_vibrato = v,
+        BeatChange::Arpeggio(d) => {
+            fx.arpeggio = d;
+            // One way to spread the chord, as the palette's Arpeggio.
+            if d.is_some() {
+                fx.stroke = None;
+            }
+        }
+        BeatChange::PickScrape(d) => fx.pick_scrape = d,
+        BeatChange::Beaming(m) => b.beaming = m,
     }
 }
 

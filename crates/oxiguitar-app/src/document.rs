@@ -50,6 +50,9 @@ pub(crate) struct Settings {
     /// Where 4/4 and 2/2 are drawn as their symbols: View → Settings →
     /// Viewer (#380).
     pub(crate) time_symbols: TimeSymbols,
+    /// Hammer-ons and pull-offs told apart: View → Settings → Viewer
+    /// (#387).
+    pub(crate) hp_letters: bool,
 }
 
 impl Default for Settings {
@@ -66,6 +69,7 @@ impl Default for Settings {
             page_text: PageTextPrefs::default(),
             bar_numbers: BarNumbers::default(),
             time_symbols: TimeSymbols::default(),
+            hp_letters: false,
         }
     }
 }
@@ -83,6 +87,7 @@ impl Settings {
             design: self.design,
             bar_numbers: self.bar_numbers,
             time_symbols: self.time_symbols,
+            hp_letters: self.hp_letters,
             ..Options::default().with_paper(self.paper)
         }
     }

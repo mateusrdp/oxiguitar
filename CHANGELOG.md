@@ -16,6 +16,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Changed
 
+- **The palette is cleaner** (#387). One tool each for grace notes, arpeggios, brushes, pick scrapes and ornaments, with the Note tab picking which (it gained Arpeggio, Pick scrape and Beaming rows). Legato is the hammer-on and pull-off: one arc over a run of legato notes, or, with View > Settings > Viewer > Distinguish hammer-ons and pull-offs, one arc each way with its H or P. The voices are picked by their boxes in the Player row, Multivoice and Design Mode are ticks in the Edit menu, and Lyrics is under Notation. Gone from the palette, keys kept: Lower and Raise by a Semitone, Multiple Ties, Change Accidental, the slides in and out, Hammer-on/Pull-off, the second Chords button and the four beaming tools. Let Ring has a dashed arrow for its icon.
+
 - **Alt + Up and Down skip strings the beat already uses** (#386). A note moves to the nearest string in that direction that is free and can play its pitch, so two melodic lines can cross. It used to stop at a used neighbour.
 - **The bar's number, time signature and the caret's position share one box** in the Player row (#390), drawn like the Speed field and lined up with the voices' boxes.
 

@@ -1289,8 +1289,8 @@ impl Editing {
     }
 
     /// Multivoice on or off (Ctrl + M, the palette's button).
-    pub(crate) fn toggle_multivoice(&mut self) {
-        self.multivoice = !self.multivoice;
+    pub(crate) fn set_multivoice(&mut self, on: bool) {
+        self.multivoice = on;
     }
 
     /// Bars per system for the shown tracks after a Design Mode change to
@@ -1950,7 +1950,7 @@ mod tests {
     #[test]
     fn multivoice_walks_and_greys_nothing() {
         let mut e = editing(1, &[0]);
-        e.toggle_multivoice();
+        e.set_multivoice(true);
         assert!(e.multivoice() && e.at_caret().unwrap().multivoice);
         // Ctrl + 2 picks voice 2 and leaves Multivoice.
         assert!(e.key(Key::Voice(1), false, true));

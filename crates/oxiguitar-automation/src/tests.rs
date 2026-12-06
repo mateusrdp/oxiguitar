@@ -155,16 +155,22 @@ fn beat_and_bar_items_go_once_a_place() {
     );
 }
 
+/// Legato is hammer-on and pull-off (#387): on every note of the beats
+/// given, as the palette's button puts it.
 #[test]
-fn a_slur_spans_the_run_it_is_given() {
+fn legato_hammers_and_pulls_the_notes_it_is_given() {
     let mut s = song();
     run(
         &mut s,
         "palette",
         json!({"item": "legato", "where": {"track": "Rhythm", "bars": 1, "beats": [1, 3], "voice": 1}}),
     );
-    let slurs: Vec<bool> = rhythm(&s, 0).iter().map(|b| b.slur).collect();
-    assert_eq!(slurs, [true, true, false, false]);
+    let legato: Vec<bool> = rhythm(&s, 0)
+        .iter()
+        .map(|b| !b.notes.is_empty() && b.notes.iter().all(|n| n.effects.hammer_pull))
+        .collect();
+    assert_eq!(legato, [true, true, true, false]);
+    assert!(rhythm(&s, 0).iter().all(|b| !b.slur), "no slur");
 }
 
 #[test]

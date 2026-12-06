@@ -51,6 +51,9 @@ pub(crate) struct ViewPrefs {
     /// staff) and the tablature each (#380); both off by default. Kept as
     /// `{"staff": bool, "tab": bool}`.
     pub(crate) time_symbols: TimeSymbols,
+    /// Settings → Viewer → Distinguish hammer-ons and pull-offs (#387);
+    /// off by default.
+    pub(crate) hp_letters: bool,
 }
 
 // f32 doesn't implement Eq (NaN != NaN), but our zoom values are never NaN.
@@ -71,6 +74,7 @@ impl Default for ViewPrefs {
             metronome: false,
             bar_numbers: BarNumbers::default(),
             time_symbols: TimeSymbols::default(),
+            hp_letters: false,
         }
     }
 }
@@ -123,6 +127,7 @@ impl ViewPrefs {
                     tab: on("tab").unwrap_or(d.time_symbols.tab),
                 }
             },
+            hp_letters: flag("hp_letters", d.hp_letters),
         }
     }
 
@@ -170,6 +175,7 @@ impl ViewPrefs {
             "time_symbols".into(),
             json!({"staff": self.time_symbols.staff, "tab": self.time_symbols.tab}),
         );
+        map.insert("hp_letters".into(), json!(self.hp_letters));
         Value::Object(map)
     }
 }
@@ -216,8 +222,10 @@ mod tests {
                 staff: false,
                 tab: true,
             },
+            hp_letters: true,
         };
         let v = p.to_value(Some(&json!({"later": 3})));
+        assert_eq!(v["hp_letters"], json!(true));
         assert_eq!(v["layout"], json!("horizontal"));
         assert_eq!(v["bar_numbers"], json!("all"));
         assert_eq!(v["time_symbols"], json!({"staff": false, "tab": true}));
