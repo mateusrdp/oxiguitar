@@ -3248,6 +3248,7 @@ dependencies = [
 name = "oxiguitar-app"
 version = "0.27.1"
 dependencies = [
+ "chrono",
  "fontdb",
  "i-slint-backend-winit",
  "i-slint-compiler",

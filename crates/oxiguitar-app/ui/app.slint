@@ -156,6 +156,8 @@ export struct AdviceLink {
 export struct FooterRow {
     // 0 info, 1 warning, 2 error.
     level: int,
+    // When it came, 14:05:09 (#377).
+    time: string,
     text: string,
     // A link after the text, opened in the browser (plugin interface 1.3);
     // empty for none.
@@ -1515,6 +1517,7 @@ export component AppWindow inherits Window {
     // The footer: the latest message, how many there are, and all of them
     // (newest first) when expanded.
     in property <string> footer-text;
+    in property <string> footer-time;
     in property <int> footer-level;
     in property <int> footer-count;
     in property <string> footer-link-text;
@@ -1531,6 +1534,8 @@ export component AppWindow inherits Window {
     callback advice-done();
     in property <[FooterRow]> footer-rows;
     property <bool> footer-expanded: false;
+    // The footer's Clear button: forget every message.
+    callback footer-clear();
 
     in property <[ShortcutLine]> shortcut-left-column;
     in property <[ShortcutLine]> shortcut-center-column;
@@ -2792,6 +2797,12 @@ export component AppWindow inherits Window {
                         alignment: center;
                         LevelDot { level: root.footer-level; }
                     }
+                    if root.footer-count > 0 : Text {
+                        text: root.footer-time;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        color: Palette.foreground.transparentize(0.5);
+                    }
                     Text {
                         // As wide as its text, so a link follows it; elided
                         // when the line is too short.
@@ -2814,6 +2825,16 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                         color: Palette.foreground.transparentize(0.5);
                     }
+                    if root.footer-count > 0 : VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            width: 24px;
+                            height: 22px;
+                            icon: @image-url("../../../assets/icons/ui/clear.svg");
+                            tip: "Clear messages";
+                            clicked => { root.footer-clear(); }
+                        }
+                    }
                 }
                 if root.footer-expanded : ScrollView {
                     VerticalLayout {
@@ -2827,6 +2848,12 @@ export component AppWindow inherits Window {
                                 alignment: start;
                                 padding-top: 5px;
                                 LevelDot { level: row.level; }
+                            }
+                            Text {
+                                text: row.time;
+                                font-size: 11px;
+                                vertical-alignment: top;
+                                color: Palette.foreground.transparentize(0.5);
                             }
                             Text {
                                 text: row.text;
@@ -2843,6 +2870,15 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                }
+                if root.footer-expanded && root.footer-count > 0 : IconButton {
+                    x: parent.width - 2 * self.width - 22px;
+                    y: 4px;
+                    width: 24px;
+                    height: 24px;
+                    icon: @image-url("../../../assets/icons/ui/clear.svg");
+                    tip: "Clear messages";
+                    clicked => { root.footer-clear(); }
                 }
                 if root.footer-expanded : IconButton {
                     x: parent.width - self.width - 18px;

@@ -111,7 +111,7 @@ use slint::{
 
 use crate::canvas::{Sheets, TILE};
 use crate::document::{OpenScore, SaveFormat, Settings, ToolEntry, TrackInfo};
-use crate::footer::{Footer, level_code};
+use crate::footer::{Footer, Message, level_code};
 use crate::prefs::ViewPrefs;
 use crate::shell::{Shell, Side, item};
 use crate::tracks::{Mixer, Tracks};
@@ -1255,6 +1255,11 @@ fn main() -> Result<(), slint::PlatformError> {
     install_plugin_links(&ui.global::<PluginLinks<'_>>(), &app);
     let a = app.clone();
     ui.on_open_plugin_manager(move || open_plugin_manager(&a));
+    let a = app.clone();
+    ui.on_footer_clear(move || {
+        a.borrow_mut().footer.clear();
+        sync_footer(&a);
+    });
     let a = app.clone();
     ui.on_open_link(move |url| {
         if let Err(e) = links::open(&url) {

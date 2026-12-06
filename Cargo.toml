@@ -49,6 +49,10 @@ miniz_oxide = "0.8.9"
 # ("Invalid Mach-O number of sections"; found on macOS CI, session 9, with
 # 0.37). On update: keep it unless object's changelog says otherwise.
 object = { version = "0.41", default-features = false, features = ["read_core", "elf", "macho", "pe", "std", "unaligned"] }
+# The footer's local time on each message (#377). Slint's core already
+# takes chrono with its clock, so the app adds no crate. On update: keep
+# it on the version Slint takes.
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # Loading plugins. Kept on 0.8 although 0.9 is out.
 # Upstream (winit 0.30.13): winit (and Slint 1.19 through it) takes
 # libloading 0.8, and a second copy would be the only gain. On update: move

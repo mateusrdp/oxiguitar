@@ -8,15 +8,20 @@
 //! aren't kept. A plugin's report of what the user just asked it to do (a
 //! tool's run, a click on its drawing) is kept, at the info level (Mateus, 16
 //! Nov 2026: easier to remove later than to add). A message may end with a
-//! link, which opens in the system's browser when clicked. No window code
-//! here.
+//! link, which opens in the system's browser when clicked. Every message is
+//! stamped here with the local time it came, whoever sent it, so plugins
+//! never stamp their own (#377); the footer's Clear button empties the
+//! list. No window code here.
 
+use chrono::{Local, NaiveTime, Timelike};
 use oxiguitar_host::{Level, Notice};
 
 /// One message, with its link if it has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Message {
     pub(crate) level: Level,
+    /// The local time it came, to the second.
+    pub(crate) time: NaiveTime,
     pub(crate) text: String,
     /// What the link says, and its `https:` address.
     pub(crate) link: Option<(String, String)>,
@@ -67,7 +72,13 @@ impl Footer {
         if text.trim().is_empty() {
             return;
         }
-        self.messages.push(Message { level, text, link });
+        let time = Local::now().time().with_nanosecond(0).unwrap_or_default();
+        self.messages.push(Message {
+            level,
+            time,
+            text,
+            link,
+        });
         let extra = self.messages.len().saturating_sub(KEEP);
         self.messages.drain(..extra);
     }
@@ -90,6 +101,18 @@ impl Footer {
 
     pub(crate) fn len(&self) -> usize {
         self.messages.len()
+    }
+
+    /// Forgets every message (the footer's Clear button).
+    pub(crate) fn clear(&mut self) {
+        self.messages.clear();
+    }
+}
+
+impl Message {
+    /// When it came, as the footer shows it: 14:05:09.
+    pub(crate) fn stamp(&self) -> String {
+        self.time.format("%H:%M:%S").to_string()
     }
 }
 
@@ -157,5 +180,24 @@ mod tests {
         assert_eq!(m.level, Level::Info);
         assert_eq!(m.text, "Test: clicked at [0, 0, 0, 0, 0].");
         assert_eq!(level_code(m.level), 0);
+    }
+
+    #[test]
+    fn every_message_is_stamped_and_clear_forgets_them_all() {
+        let mut f = Footer::default();
+        let before = Local::now().time().with_nanosecond(0).unwrap();
+        f.push(Level::Warning, "Stale advice.");
+        f.push_report("A plugin's report.");
+        let after = Local::now().time();
+        for m in f.newest_first() {
+            // Around midnight the clock may wrap between the two readings.
+            assert!(before > after || (before <= m.time && m.time <= after));
+            let stamp = m.stamp();
+            assert_eq!(stamp.len(), 8, "{stamp}");
+            assert!(NaiveTime::parse_from_str(&stamp, "%H:%M:%S").is_ok());
+        }
+        f.clear();
+        assert_eq!(f.len(), 0);
+        assert!(f.latest().is_none());
     }
 }

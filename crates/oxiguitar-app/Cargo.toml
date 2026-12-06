@@ -40,6 +40,8 @@ oxiguitar-host.workspace = true
 oxiguitar-play = { workspace = true, features = ["host"] }
 serde_json.workspace = true
 tiny-skia.workspace = true
+# The footer's local time on each message.
+chrono.workspace = true
 # GUI (ADR 0004). No default features: those bring Slint's system-tray
 # support (ksni, a D-Bus client), which the app never uses, and the app
 # carries no code it can't use (docs/design/plugins.md). Both renderers
