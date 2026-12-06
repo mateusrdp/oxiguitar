@@ -7,11 +7,40 @@
 //! row makes of the bar.
 
 use crate::effect_form::{self, Field, Part};
-use oxiguitar_edit::BarState;
+use oxiguitar_edit::{BarColours, BarState, ColourLayer};
 use oxiguitar_model::{
-    Clef, Direction, DirectionSign, DirectionWord, KeyMode, KeySignature, Marker, TimeSignature,
-    TripletFeel, Tuplet,
+    Clef, Color, Direction, DirectionSign, DirectionWord, KeyMode, KeySignature, Marker,
+    TimeSignature, TripletFeel, Tuplet,
 };
+
+/// The Colours section's rows (#382): the lines' colour, the tint, and
+/// whether they go on every track.
+pub(crate) const LINE: &str = "bar-line";
+pub(crate) const FILL: &str = "bar-fill";
+pub(crate) const ALL_TRACKS: &str = "colour-all-tracks";
+
+/// Which colour the row `id` sets, if it sets one.
+pub(crate) fn colour_layer(id: &str) -> Option<ColourLayer> {
+    match id {
+        LINE => Some(ColourLayer::Line),
+        FILL => Some(ColourLayer::Fill),
+        _ => None,
+    }
+}
+
+/// A colour row's value: `0xRRGGBB`, or -1 for none (the colour wheel's
+/// Auto).
+pub(crate) fn colour_value(c: Option<Color>) -> i32 {
+    c.map_or(-1, |c| {
+        (i32::from(c.r) << 16) | (i32::from(c.g) << 8) | i32::from(c.b)
+    })
+}
+
+/// The colour a colour row's value names; `None` for a negative one.
+pub(crate) fn colour_of(value: i32) -> Option<Color> {
+    let [_, r, g, b] = u32::try_from(value).ok()?.to_be_bytes();
+    Some(Color { r, g, b })
+}
 
 /// The bottom numbers a time signature offers.
 pub(crate) const DENOMINATORS: [u8; 6] = [1, 2, 4, 8, 16, 32];
@@ -140,28 +169,18 @@ const UNITS: [&str; 6] = [
     "32 (thirty-second)",
 ];
 
-/// The Bar tab's rows for a bar: signatures, clef, tempo and feel, repeats
-/// and endings, section, double bar line and directions, each as one row
-/// the window draws.
-pub(crate) fn fields(b: &BarState) -> Vec<Field> {
+/// The Bar tab's rows for a bar: its colours (`colours`, set on every
+/// track when `all_tracks`), signatures, clef, tempo and feel, repeats and
+/// endings, section, double bar line and directions, each as one row the
+/// window draws.
+pub(crate) fn fields(b: &BarState, colours: BarColours, all_tracks: bool) -> Vec<Field> {
     let f = BarForm::of(b);
     let pick = |i: i32| usize::try_from(i).unwrap_or(0);
     let mut rows = vec![
-        // Bar colour swatches: Auto + 7 vibrant colours, without a
-        // caption (#353).
-        Field {
-            options: vec![
-                "#CCCCCC".to_owned(),
-                "#FF4444".to_owned(),
-                "#FF8C00".to_owned(),
-                "#FFD700".to_owned(),
-                "#44CC44".to_owned(),
-                "#4488FF".to_owned(),
-                "#AA44FF".to_owned(),
-                "#FF44AA".to_owned(),
-            ],
-            ..effect_form::swatches("bar-colour", "", f.bar_colour_index as i32)
-        },
+        effect_form::heading("heading-colours", "Colours".to_owned()),
+        effect_form::colour(LINE, "Line", colour_value(colours.line)),
+        effect_form::colour(FILL, "Fill", colour_value(colours.fill)),
+        effect_form::switch(ALL_TRACKS, "All tracks", all_tracks),
         // The time signature's name after the heading: Time - Alla Breve
         // (#380).
         Field {
@@ -263,7 +282,6 @@ pub(crate) fn changed(was: &BarState, id: &str, value: i32, text: &str) -> Optio
         "letter" => f.letter = text.to_owned(),
         "section" => f.section = text.to_owned(),
         "double-bar" => f.double_bar = on,
-        "bar-colour" => f.bar_colour_index = usize::try_from(value).unwrap_or(0),
         _ => {
             let i = DIRECTION_IDS.iter().position(|d| *d == id)?;
             f.directions[i] = on;
@@ -298,8 +316,6 @@ pub(crate) struct BarForm {
     pub(crate) endings: Vec<bool>,
     /// One per [`DIRECTIONS`] entry.
     pub(crate) directions: Vec<bool>,
-    /// Swatch index: 0 = Auto (no custom colour), 1-7 = swatch colours.
-    pub(crate) bar_colour_index: usize,
 }
 
 impl BarForm {
@@ -310,18 +326,6 @@ impl BarForm {
             Clef::Treble8vb => Clef::Treble,
             Clef::Bass8vb => Clef::Bass,
             c => c,
-        };
-        // Map current bar colour to swatch index; 0 = Auto.
-        // Bar colour is stored in the score, not BarState. Read from score.
-        let bar_colour_index = match b.bar_color {
-            Some(c) if c.r == 0xFF && c.g == 0x44 && c.b == 0x44 => 1,
-            Some(c) if c.r == 0xFF && c.g == 0x8C && c.b == 0x00 => 2,
-            Some(c) if c.r == 0xFF && c.g == 0xD7 && c.b == 0x00 => 3,
-            Some(c) if c.r == 0x44 && c.g == 0xCC && c.b == 0x44 => 4,
-            Some(c) if c.r == 0x44 && c.g == 0x88 && c.b == 0xFF => 5,
-            Some(c) if c.r == 0xAA && c.g == 0x44 && c.b == 0xFF => 6,
-            Some(c) if c.r == 0xFF && c.g == 0x44 && c.b == 0xAA => 7,
-            _ => 0,
         };
         BarForm {
             numerator: i32::from(b.time_signature.numerator),
@@ -356,7 +360,6 @@ impl BarForm {
                 .iter()
                 .map(|(_, d)| b.directions.contains(d))
                 .collect(),
-            bar_colour_index,
         }
     }
 
@@ -442,7 +445,6 @@ impl BarForm {
             marker,
             double_bar: self.double_bar,
             free_time: self.free_time,
-            bar_color: was.bar_color,
         }
     }
 }
@@ -500,7 +502,6 @@ mod tests {
             }),
             double_bar: true,
             free_time: false,
-            bar_color: None,
         }
     }
 
@@ -553,7 +554,17 @@ mod tests {
 
     #[test]
     fn the_tab_shows_the_bar() {
-        let rows = fields(&state());
+        let red = Color { r: 255, g: 0, b: 0 };
+        let colours = BarColours {
+            line: Some(red),
+            fill: None,
+        };
+        let rows = fields(&state(), colours, true);
+        // The Colours section first (#382).
+        assert_eq!(row(&rows, "heading-colours").label, "Colours");
+        assert_eq!(row(&rows, LINE).value, 0xFF0000);
+        assert_eq!(row(&rows, FILL).value, -1);
+        assert_eq!(row(&rows, ALL_TRACKS).value, 1);
         assert_eq!(
             (
                 row(&rows, "numerator").value,
@@ -595,7 +606,34 @@ mod tests {
         // The times played show only while a repeat closes here.
         let mut open = state();
         open.repeat_end = None;
-        assert!(fields(&open).iter().all(|r| r.id != "repeat-count"));
+        assert!(
+            fields(&open, BarColours::default(), false)
+                .iter()
+                .all(|r| r.id != "repeat-count")
+        );
+    }
+
+    #[test]
+    fn a_colour_row_holds_its_colour_as_one_number() {
+        for c in [
+            Color { r: 0, g: 0, b: 0 },
+            Color {
+                r: 255,
+                g: 255,
+                b: 255,
+            },
+            Color {
+                r: 18,
+                g: 52,
+                b: 86,
+            },
+        ] {
+            assert_eq!(colour_of(colour_value(Some(c))), Some(c));
+        }
+        assert_eq!(colour_value(None), -1);
+        assert_eq!(colour_of(-1), None);
+        assert_eq!(colour_layer(FILL), Some(ColourLayer::Fill));
+        assert_eq!(colour_layer("numerator"), None);
     }
 
     #[test]

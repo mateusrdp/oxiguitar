@@ -12,10 +12,16 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **The Track tab's Instrument list narrows as you type** (#381): click it, type "guitar", and only the guitars are left; Enter picks the first.
 - **Time signatures by name, and C and cut C** (#380). The Bar tab's Time heading names the time signature as music theory does (Time - Common Time, Alla Breve, Simple Triple, Compound Duple, Quintuple). **Settings > Viewer > Use Time Signature Symbols** draws 4/4 as C and 2/2 as the cut C on the page and in PDFs.
 
+- **Bar fills and a colour wheel** (#382, #383). The Bar tab has a **Colours** section: **Line** colours the bar's lines and notes as before, and **Fill** tints the bar behind them, as lightly as a selection. Both open a colour wheel (hue around it, strength out from the centre, a brightness slider and Auto) in place of the seven fixed colours. **All tracks** puts a colour on every track; without it, on the caret's track only. Fills are saved in the `.oxg` file beside the score, as line colours are.
+
 ### Changed
 
 - **Alt + Up and Down skip strings the beat already uses** (#386). A note moves to the nearest string in that direction that is free and can play its pitch, so two melodic lines can cross. It used to stop at a used neighbour.
 - **The bar's number, time signature and the caret's position share one box** in the Player row (#390), drawn like the Speed field and lined up with the voices' boxes.
+
+### Fixed
+
+- **A track's own bar colour no longer takes the track's colours off its other bars** (#382). Colouring one bar for the caret's track only used to clear every other bar of that track. A track's colours also undo, move with their bars when bars are inserted or deleted, and show together with the colours for every track (the track's own wins); before, the page showed one kind or the other, whichever was set last. The colours for every track are read back from the `.oxg` file too: they were saved but not read.
 
 ## [0.27.1] - 2026-12-02
 

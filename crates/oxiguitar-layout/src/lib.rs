@@ -176,11 +176,6 @@ pub struct Options {
     /// Design Mode (v0.17): each system shows how many bars it holds, in
     /// red where it can't hold the bars set for it. Never in a print.
     pub design: bool,
-    /// Bar colour scope: `true` when swatches apply to all tracks
-    /// (`SetBarColor` → read `master_bar.bar_color`), `false` when
-    /// they apply to the current track only (`SetTrackBarColor` → read
-    /// `track_bar_colors`).
-    pub bar_colour_global: bool,
     /// What plugins draw at bars and beats, in staff spaces: drawn in a lane
     /// of their own above the staff.
     pub drawings: Drawings,
@@ -283,7 +278,6 @@ impl Default for Options {
             marked: BTreeSet::new(),
             active_voice: None,
             design: false,
-            bar_colour_global: false,
             drawings: Drawings::new(),
             page_text: PageText::default(),
             bar_numbers: BarNumbers::default(),

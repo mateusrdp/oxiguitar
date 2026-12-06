@@ -38,8 +38,9 @@ pub(crate) enum Kind {
     Ticks,
     /// A line of small text; the value is 1 when it says what is wrong.
     Info,
-    /// A row of colour swatches; `value` is the selected index.
-    Swatches,
+    /// A colour, picked on a colour wheel (#383); `value` is `0xRRGGBB`, or
+    /// -1 for none.
+    Colour,
     /// A drop-down whose list narrows to the options holding the words
     /// typed (#381), for long lists such as the instruments.
     Search,
@@ -181,14 +182,13 @@ pub(crate) fn ticks(id: &'static str, label: &str, names: Vec<String>, bits: i32
     }
 }
 
-/// A row of colour swatches, `colours` as hex strings, `picked` the
-/// selected index (0 = Auto / no custom colour).
-pub(crate) fn swatches(id: &'static str, label: &str, picked: i32) -> Field {
+/// A colour row: `value` is `0xRRGGBB`, or -1 for none.
+pub(crate) fn colour(id: &'static str, label: &str, value: i32) -> Field {
     Field {
         id,
         label: label.to_owned(),
-        kind: Kind::Swatches,
-        value: picked,
+        kind: Kind::Colour,
+        value,
         options: Vec::new(),
         min: 0,
         max: 0,

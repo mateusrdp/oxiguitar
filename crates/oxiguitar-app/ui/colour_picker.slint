@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
+
+import { Slider, Button, Palette } from "std-widgets.slint";
+
+// A colour picked on a wheel (#383): the hue around it, the saturation out
+// from its centre, the brightness on the slider under it. `value` is the
+// colour as 0xRRGGBB, or -1 for none ("Auto"). `picked` gives the new value
+// once a drag on the wheel or the slider ends, so a pick is one change to
+// undo, not one per step of the drag.
+export component ColourPicker inherits Rectangle {
+    in property <int> value;
+    in property <string> accessible-name;
+    callback picked(int);
+
+    property <color> current: rgb(floor(root.value / 65536), mod(floor(root.value / 256), 256), mod(root.value, 256));
+    // What the wheel and the slider show, from `value` when it opens.
+    property <float> hue;
+    property <float> saturation;
+    property <float> brightness: 1;
+    property <color> chosen: hsv(root.hue, root.saturation, root.brightness);
+    // The wheel's size in the popup.
+    property <length> wheel-size: 168px;
+
+    function open() {
+        if (root.value >= 0) {
+            root.hue = root.current.to-hsv().hue;
+            root.saturation = root.current.to-hsv().saturation;
+            root.brightness = root.current.to-hsv().value;
+        } else {
+            root.hue = 0;
+            root.saturation = 0;
+            root.brightness = 1;
+        }
+        popup.show();
+    }
+
+    function pick() {
+        root.picked(root.chosen.red * 65536 + root.chosen.green * 256 + root.chosen.blue);
+    }
+
+    // The hue and saturation under a point of the wheel, from its centre:
+    // the gradient starts red at the top and turns clockwise, as atan2
+    // (with y down) turns from the right.
+    function aim(x: length, y: length) {
+        let r = root.wheel-size / 2;
+        let dx = (x - r) / 1px;
+        let dy = (y - r) / 1px;
+        root.hue = mod(atan2(dy, dx) / 1deg + 90 + 360, 360);
+        root.saturation = min(1, sqrt(dx * dx + dy * dy) / (r / 1px));
+    }
+
+    height: 26px;
+    min-width: 60px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Palette.border;
+    background: touch.has-hover ? Palette.control-background.darker(0.05) : Palette.control-background;
+    accessible-role: button;
+    accessible-label: root.accessible-name;
+    accessible-value: root.value < 0 ? "Auto" : "red \{root.current.red}, green \{root.current.green}, blue \{root.current.blue}";
+    accessible-action-default => { root.open(); }
+    touch := TouchArea {
+        clicked => { root.open(); }
+    }
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 6px;
+        Rectangle {
+            width: 36px;
+            border-radius: 2px;
+            border-width: 1px;
+            border-color: Palette.border;
+            background: root.value < 0 ? transparent : root.current;
+        }
+        Text {
+            text: root.value < 0 ? "Auto" : "";
+            vertical-alignment: center;
+            color: Palette.control-foreground;
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 2px;
+        width: root.wheel-size + 16px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Palette.border;
+            background: Palette.background;
+            drop-shadow-blur: 6px;
+            drop-shadow-color: #0004;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 8px;
+                wheel := Rectangle {
+                    width: root.wheel-size;
+                    height: root.wheel-size;
+                    border-radius: self.width / 2;
+                    background: @conic-gradient(#ff0000 0deg, #ffff00 60deg, #00ff00 120deg, #00ffff 180deg, #0000ff 240deg, #ff00ff 300deg, #ff0000 360deg);
+                    // White at the centre: no saturation.
+                    Rectangle {
+                        border-radius: self.width / 2;
+                        background: @radial-gradient(circle, #ffffff 0%, #ffffff00 100%);
+                    }
+                    // Darker as the brightness goes down.
+                    Rectangle {
+                        border-radius: self.width / 2;
+                        background: #000000;
+                        opacity: 1 - root.brightness;
+                    }
+                    // Where the colour is on the wheel.
+                    Rectangle {
+                        property <length> r: root.wheel-size / 2;
+                        width: 12px;
+                        height: 12px;
+                        x: self.r + cos((root.hue - 90) * 1deg) * root.saturation * self.r - self.width / 2;
+                        y: self.r + sin((root.hue - 90) * 1deg) * root.saturation * self.r - self.height / 2;
+                        border-radius: 6px;
+                        border-width: 2px;
+                        border-color: #ffffff;
+                        background: root.chosen;
+                        drop-shadow-blur: 2px;
+                        drop-shadow-color: #0008;
+                    }
+                    TouchArea {
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down || (event.kind == PointerEventKind.move && self.pressed)) {
+                                root.aim(self.mouse-x, self.mouse-y);
+                            }
+                            if (event.kind == PointerEventKind.up) {
+                                root.pick();
+                            }
+                        }
+                    }
+                }
+                Slider {
+                    minimum: 0;
+                    maximum: 1;
+                    value <=> root.brightness;
+                    released => { root.pick(); }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle {
+                        border-radius: 3px;
+                        border-width: 1px;
+                        border-color: Palette.border;
+                        background: root.chosen;
+                    }
+                    Button {
+                        text: "Auto";
+                        clicked => {
+                            root.picked(-1);
+                            popup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

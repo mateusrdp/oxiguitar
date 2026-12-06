@@ -871,13 +871,9 @@ fn engrave(st: &mut State, sink: &dyn Fn(Event)) {
     st.stale = false;
     // What plugins draw, asked of them first.
     let drawings = crate::drawings::of(&st.plugins, &doc.score);
-    let engraved = st.engraver.engrave(
-        &doc.score,
-        &st.settings,
-        doc.marked(),
-        doc.bar_colour_global,
-        drawings,
-    );
+    let engraved = st
+        .engraver
+        .engrave(&doc.score, &st.settings, doc.marked(), drawings);
     st.sheets = Sheets::stack(engraved.pages);
     st.engraving += 1;
     let hits = Arc::new(engraved.hits);

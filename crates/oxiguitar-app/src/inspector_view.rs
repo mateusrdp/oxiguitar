@@ -208,7 +208,7 @@ pub(crate) fn show_rows(
             effect_form::Kind::Text => 5,
             effect_form::Kind::Ticks => 6,
             effect_form::Kind::Info => 7,
-            effect_form::Kind::Swatches => 8,
+            effect_form::Kind::Colour => 8,
             effect_form::Kind::Search => 9,
         },
         value: f.value,
@@ -216,7 +216,6 @@ pub(crate) fn show_rows(
         min: f.min,
         max: f.max,
         text: f.text.as_str().into(),
-        global: f.kind == effect_form::Kind::Swatches && app.borrow().editing.bar_colour_global(),
         parts: {
             let s = app.borrow();
             let parts: Vec<FieldPart> = f

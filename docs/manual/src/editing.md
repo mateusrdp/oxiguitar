@@ -111,7 +111,7 @@ The **Bar** tab on the right (Ctrl + K, Ctrl + /, D and Shift + Insert show it t
 - **BPM** is the tempo from the start of the bar: in the first bar, the song's tempo.
 - **Repeats**: **Opens** and **Closes** (and how many times it is played).
 - **Alt. ending** 1 to 8, **Section** (a letter and a name; empty for none), the double bar line (its symbol), **Free time**, and the **Directions**, read as the page draws them: the segno, double segno, coda and double coda as their symbols; Fine; "Al" and a coda (to the coda); "D.C." and "D.C. al" a coda or Fine; "Da" and a segno, alone or "al" a coda or Fine.
-- The coloured squares at the top colour the bar on the page.
+- **Colours**: **Line** colours the bar's lines and notes, **Fill** tints the bar behind them, as lightly as a selection. Click either to open a colour wheel: drag around it for the colour and out from its centre for how strong it is, and use the slider under it for how bright. **Auto** takes the colour away. With **All tracks** ticked a colour goes on every track (and takes off what each track had of its own there); without it, only on the caret's track, where it wins over the one for every track. Colours are saved in the `.oxg` file beside the score, since no score format holds them.
 
 The palette's **Repeat Start**, **Repeat Close**, **Free Time** and **Double Bar Line** switch those at once, and light up when the caret's bar has them; **Triplet** lights up on a triplet beat.
 
