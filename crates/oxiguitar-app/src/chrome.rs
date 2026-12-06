@@ -204,6 +204,7 @@ pub(crate) fn sync_footer(app: &Shared) {
     };
     let latest = s.footer.latest();
     let (level, text) = latest.map_or((0, ""), |n| (level_code(n.level), n.text.as_str()));
+    ui.set_footer_time(latest.map(Message::stamp).unwrap_or_default().into());
     let (link_text, link_url) = latest
         .and_then(|n| n.link.as_ref())
         .map_or(("", ""), |(t, u)| (t.as_str(), u.as_str()));
@@ -222,6 +223,7 @@ pub(crate) fn sync_footer(app: &Shared) {
                 .map_or(("", ""), |(t, u)| (t.as_str(), u.as_str()));
             FooterRow {
                 level: level_code(n.level),
+                time: n.stamp().into(),
                 text: n.text.as_str().into(),
                 link_text: link_text.into(),
                 link_url: link_url.into(),

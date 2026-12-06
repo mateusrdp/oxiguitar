@@ -6,6 +6,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Added
 
+- **Footer messages show when they came, and a button clears them** (#377). Every message starts with the local time it arrived (14:05:09), stamped by OxiGuitar for every sender, plugins included, so a stale instruction is easy to tell from a new one. The Clear button at the end of the footer's line, or beside the chevron when it is expanded, forgets them all.
+
 - **Settings > Viewer > Show bar numbers** (#378): **All**, **First of row** (as before, the default) or **None**. Saved in settings.json; PDFs follow it too.
 
 ### Changed
