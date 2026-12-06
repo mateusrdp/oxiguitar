@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-06
+
 ### Added
 
 - **Plugins declare where their manual is** (oxiguitar-ai#29). A manifest's new `manual` key gives the web address of the plugin's manual, and plugins can ask OxiGuitar what is installed: OxiGuitar itself and every plugin in use, each with its version, description, homepage and manual (`Host::packages`). The AI assistant uses it to answer how to do things from the manuals. Plugin interface 3.3; the SDK crates are at 3.3.0.

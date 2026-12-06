@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.29.0" date="2026-12-06" type="development">
+      <description>
+        <p>Plugins declare where their manual is (oxiguitar-ai#29). A manifest's new manual key gives the web address of the plugin's manual, and plugins can ask OxiGuitar what is installed: OxiGuitar itself and every plugin in use, each with its version, description, homepage and manual (Host::packages). The ...</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v0.29.0</url>
+    </release>
     <release version="0.28.0" date="2026-12-06" type="development">
       <description>
         <p>Settings &gt; Viewer &gt; Show bar numbers (#378): All, First of row (as before, the default) or None. Saved in settings.json; PDFs follow it too.</p>
