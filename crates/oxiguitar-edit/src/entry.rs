@@ -20,7 +20,7 @@
 //! | Shift + Delete | [`Command::DeleteBeats`] |
 //! | Ctrl + Insert | [`Command::InsertBeat`] |
 //! | Alt + Shift + Up and Down | [`Command::SemitoneUp`], [`Command::SemitoneDown`] |
-//! | Alt + Up and Down | [`Command::StringUp`], [`Command::StringDown`]: the same pitch on the next string |
+//! | Alt + Up and Down | [`Command::StringUp`], [`Command::StringDown`]: the same pitch on the nearest free string that can play it |
 //! | / | [`Command::Tuplet`]: the triplet |
 //! | Insert, Ctrl + Delete | [`Command::InsertBar`], [`Command::DeleteBars`] |
 //! | `[`, `]`, `\|` | [`Command::RepeatStart`], [`Command::RepeatEnd`], [`Command::FreeTime`] |
@@ -96,9 +96,11 @@ pub enum Command {
     SemitoneUp,
     /// The note a semitone lower, on its string.
     SemitoneDown,
-    /// The note at the same pitch on the string above.
+    /// The note at the same pitch on the nearest free string above that
+    /// can play it.
     StringUp,
-    /// The note at the same pitch on the string below.
+    /// The note at the same pitch on the nearest free string below that
+    /// can play it.
     StringDown,
     /// A bar after the last, as the last in time and key, where the caret
     /// goes: Right at the end of the score.
@@ -1146,34 +1148,35 @@ fn plan(score: &Score, c: Caret, selection: Option<Selection>, command: Command)
             })
         }
         Command::StringUp | Command::StringDown => {
-            let to = if command == Command::StringUp {
-                c.string.checked_sub(1).filter(|s| *s >= 1)?
-            } else {
-                c.string
-                    .checked_add(1)
-                    .filter(|s| usize::from(*s) <= staff.string_count())?
-            };
-            let mut bar = old.clone();
-            let beat = bar.voices.get_mut(c.voice)?.beats.get_mut(c.beat)?;
-            if beat.notes.iter().any(|n| n.string() == Some(to)) {
-                return None;
-            }
-            let note = beat
-                .notes
-                .iter_mut()
-                .find(|n| n.string() == Some(c.string))?;
+            let beat = old.voices.get(c.voice)?.beats.get(c.beat)?;
+            let note = beat.notes.iter().find(|n| n.string() == Some(c.string))?;
             let NotePlace::Fretted { fret, .. } = note.place else {
                 return None;
             };
             let pitch = i32::from(staff.pitch_of(c.string, fret)?.0);
-            let open = i32::from(staff.pitch_of(to, 0)?.0);
-            let new = u8::try_from(pitch - open)
-                .ok()
-                .filter(|f| *f <= staff.fret_count)?;
-            note.place = NotePlace::Fretted {
-                string: to,
-                fret: new,
-            };
+            // The nearest string in that direction that is free and can
+            // play the pitch, skipping strings the beat already uses, so
+            // two melodic lines can cross (#386).
+            let strings = u8::try_from(staff.string_count()).ok()?;
+            let step: i8 = if command == Command::StringUp { -1 } else { 1 };
+            let (to, fret) = std::iter::successors(Some(c.string), |s| s.checked_add_signed(step))
+                .skip(1)
+                .take_while(|s| (1..=strings).contains(s))
+                .filter(|to| beat.notes.iter().all(|n| n.string() != Some(*to)))
+                .find_map(|to| {
+                    let open = i32::from(staff.pitch_of(to, 0)?.0);
+                    let fret = u8::try_from(pitch - open)
+                        .ok()
+                        .filter(|f| *f <= staff.fret_count)?;
+                    Some((to, fret))
+                })?;
+            let mut bar = old.clone();
+            let beat = bar.voices.get_mut(c.voice)?.beats.get_mut(c.beat)?;
+            let note = beat
+                .notes
+                .iter_mut()
+                .find(|n| n.string() == Some(c.string))?;
+            note.place = NotePlace::Fretted { string: to, fret };
             beat.notes.sort_by_key(|n| n.string());
             one(bar, Caret { string: to, ..c })
         }
@@ -1826,6 +1829,43 @@ mod tests {
             run(&mut s, &mut h, at(1, 1), Command::SemitoneDown).is_none(),
             "below the open string"
         );
+    }
+
+    #[test]
+    fn a_string_move_skips_strings_the_beat_uses() {
+        let place =
+            |s: &Score| -> Vec<NotePlace> { beats(s)[0].notes.iter().map(|n| n.place).collect() };
+        let mut s = score(1, 1);
+        let mut h = History::new();
+        // A4 on the high E string and E4 on the B string.
+        run(&mut s, &mut h, at(0, 1), fret(5)).unwrap();
+        run(&mut s, &mut h, at(0, 2), fret(5)).unwrap();
+        // A4 moves down past the B string to the G string's fret 14.
+        let c = run(&mut s, &mut h, at(0, 1), Command::StringDown).unwrap();
+        assert_eq!(c.string, 3);
+        assert_eq!(
+            place(&s),
+            [
+                NotePlace::Fretted { string: 2, fret: 5 },
+                NotePlace::Fretted {
+                    string: 3,
+                    fret: 14
+                }
+            ]
+        );
+        // And back up past the B string.
+        let c = run(&mut s, &mut h, at(0, 3), Command::StringUp).unwrap();
+        assert_eq!(c.string, 1);
+        assert_eq!(
+            place(&s),
+            [
+                NotePlace::Fretted { string: 1, fret: 5 },
+                NotePlace::Fretted { string: 2, fret: 5 }
+            ]
+        );
+        // The open A string's A2 is lower than every string above it.
+        run(&mut s, &mut h, at(0, 5), fret(0)).unwrap();
+        assert!(run(&mut s, &mut h, at(0, 5), Command::StringUp).is_none());
     }
 
     #[test]

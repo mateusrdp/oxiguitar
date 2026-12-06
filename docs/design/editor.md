@@ -18,7 +18,7 @@ Where OxiGuitar goes past TuxGuitar (four voices to its two, any tuplet to its l
 - [x] Tied notes
 - [x] Tuplets: the Triplet tool and its shortcut; Custom N-tuplet for any n in the time of m (EDIT-10; TuxGuitar offers 3:2, 5:4, 6:4, 7:4, 9:8 to 13:8)
 - [x] Four voices per staff (EDIT-3; TuxGuitar has two), moving a beat to another voice
-- [x] Semitone up and down; the other spelling of a note (enharmonic); a note moved to the next string up or down at the same pitch
+- [x] Semitone up and down; the other spelling of a note (enharmonic); a note moved to the nearest free string up or down at the same pitch (skipping used strings, #386)
 - [x] Moving beats left and right
 - [x] Clearing a beat and a bar; removing a voice nobody uses
 - [x] Bars that don't add up: marked, listed one by one (TuxGuitar's "measure errors" dialog does this, with a fix button; OxiGuitar marks them in red and walks through them, slice 1)
