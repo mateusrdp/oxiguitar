@@ -1430,6 +1430,7 @@ fn apply_prefs(ui: &AppWindow, p: ViewPrefs) {
     ui.set_count_in_default(p.count_in);
     ui.set_metronome_default(p.metronome);
     let index = |found: Option<usize>| found.unwrap_or(0) as i32;
+    ui.set_time_symbols(p.time_symbols);
     ui.set_bar_numbers(index(
         BarNumbers::ALL.iter().position(|b| *b == p.bar_numbers),
     ));
@@ -1736,6 +1737,7 @@ fn settings_changed(app: &Shared) {
         .get(ui.get_bar_numbers() as usize)
         .copied()
         .unwrap_or_default();
+    s.settings.time_symbols = ui.get_time_symbols();
     s.settings.design = ui.get_design_mode();
     s.settings.screen_width = screen_width(&ui, s.zoom);
     // Remember the View menu for next time, when it changed.
@@ -1753,6 +1755,7 @@ fn settings_changed(app: &Shared) {
         count_in: ui.get_count_in_default(),
         metronome: ui.get_metronome_default(),
         bar_numbers: s.settings.bar_numbers,
+        time_symbols: s.settings.time_symbols,
     };
     if prefs != s.prefs {
         s.prefs = prefs;

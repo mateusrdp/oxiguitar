@@ -1029,6 +1029,7 @@ export component SettingsDialog inherits Rectangle {
     in-out property <bool> dark-page;
     // 0 = all, 1 = first of row, 2 = none (`BarNumbers::ALL`'s order).
     in-out property <int> bar-numbers;
+    in-out property <bool> time-symbols;
     in-out property <bool> play-engraved-beat;
     in-out property <bool> count-in;
     in-out property <bool> metronome;
@@ -1098,6 +1099,11 @@ export component SettingsDialog inherits Rectangle {
                                 current-index: root.bar-numbers;
                                 selected => { root.bar-numbers = self.current-index; root.changed(); }
                             }
+                        }
+                        CheckBox {
+                            text: "Use Time Signature Symbols";
+                            checked: root.time-symbols;
+                            toggled => { root.time-symbols = self.checked; root.changed(); }
                         }
                         Text { text: "Score text"; font-size: 12px; font-weight: 700; }
                         HorizontalLayout {

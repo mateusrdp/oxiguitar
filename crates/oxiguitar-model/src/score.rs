@@ -265,6 +265,27 @@ impl TimeSignature {
     pub fn bar_length(self) -> Option<Ratio> {
         Ratio::new(i64::from(self.numerator), i64::from(self.denominator))
     }
+
+    /// The name music theory gives this time signature, if it has one
+    /// (#380): Common Time (4/4) and Alla Breve (2/2) by their own names,
+    /// the others by their metre. Two, three or four beats are simple
+    /// metres; six, nine or twelve compound ones (beats in threes, as in
+    /// 6/8); five and seven beats are quintuple and septuple metres.
+    pub fn name(self) -> Option<&'static str> {
+        Some(match (self.numerator, self.denominator) {
+            (4, 4) => "Common Time",
+            (2, 2) => "Alla Breve",
+            (2, _) => "Simple Duple",
+            (3, _) => "Simple Triple",
+            (4, _) => "Simple Quadruple",
+            (6, _) => "Compound Duple",
+            (9, _) => "Compound Triple",
+            (12, _) => "Compound Quadruple",
+            (5, _) => "Quintuple",
+            (7, _) => "Septuple",
+            _ => return None,
+        })
+    }
 }
 
 /// A key signature as a position on the circle of fifths.
@@ -449,6 +470,29 @@ impl Direction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn time_signatures_have_the_names_music_theory_gives_them() {
+        let name = |numerator, denominator| {
+            TimeSignature {
+                numerator,
+                denominator,
+            }
+            .name()
+        };
+        assert_eq!(name(4, 4), Some("Common Time"));
+        assert_eq!(name(2, 2), Some("Alla Breve"));
+        assert_eq!(name(2, 4), Some("Simple Duple"));
+        assert_eq!(name(3, 4), Some("Simple Triple"));
+        assert_eq!(name(3, 8), Some("Simple Triple"));
+        assert_eq!(name(4, 2), Some("Simple Quadruple"));
+        assert_eq!(name(6, 8), Some("Compound Duple"));
+        assert_eq!(name(9, 8), Some("Compound Triple"));
+        assert_eq!(name(12, 8), Some("Compound Quadruple"));
+        assert_eq!(name(5, 4), Some("Quintuple"));
+        assert_eq!(name(7, 8), Some("Septuple"));
+        assert_eq!(name(11, 8), None);
+    }
 
     #[test]
     fn master_bar_default_has_no_colours() {

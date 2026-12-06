@@ -10,6 +10,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **Inspector sections fold** (#389). A click on a heading of the Track, Bar or Note tab, or on a plugin's section in the Track tab, folds it away or brings it back, as the palette's groups do. Which sections are folded is kept in settings.json.
 - **Footer messages show when they came, and a button clears them** (#377). Every message starts with the local time it arrived (14:05:09), stamped by OxiGuitar for every sender, plugins included, so a stale instruction is easy to tell from a new one. The Clear button at the end of the footer's line, or beside the chevron when it is expanded, forgets them all.
 - **The Track tab's Instrument list narrows as you type** (#381): click it, type "guitar", and only the guitars are left; Enter picks the first.
+- **Time signatures by name, and C and cut C** (#380). The Bar tab's Time heading names the time signature as music theory does (Time - Common Time, Alla Breve, Simple Triple, Compound Duple, Quintuple). **Settings > Viewer > Use Time Signature Symbols** draws 4/4 as C and 2/2 as the cut C on the page and in PDFs.
 
 ### Changed
 

@@ -851,6 +851,7 @@ component FieldRows inherits VerticalLayout {
             HorizontalLayout {
                 padding-top: 6px;
                 spacing: 4px;
+                alignment: start;
                 Image {
                     width: 12px;
                     source: f.value == 1 ? @image-url("../../../assets/icons/ui/chevron-right.svg") : @image-url("../../../assets/icons/ui/chevron-down.svg");
@@ -860,6 +861,13 @@ component FieldRows inherits VerticalLayout {
                     text: f.label;
                     font-size: 13px;
                     font-weight: 700;
+                    vertical-alignment: center;
+                }
+                // A name after the title, as the time signature's (#380).
+                if f.text != "" : Text {
+                    text: "- " + f.text;
+                    font-size: 13px;
+                    font-italic: true;
                     vertical-alignment: center;
                 }
             }
@@ -1617,6 +1625,8 @@ export component AppWindow inherits Window {
     // Settings → Viewer → Show bar numbers (#378), in `BarNumbers::ALL`
     // order: all, first of row, none.
     in-out property <int> bar-numbers: 1;
+    // Settings → Viewer → Use Time Signature Symbols (#380).
+    in-out property <bool> time-symbols: false;
     in-out property <bool> play-engraved-beat: true;
     // Settings → the count-in and metronome a session starts with (#339).
     in-out property <bool> count-in-default: false;
@@ -3204,6 +3214,7 @@ export component AppWindow inherits Window {
         dark-interface: root.dark-interface;
         dark-page <=> root.dark-page;
         bar-numbers <=> root.bar-numbers;
+        time-symbols <=> root.time-symbols;
         play-engraved-beat <=> root.play-engraved-beat;
         count-in <=> root.count-in-default;
         metronome <=> root.metronome-default;

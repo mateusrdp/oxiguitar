@@ -162,7 +162,12 @@ pub(crate) fn fields(b: &BarState) -> Vec<Field> {
             ],
             ..effect_form::swatches("bar-colour", "", f.bar_colour_index as i32)
         },
-        effect_form::heading("heading-time", "Time".to_owned()),
+        // The time signature's name after the heading: Time - Alla Breve
+        // (#380).
+        Field {
+            text: f.time_signature().name().unwrap_or_default().to_owned(),
+            ..effect_form::heading("heading-time", "Time".to_owned())
+        },
         effect_form::number_in("numerator", "Beats a bar", f.numerator, 1, 32),
         effect_form::choice("denominator", "Beat unit", &UNITS, pick(f.denominator)),
         effect_form::switch("free-time", "Free time", f.free_time),
@@ -358,6 +363,17 @@ impl BarForm {
     /// The bar the fields ask for, from `was` (what the bar had, so what
     /// the dialog doesn't show, a section's colour or endings past the
     /// eighth, is kept).
+    /// The time signature the fields say.
+    pub(crate) fn time_signature(&self) -> TimeSignature {
+        TimeSignature {
+            numerator: u8::try_from(self.numerator.clamp(1, 32)).unwrap_or(4),
+            denominator: DENOMINATORS
+                .get(usize::try_from(self.denominator).unwrap_or(0))
+                .copied()
+                .unwrap_or(4),
+        }
+    }
+
     pub(crate) fn to_state(&self, was: &BarState) -> BarState {
         let pick = |i: i32| usize::try_from(i).unwrap_or(0);
         let clef = CLEFS.get(pick(self.clef)).map_or(was.clef, |(_, c)| *c);
@@ -400,13 +416,7 @@ impl BarForm {
             directions.clone_from(&was.directions);
         }
         BarState {
-            time_signature: TimeSignature {
-                numerator: u8::try_from(self.numerator.clamp(1, 32)).unwrap_or(4),
-                denominator: DENOMINATORS
-                    .get(pick(self.denominator))
-                    .copied()
-                    .unwrap_or(4),
-            },
+            time_signature: self.time_signature(),
             key_signature: KeySignature {
                 fifths: i8::try_from(self.key.clamp(0, 14) - 7).unwrap_or(0),
                 mode: if self.minor {
@@ -551,6 +561,8 @@ mod tests {
             ),
             (6, 3)
         );
+        // 6/8 named after the Time heading (#380).
+        assert_eq!(row(&rows, "heading-time").text, "Compound Duple");
         assert_eq!(row(&rows, "key").value, 4);
         assert_eq!(row(&rows, "key").options.len(), 15);
         assert_eq!(row(&rows, "minor").value, 1);

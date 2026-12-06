@@ -45,6 +45,8 @@ pub(crate) struct Settings {
     pub(crate) page_text: PageTextPrefs,
     /// Which bars show their number: View → Settings → Viewer (#378).
     pub(crate) bar_numbers: BarNumbers,
+    /// 4/4 and 2/2 as their symbols: View → Settings → Viewer (#380).
+    pub(crate) time_symbols: bool,
 }
 
 impl Default for Settings {
@@ -60,6 +62,7 @@ impl Default for Settings {
             design: false,
             page_text: PageTextPrefs::default(),
             bar_numbers: BarNumbers::default(),
+            time_symbols: false,
         }
     }
 }
@@ -76,6 +79,7 @@ impl Settings {
             active_voice: self.active_voice,
             design: self.design,
             bar_numbers: self.bar_numbers,
+            time_symbols: self.time_symbols,
             ..Options::default().with_paper(self.paper)
         }
     }

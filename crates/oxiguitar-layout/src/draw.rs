@@ -180,6 +180,8 @@ pub(crate) struct Painter<'a> {
     pub(crate) sp: f32,
     /// How the score's own text is drawn (#367).
     pub(crate) page_text: &'a PageText,
+    /// 4/4 and 2/2 as their symbols (#380).
+    pub(crate) time_symbols: bool,
 }
 
 impl Painter<'_> {
@@ -558,12 +560,26 @@ impl Painter<'_> {
 
     /// Width of a time signature.
     pub(crate) fn time_width(&self, numerator: u8, denominator: u8) -> f32 {
+        if let Some(g) = self.time_symbol(numerator, denominator) {
+            return self.width(g);
+        }
         let w = |n: u8| Self::digits(n).iter().map(|g| self.width(*g)).sum::<f32>();
         w(numerator).max(w(denominator))
     }
 
+    /// The symbol a time signature is drawn as, when symbols are asked for
+    /// (#380): C for 4/4 (common time), the cut C for 2/2 (alla breve).
+    fn time_symbol(&self, numerator: u8, denominator: u8) -> Option<G> {
+        match (self.time_symbols, numerator, denominator) {
+            (true, 4, 4) => Some(G("timeSigCommon", '\u{E08A}')),
+            (true, 2, 2) => Some(G("timeSigCutCommon", '\u{E08B}')),
+            _ => None,
+        }
+    }
+
     /// A time signature whose number centres are at `top_y` and `bottom_y`,
-    /// centred on `cx`.
+    /// centred on `cx`. A symbol is centred between them, as SMuFL centres
+    /// time signature glyphs on their baseline.
     pub(crate) fn time_signature(
         &self,
         list: &mut DisplayList,
@@ -573,6 +589,11 @@ impl Painter<'_> {
         top_y: f32,
         bottom_y: f32,
     ) {
+        if let Some(g) = self.time_symbol(numerator, denominator) {
+            let y = (top_y + bottom_y) / 2.0;
+            self.glyph(list, g, cx - self.width(g) / 2.0, y, Paint::Ink);
+            return;
+        }
         for (n, y) in [(numerator, top_y), (denominator, bottom_y)] {
             let digits = Self::digits(n);
             let total: f32 = digits.iter().map(|g| self.width(*g)).sum();

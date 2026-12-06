@@ -962,6 +962,7 @@ mod tests {
             meta: &meta,
             sp: 5.0,
             page_text: &crate::PageText::default(),
+            time_symbols: false,
         };
         let staff = Staff {
             tuning: Staff::standard_guitar_tuning(),

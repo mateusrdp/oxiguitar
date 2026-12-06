@@ -189,6 +189,8 @@ pub struct Options {
     pub page_text: PageText,
     /// Which bars show their number (#378).
     pub bar_numbers: BarNumbers,
+    /// 4/4 and 2/2 drawn as their symbols, C and the cut C (#380).
+    pub time_symbols: bool,
 }
 
 /// Which bars show their number above the staff (#378).
@@ -285,6 +287,7 @@ impl Default for Options {
             drawings: Drawings::new(),
             page_text: PageText::default(),
             bar_numbers: BarNumbers::default(),
+            time_symbols: false,
         }
     }
 }
@@ -323,6 +326,7 @@ pub fn engrave(score: &Score, fonts: &FontSet, meta: &Metadata, options: &Option
             meta,
             sp,
             page_text: &options.page_text,
+            time_symbols: options.time_symbols,
         };
         // The Horizontal layout has no line width: every bar goes on one
         // line at its natural width.

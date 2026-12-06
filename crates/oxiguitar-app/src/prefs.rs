@@ -47,6 +47,9 @@ pub(crate) struct ViewPrefs {
     pub(crate) metronome: bool,
     /// Settings → Viewer → Show bar numbers (#378).
     pub(crate) bar_numbers: BarNumbers,
+    /// Settings → Viewer → Use Time Signature Symbols (#380); off by
+    /// default.
+    pub(crate) time_symbols: bool,
 }
 
 // f32 doesn't implement Eq (NaN != NaN), but our zoom values are never NaN.
@@ -66,6 +69,7 @@ impl Default for ViewPrefs {
             count_in: false,
             metronome: false,
             bar_numbers: BarNumbers::default(),
+            time_symbols: false,
         }
     }
 }
@@ -110,6 +114,7 @@ impl ViewPrefs {
             bar_numbers: pick("bar_numbers", &BAR_NUMBERS)
                 .and_then(|i| BarNumbers::ALL.get(i).copied())
                 .unwrap_or(d.bar_numbers),
+            time_symbols: flag("time_symbols", d.time_symbols),
         }
     }
 
@@ -153,6 +158,7 @@ impl ViewPrefs {
                 BarNumbers::ALL.iter().position(|b| *b == self.bar_numbers)
             )),
         );
+        map.insert("time_symbols".into(), json!(self.time_symbols));
         Value::Object(map)
     }
 }
@@ -169,6 +175,7 @@ mod tests {
         assert_eq!(d.score_zoom, 1.0);
         assert_eq!(d.ui_zoom, 1.0);
         assert_eq!(d.bar_numbers, BarNumbers::FirstOfRow);
+        assert!(!d.time_symbols);
     }
 
     #[test]
@@ -194,6 +201,7 @@ mod tests {
             count_in: true,
             metronome: true,
             bar_numbers: BarNumbers::All,
+            time_symbols: true,
         };
         let v = p.to_value(Some(&json!({"later": 3})));
         assert_eq!(v["layout"], json!("horizontal"));

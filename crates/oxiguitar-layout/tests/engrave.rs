@@ -1262,6 +1262,39 @@ fn bar_numbers_follow_the_setting() {
     assert!(numbers(BarNumbers::None).0.is_empty());
 }
 
+/// #380: with symbols asked for, 4/4 is drawn as C and 2/2 as the cut C,
+/// in place of their digits; other time signatures keep their digits.
+#[test]
+fn common_and_cut_time_can_be_drawn_as_symbols() {
+    let (fonts, meta) = setup();
+    let mut score = tune_in_g(4);
+    let symbols = Options {
+        time_symbols: true,
+        ..Options::default()
+    };
+    let digits = engrave(&score, &fonts, &meta, &Options::default());
+    assert_eq!(count_char(&digits, '\u{E08A}'), 0);
+    assert!(count_char(&digits, '\u{E084}') > 0, "the digit 4");
+    let e = engrave(&score, &fonts, &meta, &symbols);
+    assert!(count_char(&e, '\u{E08A}') > 0, "common time's C");
+    assert_eq!(count_char(&e, '\u{E084}'), 0, "no digits for 4/4");
+    for mb in &mut score.master_bars {
+        mb.time_signature = TimeSignature {
+            numerator: 2,
+            denominator: 2,
+        };
+    }
+    assert!(count_char(&engrave(&score, &fonts, &meta, &symbols), '\u{E08B}') > 0);
+    for mb in &mut score.master_bars {
+        mb.time_signature = TimeSignature {
+            numerator: 3,
+            denominator: 4,
+        };
+    }
+    let e = engrave(&score, &fonts, &meta, &symbols);
+    assert_eq!(count_char(&e, '\u{E08A}') + count_char(&e, '\u{E08B}'), 0);
+}
+
 /// docs/design/drums.md: a drum track's tablature shows each element's
 /// General MIDI key on the kit map's line (cymbals on top, the kick at the
 /// bottom), and the drum staff draws the same notes as ever.
