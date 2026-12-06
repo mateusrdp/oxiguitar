@@ -9,8 +9,6 @@
 //! field by field), so a field added to either doesn't compile here until
 //! someone decides how it crosses the interface.
 
-use std::collections::BTreeMap;
-
 use oxiguitar_plugin_api::score as w;
 
 use crate::*;
@@ -26,8 +24,6 @@ pub fn to_wire(score: &Score) -> w::Score {
         master_bars,
         tracks,
         layout,
-        // The colours Guitar Pro gives bars of each track stay in the core.
-        track_bar_colors: _,
         plugins,
     } = score;
     w::Score {
@@ -69,7 +65,6 @@ pub fn from_wire(score: w::Score) -> Result<Score, String> {
             .map(|(i, t)| track_from(t).map_err(|e| format!("track {}: {e}", i + 1)))
             .collect::<Result<_, _>>()?,
         layout,
-        track_bar_colors: BTreeMap::new(),
         plugins,
     })
 }
@@ -175,9 +170,10 @@ fn master_bar_to(b: &MasterBar) -> w::MasterBar {
         directions,
         free_time,
         fermatas,
-        // Guitar Pro's bar colours stay in the core.
+        // The bars' colours (#382) stay in the core: no format holds them,
+        // the sidecar does.
         bar_color: _,
-        track_bar_color: _,
+        bar_fill: _,
         plugins,
     } = b;
     w::MasterBar {
@@ -330,7 +326,7 @@ fn master_bar_from(b: w::MasterBar) -> Result<MasterBar, String> {
             })
             .collect::<Result<_, String>>()?,
         bar_color: None,
-        track_bar_color: None,
+        bar_fill: None,
         plugins,
     })
 }
@@ -569,6 +565,9 @@ fn bar_to(b: &Bar) -> w::Bar {
         clef,
         voices,
         simile,
+        // As the master bar's colours: kept in the sidecar.
+        bar_color: _,
+        bar_fill: _,
         plugins,
     } = b;
     w::Bar {
@@ -614,6 +613,8 @@ fn bar_from(b: w::Bar) -> Result<Bar, String> {
             w::Simile::FirstOfDouble => Simile::FirstOfDouble,
             w::Simile::SecondOfDouble => Simile::SecondOfDouble,
         }),
+        bar_color: None,
+        bar_fill: None,
         plugins,
     })
 }

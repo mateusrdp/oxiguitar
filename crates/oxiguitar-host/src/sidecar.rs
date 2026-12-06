@@ -36,6 +36,12 @@
 //! program), a track takes the entry at its own place if the names agree,
 //! else the first unused entry of its name, else none.
 //!
+//! Bars' colours (#382), which no score format holds: `"bar_colors"` and
+//! `"bar_fills"` give every track's colour of each bar's lines and tint,
+//! one entry per bar, `{ "r": 255, "g": 0, "b": 0 }` or `null` for none;
+//! `"track_bar_colors"` and `"track_bar_fills"` give a track's own, by
+//! track name, in the same way. Each is left out when it holds none.
+//!
 //! `"score"` is the whole score, when the user chose to keep what the
 //! file's format can't hold (Mateus, 16 Nov 2026): `{ "bytes": N, "mark":
 //! "…", "is": { … } }`, the score as plugins get it (as JSON) and the length and a check sum of the score file it was saved
@@ -46,6 +52,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+pub use oxiguitar_plugin_api::score::Color;
 use serde_json::{Map, Value};
 
 /// The extension added to the score's file name.
@@ -188,10 +195,10 @@ fn plugin_values(plugins: &BTreeMap<String, String>) -> Map<String, Value> {
 pub struct Sidecar {
     /// The tracks, in the score's order.
     pub tracks: Vec<TrackEntry>,
-    /// One entry per bar: `None` for no custom colour, or an RGB object.
-    pub bar_colors: Vec<Option<serde_json::Value>>,
-    /// Track name → one entry per bar. Same structure as `bar_colors`.
-    pub track_bar_colors: BTreeMap<String, Vec<Option<serde_json::Value>>>,
+    /// The colours of the bars' lines and notes.
+    pub lines: BarColours,
+    /// The colours bars are tinted with.
+    pub fills: BarColours,
     /// The whole score, kept because the file's format can't hold all of
     /// it.
     pub score: Option<KeptScore>,
@@ -200,6 +207,77 @@ pub struct Sidecar {
     /// What plugins keep on bars, for every track: each entry's `at` is
     /// `[bar]`.
     pub bars: Vec<KeptEntry>,
+}
+
+/// One of the bars' colours (#382), on every track and on tracks of their
+/// own.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BarColours {
+    /// Every track's: one entry per bar, `None` for none.
+    pub all: Vec<Option<Color>>,
+    /// A track's own, by track name: one entry per bar.
+    pub tracks: BTreeMap<String, Vec<Option<Color>>>,
+}
+
+impl BarColours {
+    /// Whether no bar has one.
+    pub fn is_empty(&self) -> bool {
+        let none = |v: &Vec<Option<Color>>| v.iter().all(Option::is_none);
+        none(&self.all) && self.tracks.values().all(none)
+    }
+
+    /// Read from the sidecar's keys `all` and `tracks`.
+    fn parse(top: &Map<String, Value>, all: &str, tracks: &str) -> BarColours {
+        let list = |v: &Value| -> Vec<Option<Color>> {
+            v.as_array()
+                .map(|a| a.iter().map(colour_of).collect())
+                .unwrap_or_default()
+        };
+        BarColours {
+            all: top.get(all).map(list).unwrap_or_default(),
+            tracks: top
+                .get(tracks)
+                .and_then(Value::as_object)
+                .map(|o| o.iter().map(|(name, v)| (name.clone(), list(v))).collect())
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Written under the keys `all` and `tracks`, each left out when it
+    /// holds none.
+    fn write(&self, doc: &mut Value, all: &str, tracks: &str) {
+        let none = |v: &Vec<Option<Color>>| v.iter().all(Option::is_none);
+        let list = |v: &Vec<Option<Color>>| Value::Array(v.iter().map(colour_value).collect());
+        if !none(&self.all) {
+            doc[all] = list(&self.all);
+        }
+        let own: Map<String, Value> = self
+            .tracks
+            .iter()
+            .filter(|(_, v)| !none(v))
+            .map(|(name, v)| (name.clone(), list(v)))
+            .collect();
+        if !own.is_empty() {
+            doc[tracks] = Value::Object(own);
+        }
+    }
+}
+
+/// A colour from `{ "r": …, "g": …, "b": … }`; `None` for anything else.
+fn colour_of(v: &Value) -> Option<Color> {
+    let part = |k: &str| v.get(k)?.as_u64().and_then(|n| u8::try_from(n).ok());
+    Some(Color {
+        r: part("r")?,
+        g: part("g")?,
+        b: part("b")?,
+    })
+}
+
+fn colour_value(c: &Option<Color>) -> Value {
+    c.map_or(
+        Value::Null,
+        |c| serde_json::json!({ "r": c.r, "g": c.g, "b": c.b }),
+    )
 }
 
 /// The whole score in a sidecar, and the score file it belongs to.
@@ -262,11 +340,8 @@ impl Sidecar {
         }) && self.score.is_none()
             && self.plugins.is_empty()
             && self.bars.is_empty()
-            && self.bar_colors.iter().all(Option::is_none)
-            && self
-                .track_bar_colors
-                .values()
-                .all(|v| v.iter().all(Option::is_none))
+            && self.lines.is_empty()
+            && self.fills.is_empty()
     }
 
     /// Reads the sidecar of the score at `score`: `Ok(None)` when it has
@@ -364,41 +439,14 @@ impl Sidecar {
                 }
             })
             .collect();
-        let mut sidecar = Sidecar {
+        Ok(Sidecar {
             tracks,
             score,
             plugins: plugin_map(top.get("plugins")),
             bars: kept_list(top.get("bars")),
-            ..Default::default()
-        };
-        if let Some(Value::Array(arr)) = top.get("bar_colors") {
-            sidecar.bar_colors = arr
-                .iter()
-                .map(|v| if v.is_null() { None } else { Some(v.clone()) })
-                .collect();
-        }
-        if let Some(Value::Object(obj)) = top.get("track_bar_colors") {
-            sidecar.track_bar_colors = obj
-                .iter()
-                .map(|(k, v)| {
-                    let arr: Vec<&Value> = v.as_array().into_iter().flatten().collect();
-                    (
-                        k.clone(),
-                        arr.iter()
-                            .map(|item| {
-                                let item = *item;
-                                if item.is_null() {
-                                    None
-                                } else {
-                                    Some(item.clone())
-                                }
-                            })
-                            .collect(),
-                    )
-                })
-                .collect();
-        }
-        Ok(sidecar)
+            lines: BarColours::parse(&top, "bar_colors", "track_bar_colors"),
+            fills: BarColours::parse(&top, "bar_fills", "track_bar_fills"),
+        })
     }
 
     /// The sidecar's text.
@@ -443,28 +491,8 @@ impl Sidecar {
         if !bars.is_empty() {
             doc["bars"] = Value::Array(bars);
         }
-        if !self.bar_colors.iter().all(Option::is_none) {
-            let arr: Vec<Value> = self
-                .bar_colors
-                .iter()
-                .map(|c| c.clone().unwrap_or(Value::Null))
-                .collect();
-            doc["bar_colors"] = serde_json::json!(arr);
-        }
-        if !self.track_bar_colors.is_empty() {
-            let obj: Map<String, Value> = self
-                .track_bar_colors
-                .iter()
-                .map(|(name, colors)| {
-                    let arr: Vec<Value> = colors
-                        .iter()
-                        .map(|c| c.clone().unwrap_or(Value::Null))
-                        .collect();
-                    (name.clone(), serde_json::json!(arr))
-                })
-                .collect();
-            doc["track_bar_colors"] = Value::Object(obj);
-        }
+        self.lines.write(&mut doc, "bar_colors", "track_bar_colors");
+        self.fills.write(&mut doc, "bar_fills", "track_bar_fills");
         let mut text = serde_json::to_string_pretty(&doc).unwrap_or_default();
         // The whole score goes last and on one line: it is long, and the
         // rest stays easy to read above it.
@@ -799,103 +827,76 @@ mod tests {
         assert_eq!(Sidecar::parse(missing).unwrap().tracks[0].chords_from, None);
     }
 
+    fn colours(all: Vec<Option<Color>>, track: Option<(&str, Vec<Option<Color>>)>) -> BarColours {
+        BarColours {
+            all,
+            tracks: track.into_iter().map(|(n, v)| (n.to_owned(), v)).collect(),
+        }
+    }
+
+    const ORANGE: Color = Color {
+        r: 255,
+        g: 128,
+        b: 0,
+    };
+
     #[test]
-    fn bar_colours_round_trip() {
+    fn bar_colours_and_fills_round_trip() {
         let s = Sidecar {
-            score: None,
-            plugins: BTreeMap::new(),
-            bars: Vec::new(),
             tracks: vec![entry("Lead", &[])],
-            bar_colors: vec![
-                None,
-                Some(serde_json::json!({"r": 255, "g": 128, "b": 0})),
-                None,
-            ],
-            track_bar_colors: BTreeMap::new(),
+            lines: colours(vec![None, Some(ORANGE), None], None),
+            fills: colours(vec![], Some(("Lead", vec![None, Some(ORANGE)]))),
+            ..Default::default()
         };
         let text = s.to_text();
         assert!(text.contains("\"bar_colors\""), "{text}");
-        let parsed = Sidecar::parse(&text).unwrap();
-        assert_eq!(parsed, s);
-        // All-null should be omitted from output (is_empty-like).
-        let empty_colors = Sidecar {
-            score: None,
-            plugins: BTreeMap::new(),
-            bars: Vec::new(),
-            tracks: vec![entry("Lead", &[])],
-            bar_colors: vec![None, None],
-            track_bar_colors: BTreeMap::new(),
-        };
-        let text2 = empty_colors.to_text();
-        assert!(!text2.contains("\"bar_colors\""), "{text2}");
+        assert!(text.contains("\"track_bar_fills\""), "{text}");
+        assert!(!text.contains("\"bar_fills\""), "nothing to write: {text}");
+        assert!(!s.is_empty());
+        assert_eq!(Sidecar::parse(&text).unwrap(), s);
     }
 
     #[test]
-    fn track_bar_colours_round_trip() {
-        let mut track_colors = BTreeMap::new();
-        track_colors.insert(
-            "Lead".into(),
-            vec![None, Some(serde_json::json!({"r": 0, "g": 255, "b": 128}))],
-        );
+    fn colours_without_any_are_left_out() {
         let s = Sidecar {
-            score: None,
-            plugins: BTreeMap::new(),
-            bars: Vec::new(),
             tracks: vec![entry("Lead", &[])],
-            bar_colors: vec![None, None], // all-null → omitted from output
-            track_bar_colors: track_colors,
+            lines: colours(vec![None, None], Some(("Lead", vec![None]))),
+            ..Default::default()
         };
         let text = s.to_text();
-        assert!(text.contains("\"track_bar_colors\""), "{text}");
-        let parsed = Sidecar::parse(&text).unwrap();
-        // All-null bar_colors are omitted, so parse returns empty vec.
-        assert!(parsed.bar_colors.is_empty());
-        assert_eq!(parsed.track_bar_colors, s.track_bar_colors);
+        assert!(!text.contains("bar_colors"), "{text}");
+        assert!(s.is_empty());
     }
 
     #[test]
-    fn is_empty_considers_colours() {
-        let empty = Sidecar {
-            score: None,
-            plugins: BTreeMap::new(),
-            bars: Vec::new(),
-            tracks: vec![entry("Lead", &[])],
-            bar_colors: vec![None, None],
-            track_bar_colors: BTreeMap::new(),
-        };
-        assert!(empty.is_empty());
-        let with_colour = Sidecar {
-            score: None,
-            plugins: BTreeMap::new(),
-            bars: Vec::new(),
-            tracks: vec![entry("Lead", &[])],
-            bar_colors: vec![None, Some(serde_json::json!({"r": 1, "g": 2, "b": 3}))],
-            track_bar_colors: BTreeMap::new(),
-        };
-        assert!(!with_colour.is_empty());
-        let with_track_colour = Sidecar {
-            score: None,
-            plugins: BTreeMap::new(),
-            bars: Vec::new(),
-            tracks: vec![entry("Lead", &[])],
-            bar_colors: vec![None],
-            track_bar_colors: {
-                let mut m = BTreeMap::new();
-                m.insert(
-                    "Lead".into(),
-                    vec![None, Some(serde_json::json!({"r": 1, "g": 2, "b": 3}))],
-                );
-                m
-            },
-        };
-        assert!(!with_track_colour.is_empty());
+    fn colours_as_earlier_versions_wrote_them_are_read() {
+        let text = r#"{"oxiguitar": 1, "tracks": [{"name": "A"}],
+            "bar_colors": [null, {"r": 1, "g": 2, "b": 3}, "junk"],
+            "track_bar_colors": {"A": [null, null, {"r": 68, "g": 136, "b": 255}]}}"#;
+        let s = Sidecar::parse(text).unwrap();
+        assert_eq!(
+            s.lines.all,
+            vec![None, Some(Color { r: 1, g: 2, b: 3 }), None]
+        );
+        assert_eq!(
+            s.lines.tracks["A"],
+            vec![
+                None,
+                None,
+                Some(Color {
+                    r: 68,
+                    g: 136,
+                    b: 255
+                })
+            ]
+        );
+        assert!(s.fills.is_empty());
     }
 
     #[test]
     fn missing_colour_fields_parse_as_empty() {
         let text = r#"{"oxiguitar": 1, "tracks": [{"name": "A"}]}"#;
         let s = Sidecar::parse(text).unwrap();
-        assert!(s.bar_colors.is_empty());
-        assert!(s.track_bar_colors.is_empty());
+        assert!(s.lines.is_empty() && s.fills.is_empty());
     }
 }

@@ -843,8 +843,6 @@ fn main() -> Result<(), slint::PlatformError> {
     let a = app.clone();
     ui.on_bar_edited(move |id, text| bar_changed(&a, id.as_str(), 0, text.as_str()));
     let a = app.clone();
-    ui.on_bar_global_changed(move |id, global| bar_global_changed(&a, id.as_str(), global));
-    let a = app.clone();
     ui.on_track_changed(move |id, value| track_changed(&a, id.as_str(), value, ""));
     let a = app.clone();
     ui.on_track_edited(move |id, text| track_changed(&a, id.as_str(), 0, text.as_str()));

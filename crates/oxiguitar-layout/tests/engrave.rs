@@ -947,6 +947,56 @@ fn marked_bars_are_laid_in_red() {
     assert_eq!(overlapping_before.count(), 0);
 }
 
+/// A bar's line colour and tint (#382): the track's own over every
+/// track's, the tint as light as a selection and under the notation.
+#[test]
+fn bars_are_drawn_in_their_colours_and_tinted() {
+    use oxiguitar_display::{Paint, Rgba};
+    use oxiguitar_model::Color;
+    let (fonts, meta) = setup();
+    let mut score = tune_in_g(3);
+    let red = Color { r: 200, g: 0, b: 0 };
+    let blue = Color { r: 0, g: 0, b: 200 };
+    score.master_bars[0].bar_color = Some(red);
+    score.master_bars[1].bar_fill = Some(red);
+    // The track's own wins over every track's.
+    score.tracks[0].staves[0].bars[1].bar_fill = Some(blue);
+    score.tracks[0].staves[0].bars[2].bar_color = Some(blue);
+    let e = engrave(&score, &fonts, &meta, &Options::default());
+    let items = &e.pages[0].items;
+    let tints: Vec<(usize, Rgba)> = items
+        .iter()
+        .enumerate()
+        .filter_map(|(at, i)| match i {
+            Item::Rect {
+                paint: Paint::Custom(c),
+                ..
+            } if c.a < 255 => Some((at, *c)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tints.len(), 1, "only bar 2 is tinted");
+    assert_eq!(
+        tints[0].1,
+        Rgba {
+            a: 0x33,
+            ..Rgba::rgb(0, 0, 200)
+        }
+    );
+    let lines = |c: Color| {
+        items.iter().any(|i| {
+            matches!(i, Item::Line { paint: Paint::Custom(p), .. } if *p == Rgba::rgb(c.r, c.g, c.b))
+        })
+    };
+    assert!(lines(red), "bar 1 in every track's colour");
+    assert!(lines(blue), "bar 3 in the track's own");
+    let first_glyph = items
+        .iter()
+        .position(|i| matches!(i, Item::Glyphs(_)))
+        .expect("notation");
+    assert!(tints[0].0 < first_glyph, "the tint lies under the notation");
+}
+
 /// The editor greys out every voice but its own (Mateus, 20 Oct 2026); a
 /// print greys out none.
 #[test]

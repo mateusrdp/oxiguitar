@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use oxiguitar_display::{DisplayList, Item, Paint, Path, Point, Rect};
+use oxiguitar_display::{DisplayList, Item, Paint, Path, Point, Rect, Rgba};
 use oxiguitar_model::{
     BeatKind, Clef, Color, Direction, DirectionSign, DirectionWord, GraceKind, NoteValue, Ratio,
     Score, Tuplet,
@@ -192,6 +192,34 @@ fn section_scale(sp: f32) -> f32 {
     sp / STANDARD_STAFF_SPACE
 }
 
+/// How opaque a bar's tint is: as light as the editor's selection (#382).
+const FILL_ALPHA: u8 = 0x33;
+
+/// The colours of bar `bar` on `view`'s staff: the track's own, else
+/// every track's.
+fn colours(score: &Score, view: &View, bar: usize) -> BarColours {
+    let all = score.master_bars.get(bar);
+    let own = score
+        .tracks
+        .get(view.track)
+        .and_then(|t| t.staves.get(view.staff))
+        .and_then(|st| st.bars.get(bar));
+    BarColours {
+        line: own
+            .and_then(|b| b.bar_color)
+            .or(all.and_then(|m| m.bar_color)),
+        fill: own
+            .and_then(|b| b.bar_fill)
+            .or(all.and_then(|m| m.bar_fill)),
+    }
+}
+
+/// A bar's colours as drawn.
+struct BarColours {
+    line: Option<Color>,
+    fill: Option<Color>,
+}
+
 /// Draws one system.
 pub(crate) fn system(
     score: &Score,
@@ -205,7 +233,6 @@ pub(crate) fn system(
         ref marked,
         active_voice,
         design,
-        bar_colour_global,
         bar_numbers,
         ..
     } = *options;
@@ -431,14 +458,24 @@ pub(crate) fn system(
     let height = (cursor - 2.5 * sp).max(0.0);
 
     let mut list = DisplayList::new(right, height);
-    // Bars that don't add up (`Options::marked`), laid under everything
-    // else so the notation stays readable on them.
+    // Bars' tints (#382) and bars that don't add up (`Options::marked`),
+    // laid under everything else so the notation stays readable on them.
     for (v, band) in views.iter().zip(&bands) {
+        let top = band.std_top.or(band.tab_top).unwrap_or(band.top) - sp;
         for bx in &bars {
-            if marked.contains(&(v.track, v.staff, bx.index)) {
-                let top = band.std_top.or(band.tab_top).unwrap_or(band.top) - sp;
+            let rect = Rect::new(bx.start, top, bx.end - bx.start, band.bottom + sp - top);
+            if let Some(c) = colours(score, v, bx.index).fill {
                 list.push(Item::Rect {
-                    rect: Rect::new(bx.start, top, bx.end - bx.start, band.bottom + sp - top),
+                    rect,
+                    paint: Paint::Custom(Rgba {
+                        a: FILL_ALPHA,
+                        ..Rgba::rgb(c.r, c.g, c.b)
+                    }),
+                });
+            }
+            if marked.contains(&(v.track, v.staff, bx.index)) {
+                list.push(Item::Rect {
+                    rect,
                     paint: Paint::Warning,
                 });
             }
@@ -527,56 +564,11 @@ pub(crate) fn system(
             let Some(grid) = plans.grids.get(bx.index) else {
                 continue;
             };
-            // Resolve this bar's colour and draw bar elements.
-            // mute_from converts both Ink and Custom→Muted, so custom
-            // colours can be muted. Only use Paint::Custom when the user
-            // explicitly selected a swatch; otherwise keep Paint::Ink so
-            // the default bar colour doesn't change and golden images stay
-            // aligned with the theme.
-            //
-            // `bar_colour_global` controls which source to read for the
-            // resolved colour: when true (`SetBarColor`), read
-            // `master_bar.bar_color` (all tracks); when false
-            // (`SetTrackBarColor`), read `track_bar_colors` for the
-            // current view's track only.
-            let system_colour = Color::default();
-            let has_custom = if bar_colour_global {
-                score
-                    .master_bars
-                    .get(bx.index)
-                    .is_some_and(|mb| mb.bar_color.is_some())
-            } else {
-                score
-                    .track_bar_colors
-                    .get(&v.track)
-                    .is_some_and(|t| t.get(bx.index).is_some_and(|c| c.is_some()))
-            };
-            let resolved = if has_custom {
-                if bar_colour_global {
-                    score
-                        .master_bars
-                        .get(bx.index)
-                        .and_then(|mb| mb.bar_color)
-                        .unwrap_or(system_colour)
-                } else {
-                    score
-                        .track_bar_colors
-                        .get(&v.track)
-                        .and_then(|t| t.get(bx.index))
-                        .copied()
-                        .flatten()
-                        .unwrap_or(system_colour)
-                }
-            } else {
-                system_colour
-            };
-            let paint = if has_custom {
-                Paint::Custom(oxiguitar_display::Rgba::rgb(
-                    resolved.r, resolved.g, resolved.b,
-                ))
-            } else {
-                Paint::Ink
-            };
+            // A bar's own colour, else the usual ink (kept as `Ink`, not
+            // a custom colour, so the theme and dimmed voices still apply).
+            let paint = colours(score, v, bx.index)
+                .line
+                .map_or(Paint::Ink, |c| Paint::Custom(Rgba::rgb(c.r, c.g, c.b)));
             if let Some(range) = ctx.bar_start(&mut list, bx, k == 0, plan.clef, paint) {
                 times.insert(bx.index, range);
             }

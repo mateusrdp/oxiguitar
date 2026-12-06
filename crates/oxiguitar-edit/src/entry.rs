@@ -285,10 +285,17 @@ pub enum Command {
         /// A hyphen follows.
         hyphen: bool,
     },
-    /// This colour for the caret's bar (global: all tracks); `None` for none.
-    SetBarColor(Option<Color>),
-    /// This colour for the caret's bar on the selected track only; `None` for none.
-    SetTrackBarColor(Option<Color>),
+    /// The caret's bars (the selection's) take this colour for their lines
+    /// or their tint (#382), on every track or on the caret's track only;
+    /// `None` takes it away.
+    BarColour {
+        /// Lines or tint.
+        layer: crate::ColourLayer,
+        /// Every track, or the caret's.
+        all_tracks: bool,
+        /// The colour.
+        colour: Option<Color>,
+    },
 }
 
 impl Command {
@@ -377,8 +384,14 @@ impl Command {
             Command::NextFinger { right: true } => "Right-Hand Fingering",
             Command::NestedTuplet(_) => "Nested Tuplet",
             Command::SystemLayout { .. } => "Bars per System",
-            Command::SetBarColor(_) => "Bar Colour",
-            Command::SetTrackBarColor(_) => "Track Bar Colour",
+            Command::BarColour {
+                layer: crate::ColourLayer::Line,
+                ..
+            } => "Bar Colour",
+            Command::BarColour {
+                layer: crate::ColourLayer::Fill,
+                ..
+            } => "Bar Fill",
         }
     }
 
@@ -634,6 +647,8 @@ fn append_bar(score: &mut Score, history: &mut History, c: Caret) -> Option<Edit
                     voices: vec![Voice::default()],
                     simile: None,
                     plugins: Default::default(),
+                    bar_color: None,
+                    bar_fill: None,
                 });
             }
         },
@@ -1071,8 +1086,10 @@ fn plan(score: &Score, c: Caret, selection: Option<Selection>, command: Command)
                 voices: vec![Voice::default()],
                 simile: None,
                 // Clearing takes the music out, not what plugins keep on
-                // the bar itself.
+                // the bar itself, nor its colours.
                 plugins: old.plugins.clone(),
+                bar_color: old.bar_color,
+                bar_fill: old.bar_fill,
             };
             one(bar, Caret { beat: 0, ..c })
         }
@@ -1181,10 +1198,7 @@ fn plan(score: &Score, c: Caret, selection: Option<Selection>, command: Command)
             one(bar, Caret { string: to, ..c })
         }
         // Not a note-entry command.
-        Command::SetBarColor(_)
-        | Command::SetTrackBarColor(_)
-        | Command::ChordsFrom(_)
-        | Command::Mix { .. } => None,
+        Command::BarColour { .. } | Command::ChordsFrom(_) | Command::Mix { .. } => None,
     }
 }
 

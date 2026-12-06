@@ -284,10 +284,6 @@ pub(crate) fn remove_track(score: &mut Score, t: usize, instead: Option<usize>) 
             None => instead.filter(|n| *n != i).unwrap_or(usize::MAX),
         };
     }
-    score.track_bar_colors = std::mem::take(&mut score.track_bar_colors)
-        .into_iter()
-        .filter_map(|(i, c)| renumber(i).map(|n| (n, c)))
-        .collect();
 }
 
 /// The donor's chord diagrams added to the receiver's (each once); where
@@ -726,7 +722,7 @@ mod tests {
     use crate::caret::tests::score;
     use crate::{Command, apply as run};
     use oxiguitar_model::NoteValue::{Half, Quarter, TwoFiftySixth};
-    use oxiguitar_model::{Color, Duration, LyricLine, NoteValue, Pitch};
+    use oxiguitar_model::{Duration, LyricLine, NoteValue, Pitch};
 
     /// A beat of notes `(string, fret)`, as long as `value`.
     fn b(value: NoteValue, notes: &[(u8, u8)]) -> Beat {
@@ -1058,14 +1054,10 @@ mod tests {
         let mut s = score(4, 1);
         s.tracks[0].chords_from = 2;
         s.tracks[3].chords_from = 1;
-        let red = Color { r: 255, g: 0, b: 0 };
-        s.track_bar_colors.insert(2, vec![Some(red)]);
-        s.track_bar_colors.insert(3, vec![None]);
         // Track 3 (index 2) merged into track 2 (index 1).
         remove_track(&mut s, 2, Some(1));
         assert_eq!(s.tracks[0].chords_from, 1, "its chords are track 2's now");
         assert_eq!(s.tracks[2].chords_from, 1);
-        assert_eq!(s.track_bar_colors.keys().copied().collect::<Vec<_>>(), [2]);
         // Deleting: whoever showed it shows nothing.
         remove_track(&mut s, 1, None);
         assert_eq!(s.tracks[0].chords_from, usize::MAX);
