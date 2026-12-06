@@ -149,10 +149,10 @@ pub struct MasterBar {
     /// Fermatas, each holding every track at its moment in the bar.
     pub fermatas: Vec<Fermata>,
     /// The colour of this bar's lines and notes on every track, `None` for
-    /// the usual ink. A track's own colour ([`Bar::bar_color`]) wins.
+    /// the usual ink. A track's own colour ([`crate::Bar::bar_color`]) wins.
     pub bar_color: Option<Color>,
     /// The colour this bar is tinted with on every track (#382), `None` for
-    /// none. A track's own fill ([`Bar::bar_fill`]) wins.
+    /// none. A track's own fill ([`crate::Bar::bar_fill`]) wins.
     pub bar_fill: Option<Color>,
     /// What plugins keep on it, by plugin id: a JSON object as text each,
     /// opaque to the core. It goes where the bar goes (edits, copies, undo)
