@@ -114,15 +114,12 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
         "legato-slide" => "S",
         "shift-slide" => "Alt + S",
         "slide-out-down" => "Shift + S",
-        "vibrato" => "V",
         "palm-mute" => "P",
         "let-ring" => "I",
         "natural-harmonic" => "Y",
         "artificial-harmonic" => "Ctrl + Alt + Y",
         "trill" => "N",
         "tremolo-picking" => "\"",
-        "wide-bridge-vibrato" => "Ctrl + Alt + W",
-        "fade-in" => "<",
         "tapping" => "T",
         "slap" => "$",
         "brush-down" => "Ctrl + D",
@@ -420,8 +417,6 @@ const MORDENT: Glyph = glyph("ornamentMordent", '\u{E56D}');
 const TURN: Glyph = glyph("ornamentTurn", '\u{E567}');
 const TURN_INVERTED: Glyph = glyph("ornamentTurnInverted", '\u{E568}');
 const TRILL: Glyph = glyph("ornamentTrill", '\u{E566}');
-const VIBRATO: Glyph = glyph("guitarVibratoStroke", '\u{EAB2}');
-const VIBRATO_WIDE: Glyph = glyph("guitarWideVibratoStroke", '\u{EAB3}');
 
 // ---------------------------------------------------------------------------
 // The groups.
@@ -550,9 +545,6 @@ pub(crate) const GROUPS: &[Group] = &[
                 Face::Text("A.H."),
             ),
             tool("bend", "Bend", Face::Drawn(bend)),
-            tool("fade-in", "Fade-in", Face::Drawn(fade_in)),
-            tool("fade-out", "Fade-out", Face::Drawn(fade_out)),
-            tool("volume-swell", "Volume Swell", Face::Drawn(volume_swell)),
             tool(
                 "grace-before",
                 "Grace Note Before the Beat",
@@ -602,22 +594,6 @@ pub(crate) const GROUPS: &[Group] = &[
             ),
             tool("whammy", "Whammy Bar", Face::Drawn(whammy)),
             tool("trill", "Trill", Face::Symbol(TRILL)),
-            tool("vibrato", "Slight Left-Hand Vibrato", Face::Drawn(vibrato)),
-            tool(
-                "wide-vibrato",
-                "Wide Left-Hand Vibrato",
-                Face::Drawn(wide_vibrato),
-            ),
-            tool(
-                "bridge-vibrato",
-                "Slight Bridge Vibrato",
-                Face::Drawn(bridge_vibrato),
-            ),
-            tool(
-                "wide-bridge-vibrato",
-                "Wide Bridge Vibrato",
-                Face::Drawn(wide_bridge_vibrato),
-            ),
             tool(
                 "arpeggio-down",
                 "Downward Arpeggio",
@@ -1011,23 +987,6 @@ fn bend(p: &mut Pen<'_>) {
     p.arrowhead(2.6 * S, -3.6 * S, 0.0, -1.0, 1.1 * S);
 }
 
-fn fade_in(p: &mut Pen<'_>) {
-    head(p, 0.0, 0.0);
-    hairpin(p, -0.5 * S, 1.7 * S, -1.6 * S, 0.5 * S);
-}
-
-fn fade_out(p: &mut Pen<'_>) {
-    head(p, 0.0, 0.0);
-    hairpin(p, 1.7 * S, -0.5 * S, -1.6 * S, 0.5 * S);
-}
-
-fn volume_swell(p: &mut Pen<'_>) {
-    head(p, 0.0, 0.0);
-    let mid = HEAD_W / 2.0;
-    hairpin(p, mid - 1.6 * S, mid, -1.6 * S, 0.45 * S);
-    hairpin(p, mid + 1.6 * S, mid, -1.6 * S, 0.45 * S);
-}
-
 /// A slashed grace note, a barline and a quarter note; `before` puts the
 /// grace note before the barline.
 fn grace(p: &mut Pen<'_>, before: bool) {
@@ -1127,41 +1086,6 @@ fn whammy(p: &mut Pen<'_>) {
         ],
         LINE,
     );
-}
-
-/// `n` copies of `g` side by side.
-fn strokes(p: &mut Pen<'_>, g: Glyph, n: usize) {
-    let w = p.advance(g);
-    for i in 0..n {
-        p.sym(g, w * i as f32, 0.0);
-    }
-}
-
-fn vibrato(p: &mut Pen<'_>) {
-    strokes(p, VIBRATO, 3);
-}
-
-fn wide_vibrato(p: &mut Pen<'_>) {
-    strokes(p, VIBRATO_WIDE, 2);
-}
-
-/// A sawtooth line `n` teeth long.
-fn sawtooth(p: &mut Pen<'_>, n: usize, step: f32, height: f32) {
-    let points: Vec<(f32, f32)> = (0..=n * 2)
-        .map(|i| {
-            let x = step * i as f32 / 2.0;
-            (x, if i % 2 == 0 { 0.0 } else { -height })
-        })
-        .collect();
-    p.polyline(&points, LINE * 0.9);
-}
-
-fn bridge_vibrato(p: &mut Pen<'_>) {
-    sawtooth(p, 4, 1.0 * S, 0.6 * S);
-}
-
-fn wide_bridge_vibrato(p: &mut Pen<'_>) {
-    sawtooth(p, 3, 1.4 * S, 1.3 * S);
 }
 
 fn arpeggio_down(p: &mut Pen<'_>) {
@@ -1406,10 +1330,12 @@ mod tests {
         );
         // As many tools as the GP8 guide lists for each group, less the
         // automation group, Timer, both stem-direction tools, the four
-        // that only showed the Bar tab (#353), and the pick strokes and
-        // right-hand fingering, which the picking plugin puts there (#364).
+        // that only showed the Bar tab (#353), the pick strokes and
+        // right-hand fingering, which the picking plugin puts there (#364),
+        // the four vibratos (the vibrato plugin's, #379) and the fade in,
+        // fade out and volume swell (the volume plugin's, #388).
         let counts: Vec<usize> = GROUPS.iter().map(|g| g.tools.len()).collect();
-        assert_eq!(counts, [8, 10, 34, 51, 9]);
+        assert_eq!(counts, [8, 10, 34, 44, 9]);
         let mut ids: Vec<&str> = tools().map(|(_, t)| t.id).collect();
         ids.sort_unstable();
         ids.dedup();

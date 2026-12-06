@@ -35,7 +35,7 @@ Every effect of the score is heard as written, the notation of Guitar Pro 8's pa
 - A **crescendo** or **decrescendo** moves the notes under it towards the next dynamic, or a dynamic's step louder or softer when there is none.
 - **Mordents** play the note, the note a step above (upper) or below (lower) in the key, and the note again, the first two quickly; a **turn** plays the step above, the note, the step below and the note across the note's length (an inverted turn starts below).
 - **Fade out** dies away over the beat; a **volume swell** rises and dies away.
-- **Wide vibrato** waves twice as far as slight; the whammy bar's slight vibrato half as far as its wide one.
+- **Wide vibrato** waves twice as far as slight; the whammy bar's slight vibrato half as far as its wide one. With the vibrato plugin, each vibrato plays the plugin's way instead (its own depth, speed and randomness), and with the volume plugin each fade and swell follows the plugin's curve.
 - Under the **sustain pedal**, notes ring until it comes up (or their string is struck again).
 - An **arpeggio** rolls the chord over the first half of its beat (at most a quarter note).
 - A **rasgueado** strikes the chord once for each finger of its pattern across the beat, short-short-long for an anapaest pattern; an index finger's second stroke (i i) comes back up.
