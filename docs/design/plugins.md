@@ -267,6 +267,14 @@ Mateus, 1 Dec 2026: every feature has tools an agent can find and run, without a
 - **The command line reuses it**: `oxiguitar-cli tools` lists the tools with their schemas; `oxiguitar-cli run IN OUT TOOL OPTIONS` runs a core tool on a file. Plugins' tools still run only in the app.
 - **The SDK crates are at 3.2.0** and the host has interface 3.2.
 
+### Interface 3.3 (manuals, oxiguitar-ai#29)
+
+Mateus, 6 Dec 2026: the AI assistant answers where things are and how to do them from each installed package's manual, read online from the address the package declares; a plugin without one is one it says it can't explain.
+
+- **The manifest's `manual`**, a key: where the plugin's manual is on the web, an `https:` address (the manifest check refuses anything else). Informational: an older host ignores the key, so a plugin can declare it without asking for 3.3.
+- **`HostRequest::Packages`**, answered with `HostAnswer::Packages(Vec<Package>)` (`Host::packages`): OxiGuitar first (id `oxiguitar`, the core's version, its repository, the core manual), then every ready plugin in plugin order, each with id, name, version, description, homepage and manual. A struct of its own rather than a field on `PluginFile`: messages are postcard, so a field added to an existing message would be a major version. The test plugin's `packages` service method and the contract test `packages_list_oxiguitar_then_the_plugins_with_their_manuals`.
+- **The SDK crates are at 3.3.0** and the host has interface 3.3.
+
 ### Writing a plugin
 
 The plugin developer guide, [`docs/plugins/`](../plugins/src/README.md) (mdBook, published beside the user manual at `/plugin-guide/`), shows how, step by step, from the template plugin in `docs/plugins/template/` (M2's slice 7). The template is a workspace of its own that authors copy: a format (read and write), a tab with widgets and a canvas, score events, settings and a service. It takes the SDK and the contract suite from this repository at the release's tag (git dependencies; nothing is published on crates.io: Mateus, 19 Oct 2026), and its `tests/contract.rs` builds the `.oxp` file and runs the contract suite under `cargo test`. The guide's code examples are included from the template's sources (mdBook anchors), so they are the code CI builds: `scripts/check-plugin-template.sh` copies the template out of the repository, points it at this checkout's SDK, and runs fmt, clippy, its tests, `oxiguitar-plugin-test --build` and `oxiguitar-cli` on its sample, on Linux, Windows and macOS (CI's "Plugin template" jobs, part of `ci-success`).

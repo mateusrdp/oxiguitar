@@ -1009,6 +1009,16 @@ impl Service for TestPlugin {
                 }
                 Ok(out.into_bytes())
             }
+            // What is installed (3.3): a line a package, its id, version
+            // and manual ("-" for none).
+            "packages" => {
+                let mut out = String::new();
+                for p in self.host.packages()? {
+                    let manual = if p.manual.is_empty() { "-" } else { &p.manual };
+                    out.push_str(&format!("{} {} {manual}\n", p.id, p.version));
+                }
+                Ok(out.into_bytes())
+            }
             // How many times it was asked to draw. How many times it was asked
             // to play a track. Sets the plugin's own detune for playing.
             "perform-detune" => {
