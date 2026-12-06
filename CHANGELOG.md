@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-06
+
 ### Added
 
 - **Settings > Viewer > Show bar numbers** (#378): **All**, **First of row** (as before, the default) or **None**. Saved in settings.json; PDFs follow it too.
