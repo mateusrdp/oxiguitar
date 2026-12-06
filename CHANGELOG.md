@@ -12,7 +12,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 ### Changed
 
 - **Alt + Up and Down skip strings the beat already uses** (#386). A note moves to the nearest string in that direction that is free and can play its pitch, so two melodic lines can cross. It used to stop at a used neighbour.
-- **The caret's position sits in a box under the bar number and time signature** in the Player row (#390), drawn like the Speed field and lined up with the voices' boxes.
+- **The bar's number, time signature and the caret's position share one box** in the Player row (#390), drawn like the Speed field and lined up with the voices' boxes.
 
 ## [0.27.1] - 2026-12-02
 
