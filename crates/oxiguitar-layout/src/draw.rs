@@ -172,6 +172,20 @@ pub(crate) mod glyphs {
     }
 }
 
+/// How much larger than the font's own C and cut C a time signature symbol
+/// is drawn (#380). Bravura draws them one digit tall (two staff spaces),
+/// the classic size, which reads small beside a time signature's two
+/// digits; SMuFL notes they stand for the whole staff. A quarter larger on
+/// a five-line staff, and on a tablature's wider staff as tall as the gap
+/// between its digits allows, up to [`SYMBOL_SCALE_MAX`].
+fn symbol_scale(digit_gap: f32, sp: f32) -> f32 {
+    (1.25 * (digit_gap / (2.0 * sp)).max(1.0)).min(SYMBOL_SCALE_MAX)
+}
+
+/// The largest a time signature symbol is drawn, and so the room kept for
+/// it.
+const SYMBOL_SCALE_MAX: f32 = 2.0;
+
 /// Draws into a display list, measuring in staff spaces.
 pub(crate) struct Painter<'a> {
     pub(crate) fonts: &'a FontSet,
@@ -561,7 +575,7 @@ impl Painter<'_> {
     /// Width of a time signature.
     pub(crate) fn time_width(&self, numerator: u8, denominator: u8) -> f32 {
         if let Some(g) = self.time_symbol(numerator, denominator) {
-            return self.width(g);
+            return self.width(g) * SYMBOL_SCALE_MAX;
         }
         let w = |n: u8| Self::digits(n).iter().map(|g| self.width(*g)).sum::<f32>();
         w(numerator).max(w(denominator))
@@ -590,8 +604,16 @@ impl Painter<'_> {
         bottom_y: f32,
     ) {
         if let Some(g) = self.time_symbol(numerator, denominator) {
+            let scale = symbol_scale(bottom_y - top_y, self.sp);
             let y = (top_y + bottom_y) / 2.0;
-            self.glyph(list, g, cx - self.width(g) / 2.0, y, Paint::Ink);
+            self.glyph_scaled(
+                list,
+                g,
+                scale,
+                cx - self.width(g) * scale / 2.0,
+                y,
+                Paint::Ink,
+            );
             return;
         }
         for (n, y) in [(numerator, top_y), (denominator, bottom_y)] {
