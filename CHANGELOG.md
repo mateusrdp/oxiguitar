@@ -23,6 +23,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Fixed
 
+- **A new trill alternates with the next note of the key** (#385), as a trill does, rather than the next fret up: from the Trill tool, its key (N) and the Note tab. E in C trills with F, in G with F sharp; at the last fret it goes to the note below. Trills already written keep their notes. The trill's own playback was right (each alternation sounds at the written speed); with a semitone it sounded out of tune.
 - **A track's own bar colour no longer takes the track's colours off its other bars** (#382). Colouring one bar for the caret's track only used to clear every other bar of that track. A track's colours also undo, move with their bars when bars are inserted or deleted, and show together with the colours for every track (the track's own wins); before, the page showed one kind or the other, whichever was set last. The colours for every track are read back from the `.oxg` file too: they were saved but not read.
 
 ## [0.27.1] - 2026-12-02

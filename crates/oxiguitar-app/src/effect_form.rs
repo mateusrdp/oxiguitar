@@ -839,9 +839,15 @@ pub(crate) fn changed(
         }
         "trill" => {
             let n = note?;
+            // A new trill alternates with the next note of the key (#385).
             let fret = match (fx?.trill, n.place) {
                 (Some(t), _) => t.fret,
-                (None, NotePlace::Fretted { fret, .. }) => fret.saturating_add(1),
+                (None, NotePlace::Fretted { string, fret }) => oxiguitar_edit::trill_fret(
+                    score.tracks.get(c.track)?.staves.get(c.staff)?,
+                    string,
+                    fret,
+                    score.master_bars.get(c.bar)?.key_signature.fifths,
+                )?,
                 (None, NotePlace::Pitched(_)) => return None,
             };
             note_change(NoteChange::Trill(match pick? {

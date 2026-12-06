@@ -32,8 +32,8 @@
 
 use oxiguitar_model::{
     Accent, Beat, BeatKind, BeatTechnique, Bend, Dynamic, Fade, Golpe, GraceKind, Hairpin,
-    Harmonic, Note, NotePlace, NoteValue, Ornament, Pedal, Rasgueado, Ratio, Score, Slide, Staff,
-    StrokeDirection,
+    Harmonic, Note, NotePlace, NoteValue, Ornament, Pedal, Pitch, Rasgueado, Ratio, Score, Slide,
+    Staff, StrokeDirection,
 };
 
 use crate::time::TimeMap;
@@ -681,21 +681,6 @@ fn rasgueado(work: Work, r: Rasgueado, (rank, count): (usize, usize), out: &mut 
     }
 }
 
-/// The note a step above (or below) `key` in the major scale of the key
-/// signature with `fifths`.
-fn neighbour(key: u8, fifths: i8, up: bool) -> u8 {
-    const MAJOR: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
-    let tonic = (7 * i32::from(fifths)).rem_euclid(12);
-    let in_scale = |p: i32| MAJOR.contains(&(p - tonic).rem_euclid(12));
-    let k = i32::from(key);
-    let step = if up { 1 } else { -1 };
-    let mut p = k + step;
-    while !in_scale(p) && (p - k).abs() < 3 {
-        p += step;
-    }
-    u8::try_from(p.clamp(0, 127)).unwrap_or(key)
-}
-
 /// An ornament: a mordent plays the note, its neighbour and the note again,
 /// the first two each `short` long (a thirty-second); a turn plays four
 /// notes across the note's length (upper, note, lower, note; inverted:
@@ -704,8 +689,8 @@ fn ornament(work: Work, o: Ornament, fifths: i8, short: f64, out: &mut Vec<Work>
     let key = work.event.key;
     let (start, end) = (work.event.start, work.event.end);
     let len = end - start;
-    let upper = neighbour(key, fifths, true);
-    let lower = neighbour(key, fifths, false);
+    let upper = Pitch(key).step_in_key(fifths, true).0;
+    let lower = Pitch(key).step_in_key(fifths, false).0;
     let parts: Vec<(u8, f64)> = match o {
         Ornament::UpperMordent | Ornament::LowerMordent => {
             let other = if o == Ornament::UpperMordent {
@@ -1416,15 +1401,6 @@ fn slide_out(w: &mut Work, fret: Option<u8>, staff: &Staff, down: bool) -> Curve
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn neighbours_are_steps_of_the_key() {
-        // In C: above E is F, below C is B; in G, above E is F sharp.
-        assert_eq!(neighbour(64, 0, true), 65);
-        assert_eq!(neighbour(60, 0, false), 59);
-        assert_eq!(neighbour(64, 1, true), 66);
-        assert_eq!(neighbour(67, 0, true), 69);
-    }
 
     #[test]
     fn the_pedal_holds_until_it_comes_up() {
