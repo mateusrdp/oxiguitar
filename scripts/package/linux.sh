@@ -70,8 +70,9 @@ set of tracks together. It edits and saves them, exports them to PDF, and
 plays them with the system's sound set or better ones the user adds
 (SoundFont and SFZ). It opens and plays files through plugins, which are
 packages of their own: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa,
-oxiguitar-pipewire and oxiguitar-picking, for how strings are picked
-(installed with it by default), oxiguitar-nam for
+oxiguitar-pipewire, oxiguitar-picking, for how strings are picked,
+oxiguitar-vibrato, for vibrato, and oxiguitar-volume, for fades and
+swells (installed with it by default), oxiguitar-nam for
 amplifier models, oxiguitar-eq for an equalizer and oxiguitar-wah for a
 wah-wah pedal. No telemetry: it never uploads anything."
 if [[ "$build" == x11 ]]; then
@@ -217,11 +218,12 @@ build_deb() {
         echo "Installed-Size: $size"
         echo "Depends: ${linked:+$linked, }$deb_runtime"
         # The core opens and plays nothing without plugins: the essential
-        # ones and picking (#364) are recommended (apt installs them, and
+        # ones, picking (#364), vibrato (#379) and volume (#388), whose
+        # tools left the core's palette, are recommended (apt installs them, and
         # keeps them updated from the same repository), the NAM (#165),
         # equalizer (#152),
         # MusicXML, MIDI file and TuxGuitar (#223) ones suggested.
-        echo "Recommends: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa, oxiguitar-pipewire, oxiguitar-picking, $deb_recommends"
+        echo "Recommends: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa, oxiguitar-pipewire, oxiguitar-picking, oxiguitar-vibrato, oxiguitar-volume, $deb_recommends"
         echo "Suggests: oxiguitar-nam, oxiguitar-eq, oxiguitar-wah, oxiguitar-musicxml, oxiguitar-midi-file, oxiguitar-tuxguitar"
         if [[ "$build" == x11 ]]; then
             # The same program for another display system: one or the other.
@@ -263,6 +265,8 @@ build_rpm() {
         echo "Recommends: oxiguitar-alsa"
         echo "Recommends: oxiguitar-pipewire"
         echo "Recommends: oxiguitar-picking"
+        echo "Recommends: oxiguitar-vibrato"
+        echo "Recommends: oxiguitar-volume"
         echo "Suggests: oxiguitar-nam"
         echo "Suggests: oxiguitar-eq"
         echo "Suggests: oxiguitar-wah"

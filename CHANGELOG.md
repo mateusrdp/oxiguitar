@@ -14,7 +14,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Changed
 
-- **Vibrato and fades leave the palette for their plugins** (#379, #388). The four vibrato tools and Fade-in, Fade-out and Volume Swell are gone from the palette and from the `palette` automation tool: the vibrato plugin's Vibrato and Wide Vibrato and the volume plugin's Fade In, Fade Out and Volume Swell take their place. Files, the page, playback without the plugins, the keys (V, Ctrl + Alt + W, <) and the Note tab still handle every kind.
+- **Vibrato and fades leave the palette for their plugins** (#379, #388). The four vibrato tools and Fade-in, Fade-out and Volume Swell are gone from the palette and from the `palette` automation tool: the vibrato plugin's Vibrato and Wide Vibrato and the volume plugin's Fade In, Fade Out and Volume Swell take their place. Files, the page, playback without the plugins, the keys (V, Ctrl + Alt + W, <) and the Note tab still handle every kind. The `.deb` and `.rpm` recommend `oxiguitar-vibrato` and `oxiguitar-volume`, as they do the picking plugin.
 - **Alt + Up and Down skip strings the beat already uses** (#386). A note moves to the nearest string in that direction that is free and can play its pitch, so two melodic lines can cross. It used to stop at a used neighbour.
 - **The bar's number, time signature and the caret's position share one box** in the Player row (#390), drawn like the Speed field and lined up with the voices' boxes.
 
