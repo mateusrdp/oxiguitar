@@ -40,7 +40,7 @@ Type at the caret, with Guitar Pro 8's keys:
 | Shift + Delete | Deletes the beat, or the selected beats |
 | Ctrl + Insert | Inserts a rest as long as the caret's beat, before it |
 | Alt + Shift + Up / Down | Moves the note a semitone up / down on its string |
-| Alt + Up / Down | Moves the note to the string above / below, at the same pitch |
+| Alt + Up / Down | Moves the note to the string above / below, at the same pitch, skipping strings the beat already uses |
 | Enter | On the standard staff, puts a note at the caret's line or space (see below) |
 | Ctrl + Shift + Delete | Clears the beat, or the selected beats: rests of the same length, without effects |
 | Alt + 1 to Alt + 4 | Moves the beat to voice 1 to 4, at the same moment of the bar |
