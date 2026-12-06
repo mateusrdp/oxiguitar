@@ -515,6 +515,8 @@ pub(crate) fn toggles() -> [(Face, Fit); 4] {
 }
 
 const SEGNO: Glyph = glyph("segno", '\u{E047}');
+const TIME_COMMON: Glyph = glyph("timeSigCommon", '\u{E08A}');
+const TIME_CUT: Glyph = glyph("timeSigCutCommon", '\u{E08B}');
 const CODA: Glyph = glyph("coda", '\u{E048}');
 const CODA_SQUARE: Glyph = glyph("codaSquare", '\u{E049}');
 const BARLINE_DOUBLE: Glyph = glyph("barlineDouble", '\u{E031}');
@@ -522,15 +524,25 @@ const BARLINE_DOUBLE: Glyph = glyph("barlineDouble", '\u{E031}');
 /// The symbols the Bar tab shows in place of words (#353, Mateus: "Segno
 /// should be the Segno symbol, same with Coda and whatever has a music
 /// notation symbol"), by key, in the order of [`inspector`].
-pub(crate) const INSPECTOR: [&str; 4] = ["segno", "coda", "double-coda", "double-bar"];
+pub(crate) const INSPECTOR: [&str; 6] = [
+    "segno",
+    "coda",
+    "double-coda",
+    "double-bar",
+    "time-common",
+    "time-cut",
+];
 
-/// The faces of [`INSPECTOR`]'s symbols.
-pub(crate) fn inspector() -> [(Face, Fit); 4] {
+/// The faces of [`INSPECTOR`]'s symbols. Common and cut time also name
+/// the Settings dialog's choice of time signature symbols (#380).
+pub(crate) fn inspector() -> [(Face, Fit); 6] {
     [
         (Face::Symbol(SEGNO), Fit::Own),
         (Face::Symbol(CODA), Fit::Own),
         (Face::Symbol(CODA_SQUARE), Fit::Own),
         (Face::Symbol(BARLINE_DOUBLE), Fit::Own),
+        (Face::Symbol(TIME_COMMON), Fit::Own),
+        (Face::Symbol(TIME_CUT), Fit::Own),
     ]
 }
 

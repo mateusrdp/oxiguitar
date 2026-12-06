@@ -992,8 +992,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    step_y(top, sp, 6),
-                    step_y(top, sp, 2),
+                    (step_y(top, sp, 6), step_y(top, sp, 2)),
+                    false,
                 );
             }
             if let Some(top) = self.band.tab_top {
@@ -1003,8 +1003,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    top + 0.27 * h,
-                    top + 0.73 * h,
+                    (top + 0.27 * h, top + 0.73 * h),
+                    true,
                 );
             }
             time = Some((x, x + w));
@@ -1065,8 +1065,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    step_y(top, sp, 6),
-                    step_y(top, sp, 2),
+                    (step_y(top, sp, 6), step_y(top, sp, 2)),
+                    false,
                 );
             }
             if let Some(top) = self.band.tab_top {
@@ -1076,8 +1076,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    top + 0.27 * h,
-                    top + 0.73 * h,
+                    (top + 0.27 * h, top + 0.73 * h),
+                    true,
                 );
             }
         }

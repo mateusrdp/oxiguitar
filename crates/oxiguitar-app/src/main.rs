@@ -104,7 +104,7 @@ use i_slint_backend_winit::winit::keyboard::{Key, KeyCode, PhysicalKey};
 use i_slint_backend_winit::{EventResult, WinitWindowAccessor};
 use oxiguitar_display::Rect;
 use oxiguitar_host::Level;
-use oxiguitar_layout::{BarNumbers, Layout, Paper};
+use oxiguitar_layout::{BarNumbers, Layout, Paper, TimeSymbols};
 use slint::{
     ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel,
     Weak,
@@ -683,6 +683,14 @@ fn main() -> Result<(), slint::PlatformError> {
     // follows the desktop, and the page is white).
     let prefs = ViewPrefs::from_value(startup.settings.get(prefs::KEY).as_ref());
     apply_prefs(&ui, prefs);
+    // The time signature symbols, drawn in the music font, name their
+    // choice in the Settings dialog (#380).
+    {
+        let s = app.borrow();
+        let icon = |k| s.inspector_icons.get(k).cloned().unwrap_or_default();
+        ui.set_time_common_icon(icon("time-common"));
+        ui.set_time_cut_icon(icon("time-cut"));
+    }
     {
         let mut s = app.borrow_mut();
         s.footer.extend(startup.notices);
@@ -1428,7 +1436,8 @@ fn apply_prefs(ui: &AppWindow, p: ViewPrefs) {
     ui.set_count_in_default(p.count_in);
     ui.set_metronome_default(p.metronome);
     let index = |found: Option<usize>| found.unwrap_or(0) as i32;
-    ui.set_time_symbols(p.time_symbols);
+    ui.set_time_symbols_staff(p.time_symbols.staff);
+    ui.set_time_symbols_tab(p.time_symbols.tab);
     ui.set_bar_numbers(index(
         BarNumbers::ALL.iter().position(|b| *b == p.bar_numbers),
     ));
@@ -1735,7 +1744,10 @@ fn settings_changed(app: &Shared) {
         .get(ui.get_bar_numbers() as usize)
         .copied()
         .unwrap_or_default();
-    s.settings.time_symbols = ui.get_time_symbols();
+    s.settings.time_symbols = TimeSymbols {
+        staff: ui.get_time_symbols_staff(),
+        tab: ui.get_time_symbols_tab(),
+    };
     s.settings.design = ui.get_design_mode();
     s.settings.screen_width = screen_width(&ui, s.zoom);
     // Remember the View menu for next time, when it changed.

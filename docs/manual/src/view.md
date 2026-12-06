@@ -2,7 +2,7 @@
 
 **View → Settings…** opens one dialog for what you set once, with a tab for each part of OxiGuitar:
 
-- **Viewer**: **Dark interface**, **Dark page**, **Paper size** (A4 or Letter, for PDFs), **Show bar numbers** (**All**, **First of row**, the default, or **None**; PDFs follow it too), **Use Time Signature Symbols** (4/4 drawn as C and 2/2 as the cut C) and the **score text** (below).
+- **Viewer**: **Dark interface**, **Dark page**, **Paper size** (A4 or Letter, for PDFs), **Show bar numbers** (**All**, **First of row**, the default, or **None**; PDFs follow it too), **Show 4/4 as** the common time symbol **and 2/2 as** the cut time symbol, ticked for the **Score** and the **Tab** on their own, so one can show the symbol and the other the numbers and the **score text** (below).
 - **Editor**: **Play the beat after each note edit**.
 - **Player**: **Output**, where the sound goes ([Playing a score](playback.md#output)), and **Start with the count-in on** and **Start with the metronome on**, which are what each session starts with: the Player tab's buttons still change them while you play.
 
