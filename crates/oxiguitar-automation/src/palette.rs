@@ -209,7 +209,9 @@ pub fn effect_of(id: &str) -> Option<Effect> {
         "pick-scrape-up" => Effect::PickScrape(StrokeDirection::Up),
         "pick-scrape-down" => Effect::PickScrape(StrokeDirection::Down),
         "dead-slap" => Effect::DeadSlap,
-        "legato" => Effect::Slur,
+        // Legato is hammer-on and pull-off, sound and arc (#387): Guitar
+        // Pro's slur (`Effect::Slur`) is read and kept, not put.
+        "legato" => Effect::HammerPull,
         "crescendo" => Effect::Hairpin(Hairpin::Crescendo),
         "decrescendo" => Effect::Hairpin(Hairpin::Decrescendo),
         "8va" => Effect::Ottava(Ottava::Alta8),

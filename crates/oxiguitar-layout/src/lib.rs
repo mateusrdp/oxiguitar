@@ -176,11 +176,6 @@ pub struct Options {
     /// Design Mode (v0.17): each system shows how many bars it holds, in
     /// red where it can't hold the bars set for it. Never in a print.
     pub design: bool,
-    /// Bar colour scope: `true` when swatches apply to all tracks
-    /// (`SetBarColor` → read `master_bar.bar_color`), `false` when
-    /// they apply to the current track only (`SetTrackBarColor` → read
-    /// `track_bar_colors`).
-    pub bar_colour_global: bool,
     /// What plugins draw at bars and beats, in staff spaces: drawn in a lane
     /// of their own above the staff.
     pub drawings: Drawings,
@@ -192,6 +187,10 @@ pub struct Options {
     /// Where 4/4 and 2/2 are drawn as their symbols, C and the cut C
     /// (#380).
     pub time_symbols: TimeSymbols,
+    /// Hammer-ons and pull-offs told apart (#387): a run of legato notes is
+    /// split where it turns up or down the neck, with an H or a P over each
+    /// arc. Otherwise one arc covers the run, with no letter.
+    pub hp_letters: bool,
 }
 
 /// Where 4/4 and 2/2 are drawn as C and the cut C rather than digits
@@ -295,11 +294,11 @@ impl Default for Options {
             marked: BTreeSet::new(),
             active_voice: None,
             design: false,
-            bar_colour_global: false,
             drawings: Drawings::new(),
             page_text: PageText::default(),
             bar_numbers: BarNumbers::default(),
             time_symbols: TimeSymbols::default(),
+            hp_letters: false,
         }
     }
 }

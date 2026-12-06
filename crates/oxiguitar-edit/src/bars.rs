@@ -13,22 +13,61 @@
 //! Changes to what every track shares are recorded as master bars, so
 //! undoing one costs those bars, not the score.
 
-use std::collections::BTreeMap;
-
 use oxiguitar_model::{
-    Bar, Clef, Direction, KeySignature, Marker, MasterBar, Ratio, Score, TempoChange,
+    Bar, Clef, Color, Direction, KeySignature, Marker, MasterBar, Ratio, Score, TempoChange,
     TimeSignature, TripletFeel, Voice,
 };
 
 use crate::{Caret, Command, Edited, History, Region, Selection};
 
-/// What [`master`] returns: the range of modified master bars, and an
-/// optional per-track colour map for `SetTrackBarColor`.
+/// What [`master`] returns: the master bars a command makes, from the bar
+/// they start at.
 struct MasterResult {
     from: usize,
     bars: Vec<MasterBar>,
-    /// Track index → one entry per bar: `None` for no custom colour.
-    track_colours: Option<BTreeMap<usize, Vec<Option<oxiguitar_model::Color>>>>,
+}
+
+/// Which of a bar's colours (#382).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ColourLayer {
+    /// Its lines and notes.
+    Line,
+    /// The tint laid under it.
+    Fill,
+}
+
+impl ColourLayer {
+    /// Every track's colour of this layer.
+    pub fn master(self, b: &MasterBar) -> Option<Color> {
+        match self {
+            ColourLayer::Line => b.bar_color,
+            ColourLayer::Fill => b.bar_fill,
+        }
+    }
+
+    /// Every track's colour of this layer, to set.
+    pub fn master_mut(self, b: &mut MasterBar) -> &mut Option<Color> {
+        match self {
+            ColourLayer::Line => &mut b.bar_color,
+            ColourLayer::Fill => &mut b.bar_fill,
+        }
+    }
+
+    /// A track's own colour of this layer.
+    pub fn bar(self, b: &Bar) -> Option<Color> {
+        match self {
+            ColourLayer::Line => b.bar_color,
+            ColourLayer::Fill => b.bar_fill,
+        }
+    }
+
+    /// A track's own colour of this layer, to set.
+    pub fn bar_mut(self, b: &mut Bar) -> &mut Option<Color> {
+        match self {
+            ColourLayer::Line => &mut b.bar_color,
+            ColourLayer::Fill => &mut b.bar_fill,
+        }
+    }
 }
 
 /// Runs a bar command; `None` for a command that isn't one, or that
@@ -52,13 +91,20 @@ pub(crate) fn apply(
         Command::Clef(clef) => clef_from(score, history, c, first, *clef, label),
         Command::Tempo(bpm) => tempo(score, history, c, first, *bpm, label),
         Command::Bar(to) => properties(score, history, c, selection, to, label),
+        Command::BarColour {
+            layer,
+            all_tracks,
+            colour,
+        } => {
+            let bars = first..last + 1;
+            if *all_tracks {
+                all_tracks_colour(score, history, c, bars, *layer, *colour, label)
+            } else {
+                track_colour(score, history, c, bars, *layer, *colour, label)
+            }
+        }
         _ => {
-            let track_id = c.track;
-            let MasterResult {
-                from,
-                bars,
-                track_colours,
-            } = master(score, first, last, command, track_id)?;
+            let MasterResult { from, bars } = master(score, first, last, command)?;
             if score.master_bars.get(from..from + bars.len())? == bars.as_slice() {
                 return Some(None);
             }
@@ -66,15 +112,6 @@ pub(crate) fn apply(
             let touched = history.record(score, label, vec![Region::MasterBars(from..end)], |s| {
                 if let Some(dst) = s.master_bars.get_mut(from..end) {
                     dst.clone_from_slice(&bars);
-                }
-                // Apply per-track colour map (SetTrackBarColor).
-                if let Some(ref tc) = track_colours {
-                    for (ti, colour_vec) in tc {
-                        s.track_bar_colors
-                            .entry(*ti)
-                            .or_default()
-                            .clone_from(colour_vec);
-                    }
                 }
             });
             Some(Edited { touched, caret: c })
@@ -85,13 +122,7 @@ pub(crate) fn apply(
 
 /// The master bars a command over bars `first..=last` makes, from the bar
 /// they start at; `None` for a command that isn't about master bars.
-fn master(
-    score: &Score,
-    first: usize,
-    last: usize,
-    command: &Command,
-    track_id: usize,
-) -> Option<MasterResult> {
+fn master(score: &Score, first: usize, last: usize, command: &Command) -> Option<MasterResult> {
     let bars = &score.master_bars;
     let one = |at: usize, f: &dyn Fn(&mut MasterBar)| {
         let mut b = bars.get(at)?.clone();
@@ -99,7 +130,6 @@ fn master(
         Some(MasterResult {
             from: at,
             bars: vec![b],
-            track_colours: None,
         })
     };
     match command {
@@ -132,7 +162,6 @@ fn master(
                     ..b.clone()
                 })
                 .collect(),
-            track_colours: None,
         }),
         Command::FreeTime => {
             let on = !bars.get(first)?.free_time;
@@ -146,7 +175,6 @@ fn master(
                         ..b.clone()
                     })
                     .collect(),
-                track_colours: None,
             })
         }
         Command::Direction(d) => {
@@ -174,49 +202,10 @@ fn master(
             for (b, old) in out.iter_mut().zip(bars.get(from..)?) {
                 rescale_tempo(b, old.time_signature);
             }
-            Some(MasterResult {
-                from,
-                bars: out,
-                track_colours: None,
-            })
+            Some(MasterResult { from, bars: out })
         }
         Command::KeySignature(ks) => until_changed(bars, first, |b| &mut b.key_signature, *ks),
         Command::TripletFeel(feel) => until_changed(bars, first, |b| &mut b.triplet_feel, *feel),
-        Command::SetBarColor(color) => Some(MasterResult {
-            from: first,
-            bars: bars
-                .get(first..=last)?
-                .iter()
-                .map(|b| MasterBar {
-                    bar_color: *color,
-                    ..b.clone()
-                })
-                .collect(),
-            track_colours: None,
-        }),
-        Command::SetTrackBarColor(color) => {
-            let coloured_bars = bars
-                .get(first..=last)?
-                .iter()
-                .map(|b| MasterBar {
-                    bar_color: None,
-                    track_bar_color: *color,
-                    ..b.clone()
-                })
-                .collect();
-            // Build per-track colour Vec: None for bars outside the range,
-            // Some(color) for bars first..=last.
-            let total = bars.len();
-            let mut colour_vec = vec![None; total];
-            colour_vec[first..=last].fill(*color);
-            let mut track_colours = BTreeMap::new();
-            track_colours.insert(track_id, colour_vec);
-            Some(MasterResult {
-                from: first,
-                bars: coloured_bars,
-                track_colours: Some(track_colours),
-            })
-        }
         _ => None,
     }
 }
@@ -265,7 +254,6 @@ fn until_changed<T: Copy + PartialEq>(
     Some(MasterResult {
         from: first,
         bars: out,
-        track_colours: None,
     })
 }
 
@@ -299,6 +287,8 @@ fn insert(
                     voices: vec![Voice::default()],
                     simile: None,
                     plugins: Default::default(),
+                    bar_color: None,
+                    bar_fill: None,
                 },
             );
         }
@@ -496,7 +486,7 @@ fn properties(
     label: &'static str,
 ) -> Option<Edited> {
     let (first, _) = selection.map_or((c.bar, c.bar), |s| s.bars());
-    let now = BarState::at(score, Caret { bar: first, ..c }, false, &BTreeMap::new())?;
+    let now = BarState::at(score, Caret { bar: first, ..c })?;
     let mut steps = Vec::new();
     if to.time_signature != now.time_signature {
         steps.push(Command::TimeSignature(to.time_signature));
@@ -582,6 +572,135 @@ fn properties(
     Some(Edited { touched, caret: c })
 }
 
+/// Colours bars `bars` on every track: the master bars take it, and the
+/// tracks' own colours of that layer there go, so every track shows it.
+fn all_tracks_colour(
+    score: &mut Score,
+    history: &mut History,
+    c: Caret,
+    bars: std::ops::Range<usize>,
+    layer: ColourLayer,
+    colour: Option<Color>,
+    label: &'static str,
+) -> Option<Edited> {
+    let master_same = score
+        .master_bars
+        .get(bars.clone())?
+        .iter()
+        .all(|b| layer.master(b) == colour);
+    // Only the staves that hold a colour of their own here are recorded,
+    // so undoing costs what changed, not every track's notes.
+    let own: Vec<Region> = score
+        .tracks
+        .iter()
+        .enumerate()
+        .flat_map(|(track, t)| {
+            t.staves
+                .iter()
+                .enumerate()
+                .filter(|(_, st)| {
+                    st.bars
+                        .get(bars.clone())
+                        .is_some_and(|b| b.iter().any(|b| layer.bar(b).is_some()))
+                })
+                .map(move |(staff, _)| (track, staff))
+        })
+        .map(|(track, staff)| Region::Bars {
+            track,
+            staff,
+            bars: bars.clone(),
+        })
+        .collect();
+    if master_same && own.is_empty() {
+        return None;
+    }
+    let mut regions = vec![Region::MasterBars(bars.clone())];
+    regions.extend(own);
+    let touched = history.record(score, label, regions, |s| {
+        for b in s.master_bars.get_mut(bars.clone()).into_iter().flatten() {
+            *layer.master_mut(b) = colour;
+        }
+        for st in s.tracks.iter_mut().flat_map(|t| t.staves.iter_mut()) {
+            for b in st.bars.get_mut(bars.clone()).into_iter().flatten() {
+                *layer.bar_mut(b) = None;
+            }
+        }
+    });
+    Some(Edited { touched, caret: c })
+}
+
+/// Colours bars `bars` on the caret's track only, on every staff of it;
+/// the other bars and tracks keep theirs.
+fn track_colour(
+    score: &mut Score,
+    history: &mut History,
+    c: Caret,
+    bars: std::ops::Range<usize>,
+    layer: ColourLayer,
+    colour: Option<Color>,
+    label: &'static str,
+) -> Option<Edited> {
+    let staves = &score.tracks.get(c.track)?.staves;
+    if staves.iter().all(|st| {
+        st.bars
+            .get(bars.clone())
+            .is_some_and(|b| b.iter().all(|b| layer.bar(b) == colour))
+    }) {
+        return None;
+    }
+    let regions = (0..staves.len())
+        .map(|staff| Region::Bars {
+            track: c.track,
+            staff,
+            bars: bars.clone(),
+        })
+        .collect();
+    let touched = history.record(score, label, regions, |s| {
+        let staves = s.tracks.get_mut(c.track).map(|t| t.staves.iter_mut());
+        for st in staves.into_iter().flatten() {
+            for b in st.bars.get_mut(bars.clone()).into_iter().flatten() {
+                *layer.bar_mut(b) = colour;
+            }
+        }
+    });
+    Some(Edited { touched, caret: c })
+}
+
+/// The colours a bar is drawn in on one track, for the Bar tab (#382).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BarColours {
+    /// Its lines and notes; `None` for the usual ink.
+    pub line: Option<Color>,
+    /// Its tint; `None` for none.
+    pub fill: Option<Color>,
+}
+
+impl BarColours {
+    /// The caret's bar's colours on every track (`all_tracks`), or as its
+    /// track shows them: the track's own, else every track's.
+    pub fn at(score: &Score, c: Caret, all_tracks: bool) -> Option<BarColours> {
+        let master = score.master_bars.get(c.bar)?;
+        let all = BarColours {
+            line: master.bar_color,
+            fill: master.bar_fill,
+        };
+        if all_tracks {
+            return Some(all);
+        }
+        let own = score
+            .tracks
+            .get(c.track)?
+            .staves
+            .get(c.staff)?
+            .bars
+            .get(c.bar)?;
+        Some(BarColours {
+            line: own.bar_color.or(all.line),
+            fill: own.bar_fill.or(all.fill),
+        })
+    }
+}
+
 /// What the caret's bar carries, for the bar dialogs and the palette.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BarState {
@@ -609,23 +728,11 @@ pub struct BarState {
     pub double_bar: bool,
     /// It is in free time.
     pub free_time: bool,
-    /// Custom colour for this bar's background; `None` for auto.
-    pub bar_color: Option<oxiguitar_model::Color>,
 }
 
 impl BarState {
     /// The caret's bar.
-    ///
-    /// When `bar_colour_global` is true, `bar_color` comes from
-    /// `master_bars[bar].bar_color` (all tracks). When false, it comes
-    /// from `track_bar_colors[c.track][bar]` (current track only), falling
-    /// back to `master_bars[bar].bar_color` if the track has no entry.
-    pub fn at(
-        score: &Score,
-        c: Caret,
-        bar_colour_global: bool,
-        track_bar_colors: &BTreeMap<usize, Vec<Option<oxiguitar_model::Color>>>,
-    ) -> Option<BarState> {
+    pub fn at(score: &Score, c: Caret) -> Option<BarState> {
         let b = score.master_bars.get(c.bar)?;
         let clef = score
             .tracks
@@ -647,15 +754,6 @@ impl BarState {
             })
             .last()
             .map_or(score.initial_tempo, |t| t.bpm);
-        // Resolve the colour source based on the global setting.
-        let bar_color = if bar_colour_global {
-            b.bar_color
-        } else {
-            track_bar_colors
-                .get(&c.track)
-                .and_then(|vec| vec.get(c.bar).copied().flatten())
-                .or(b.bar_color)
-        };
         Some(BarState {
             time_signature: b.time_signature,
             key_signature: b.key_signature,
@@ -669,7 +767,6 @@ impl BarState {
             marker: b.marker.clone(),
             double_bar: b.double_bar,
             free_time: b.free_time,
-            bar_color,
         })
     }
 }
@@ -777,7 +874,7 @@ mod tests {
     fn the_bar_dialog_is_one_change() {
         let mut s = score(3);
         let mut h = History::new();
-        let mut to = BarState::at(&s, at(1), false, &BTreeMap::new()).unwrap();
+        let mut to = BarState::at(&s, at(1)).unwrap();
         to.time_signature = TimeSignature {
             numerator: 3,
             denominator: 4,
@@ -793,10 +890,7 @@ mod tests {
             Command::Bar(Box::new(to.clone())),
         )
         .unwrap();
-        assert_eq!(
-            BarState::at(&s, at(1), false, &BTreeMap::new()).unwrap(),
-            to
-        );
+        assert_eq!(BarState::at(&s, at(1)).unwrap(), to);
         assert_eq!(s.master_bars[2].time_signature.numerator, 3);
         assert!(!e.touched.bars.is_empty());
         assert_eq!(h.undo_label(), Some("Bar Properties"));
@@ -881,18 +975,8 @@ mod tests {
         do_it(&mut s, &mut h, at(0), None, Command::Tempo(96)).unwrap();
         assert_eq!(s.initial_tempo, 96.0);
         do_it(&mut s, &mut h, at(2), None, Command::Tempo(140)).unwrap();
-        assert_eq!(
-            BarState::at(&s, at(3), false, &BTreeMap::new())
-                .unwrap()
-                .tempo,
-            140.0
-        );
-        assert_eq!(
-            BarState::at(&s, at(1), false, &BTreeMap::new())
-                .unwrap()
-                .tempo,
-            96.0
-        );
+        assert_eq!(BarState::at(&s, at(3)).unwrap().tempo, 140.0);
+        assert_eq!(BarState::at(&s, at(1)).unwrap().tempo, 96.0);
         assert!(do_it(&mut s, &mut h, at(2), None, Command::Tempo(140)).is_none());
         do_it(&mut s, &mut h, at(0), None, Command::DoubleBar).unwrap();
         do_it(&mut s, &mut h, at(0), None, Command::FreeTime).unwrap();
@@ -908,77 +992,234 @@ mod tests {
         assert_eq!(s, score(4));
     }
 
+    fn colour(layer: ColourLayer, all_tracks: bool, colour: Option<Color>) -> Command {
+        Command::BarColour {
+            layer,
+            all_tracks,
+            colour,
+        }
+    }
+
+    const RED: Color = Color { r: 255, g: 0, b: 0 };
+    const BLUE: Color = Color { r: 0, g: 0, b: 255 };
+
+    /// A score of `bars` bars and two tracks.
+    fn two_tracks(bars: usize) -> Score {
+        let mut s = score(bars);
+        s.tracks.push(s.tracks[0].clone());
+        s
+    }
+
+    fn own(s: &Score, track: usize, bar: usize) -> (Option<Color>, Option<Color>) {
+        let b = &s.tracks[track].staves[0].bars[bar];
+        (b.bar_color, b.bar_fill)
+    }
+
     #[test]
-    fn set_bar_colour_changes_the_bar() {
+    fn every_track_colour_goes_on_the_master_bars_and_undoes() {
         let mut s = score(3);
         let mut h = History::new();
-        let colour = Color {
-            r: 255,
-            g: 128,
-            b: 0,
-        };
         let e = do_it(
             &mut s,
             &mut h,
             at(1),
             None,
-            Command::SetBarColor(Some(colour)),
+            colour(ColourLayer::Line, true, Some(RED)),
         )
         .unwrap();
-        assert_eq!(s.master_bars[1].bar_color, Some(colour));
+        assert_eq!(s.master_bars[1].bar_color, Some(RED));
         assert_eq!(h.undo_label(), Some("Bar Colour"));
         assert!(!e.touched.bars.is_empty());
-        // Clearing it.
-        do_it(&mut s, &mut h, at(1), None, Command::SetBarColor(None)).unwrap();
-        assert_eq!(s.master_bars[1].bar_color, None);
-        h.undo(&mut s);
-        assert_eq!(s.master_bars[1].bar_color, Some(colour));
+        do_it(
+            &mut s,
+            &mut h,
+            at(1),
+            None,
+            colour(ColourLayer::Fill, true, Some(BLUE)),
+        )
+        .unwrap();
+        assert_eq!(s.master_bars[1].bar_fill, Some(BLUE));
+        assert_eq!(h.undo_label(), Some("Bar Fill"));
+        assert!(
+            do_it(
+                &mut s,
+                &mut h,
+                at(1),
+                None,
+                colour(ColourLayer::Fill, true, Some(BLUE))
+            )
+            .is_none(),
+            "the same colour again changes nothing"
+        );
+        while h.undo(&mut s).is_some() {}
+        assert_eq!(s, score(3));
     }
 
     #[test]
-    fn set_track_bar_colour_changes_the_bar() {
-        let mut s = score(3);
+    fn a_track_colour_keeps_the_tracks_other_bars() {
+        // The bug: a track's colour on one bar took it off every other bar.
+        let mut s = two_tracks(4);
         let mut h = History::new();
-        let colour = Color {
-            r: 0,
-            g: 255,
-            b: 128,
-        };
-        let e = do_it(
+        do_it(
+            &mut s,
+            &mut h,
+            at(0),
+            None,
+            colour(ColourLayer::Line, false, Some(RED)),
+        )
+        .unwrap();
+        do_it(
             &mut s,
             &mut h,
             at(2),
             None,
-            Command::SetTrackBarColor(Some(colour)),
+            colour(ColourLayer::Line, false, Some(BLUE)),
         )
         .unwrap();
-        assert_eq!(s.master_bars[2].track_bar_color, Some(colour));
-        assert_eq!(h.undo_label(), Some("Track Bar Colour"));
-        assert!(!e.touched.bars.is_empty());
+        do_it(
+            &mut s,
+            &mut h,
+            at(3),
+            None,
+            colour(ColourLayer::Fill, false, Some(RED)),
+        )
+        .unwrap();
+        assert_eq!(own(&s, 0, 0), (Some(RED), None));
+        assert_eq!(own(&s, 0, 1), (None, None));
+        assert_eq!(own(&s, 0, 2), (Some(BLUE), None));
+        assert_eq!(own(&s, 0, 3), (None, Some(RED)));
+        assert!(
+            (0..4).all(|b| own(&s, 1, b) == (None, None)),
+            "the other track keeps none"
+        );
+        assert!(
+            s.master_bars
+                .iter()
+                .all(|m| m.bar_color.is_none() && m.bar_fill.is_none())
+        );
+        h.undo(&mut s);
+        h.undo(&mut s);
+        assert_eq!(own(&s, 0, 0), (Some(RED), None));
+        assert_eq!(own(&s, 0, 2), (None, None));
     }
 
     #[test]
-    fn colour_commands_on_selection_affect_all_selected_bars() {
+    fn colours_follow_their_bars_when_bars_are_inserted() {
+        let mut s = two_tracks(3);
+        let mut h = History::new();
+        do_it(
+            &mut s,
+            &mut h,
+            at(1),
+            None,
+            colour(ColourLayer::Fill, false, Some(RED)),
+        )
+        .unwrap();
+        do_it(
+            &mut s,
+            &mut h,
+            at(2),
+            None,
+            colour(ColourLayer::Line, true, Some(BLUE)),
+        )
+        .unwrap();
+        do_it(&mut s, &mut h, at(0), None, Command::InsertBar).unwrap();
+        assert_eq!(own(&s, 0, 2), (None, Some(RED)));
+        assert_eq!(s.master_bars[3].bar_color, Some(BLUE));
+    }
+
+    #[test]
+    fn every_track_colour_takes_the_tracks_own_off() {
+        let mut s = two_tracks(3);
+        let mut h = History::new();
+        let second = Caret { track: 1, ..at(1) };
+        do_it(
+            &mut s,
+            &mut h,
+            second,
+            None,
+            colour(ColourLayer::Line, false, Some(RED)),
+        )
+        .unwrap();
+        do_it(
+            &mut s,
+            &mut h,
+            second,
+            None,
+            colour(ColourLayer::Fill, false, Some(RED)),
+        )
+        .unwrap();
+        do_it(
+            &mut s,
+            &mut h,
+            at(1),
+            None,
+            colour(ColourLayer::Line, true, Some(BLUE)),
+        )
+        .unwrap();
+        assert_eq!(s.master_bars[1].bar_color, Some(BLUE));
+        assert_eq!(
+            own(&s, 1, 1),
+            (None, Some(RED)),
+            "only the line's own colour goes"
+        );
+        h.undo(&mut s);
+        assert_eq!(own(&s, 1, 1), (Some(RED), Some(RED)));
+    }
+
+    #[test]
+    fn colours_cover_the_selection() {
         let mut s = score(5);
         let mut h = History::new();
-        let colour = Color {
-            r: 100,
-            g: 100,
-            b: 200,
-        };
         let sel = Selection::between(at(1), at(3));
         do_it(
             &mut s,
             &mut h,
             at(1),
             Some(sel),
-            Command::SetBarColor(Some(colour)),
+            colour(ColourLayer::Line, true, Some(RED)),
         )
         .unwrap();
-        assert_eq!(s.master_bars[1].bar_color, Some(colour));
-        assert_eq!(s.master_bars[2].bar_color, Some(colour));
-        assert_eq!(s.master_bars[3].bar_color, Some(colour));
-        assert_eq!(s.master_bars[0].bar_color, None);
-        assert_eq!(s.master_bars[4].bar_color, None);
+        do_it(
+            &mut s,
+            &mut h,
+            at(1),
+            Some(sel),
+            colour(ColourLayer::Fill, false, Some(BLUE)),
+        )
+        .unwrap();
+        for b in 0..5 {
+            let inside = (1..=3).contains(&b);
+            assert_eq!(s.master_bars[b].bar_color, inside.then_some(RED));
+            assert_eq!(own(&s, 0, b).1, inside.then_some(BLUE));
+        }
+    }
+
+    #[test]
+    fn a_tracks_colours_are_its_own_else_every_tracks() {
+        let mut s = two_tracks(2);
+        let mut h = History::new();
+        do_it(
+            &mut s,
+            &mut h,
+            at(0),
+            None,
+            colour(ColourLayer::Line, true, Some(RED)),
+        )
+        .unwrap();
+        do_it(
+            &mut s,
+            &mut h,
+            at(0),
+            None,
+            colour(ColourLayer::Fill, false, Some(BLUE)),
+        )
+        .unwrap();
+        let mine = BarColours::at(&s, at(0), false).unwrap();
+        assert_eq!((mine.line, mine.fill), (Some(RED), Some(BLUE)));
+        let all = BarColours::at(&s, at(0), true).unwrap();
+        assert_eq!((all.line, all.fill), (Some(RED), None));
+        let other = BarColours::at(&s, Caret { track: 1, ..at(0) }, false).unwrap();
+        assert_eq!((other.line, other.fill), (Some(RED), None));
     }
 }

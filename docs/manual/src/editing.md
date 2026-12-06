@@ -14,7 +14,7 @@ A box over the page shows where the next edit goes: a beat of one voice, and on 
 | Ctrl + Home / Ctrl + End | The first / last bar |
 | Tab / Shift + Tab | The next / previous staff |
 | Ctrl + Up / Ctrl + Down | The previous / next track shown; with a single track on the page, the previous / next track of the song takes its place |
-| Ctrl + 1 to Ctrl + 4 | Voice 1 to 4, at the same moment of the bar (or the voice buttons at the top of the palette) |
+| Ctrl + 1 to Ctrl + 4 | Voice 1 to 4, at the same moment of the bar (or a click on the voice's box in the Player row) |
 
 When a voice is shorter than its bar, the caret has one more place after its last beat: typing there adds a beat. Click past a short voice's last note to go there.
 
@@ -111,7 +111,7 @@ The **Bar** tab on the right (Ctrl + K, Ctrl + /, D and Shift + Insert show it t
 - **BPM** is the tempo from the start of the bar: in the first bar, the song's tempo.
 - **Repeats**: **Opens** and **Closes** (and how many times it is played).
 - **Alt. ending** 1 to 8, **Section** (a letter and a name; empty for none), the double bar line (its symbol), **Free time**, and the **Directions**, read as the page draws them: the segno, double segno, coda and double coda as their symbols; Fine; "Al" and a coda (to the coda); "D.C." and "D.C. al" a coda or Fine; "Da" and a segno, alone or "al" a coda or Fine.
-- The coloured squares at the top colour the bar on the page.
+- **Colours**: **Line** colours the bar's lines and notes, **Fill** tints the bar behind them, as lightly as a selection. Click either to open a colour wheel: drag around it for the colour and out from its centre for how strong it is, and use the slider under it for how bright. **Auto** takes the colour away. With **All tracks** ticked a colour goes on every track (and takes off what each track had of its own there); without it, only on the caret's track, where it wins over the one for every track. Colours are saved in the `.oxg` file beside the score, since no score format holds them.
 
 The palette's **Repeat Start**, **Repeat Close**, **Free Time** and **Double Bar Line** switch those at once, and light up when the caret's bar has them; **Triplet** lights up on a triplet beat.
 
@@ -215,7 +215,7 @@ Guitar Pro 8's keys, and a few of our own for effects it gives none (the effect'
 | O | Ghost note | Note |
 | ; / : | Accent / heavy accent | Note |
 | ! | Staccato | Note |
-| H | Hammer-on or pull-off to the next note | Note |
+| H | Legato: a hammer-on or pull-off to the next note | Note |
 | ( | Left-hand tapping | Note |
 | S | Legato slide | Note |
 | Alt + S | Shift slide | Note |
@@ -227,7 +227,7 @@ Guitar Pro 8's keys, and a few of our own for effects it gives none (the effect'
 | Ctrl + Alt + Y | Artificial harmonic (an octave up) | Note |
 | Alt + P | Pinch harmonic | Note |
 | Alt + T | Tapped harmonic (12 frets up) | Note |
-| N | Trill with the next fret up, in sixteenths | Note |
+| N | Trill with the next note of the key (up the string, or down it at the last fret), in sixteenths | Note |
 | B | The bend editor | Note |
 | " | Tremolo picking, in thirty-seconds | Beat |
 | T or ) | Tapping | Beat |
@@ -239,7 +239,9 @@ Guitar Pro 8's keys, and a few of our own for effects it gives none (the effect'
 | Ctrl + Alt + W | Wide vibrato with the whammy bar | Beat |
 | Ctrl + Alt + V | The whammy bar's editor | Beat |
 
-Slides in from below and from above and out upwards, popping and the semi-harmonic have tools in the palette but no keys. A note slides in one way and out one way: another slide on the same side takes the place of the first. A note has one harmonic: another kind takes its place. A grace note is a thirty-second, as Guitar Pro writes them, and takes no time in the bar.
+Popping and the semi-harmonic have tools in the palette but no keys. Slides into and out of a note have no tool: the Note tab's **Slide in** and **Slide out** set them (Shift + S still slides out downwards). A note slides in one way and out one way: another slide on the same side takes the place of the first. A note has one harmonic: another kind takes its place. A grace note is a thirty-second, as Guitar Pro writes them, and takes no time in the bar.
+
+One palette tool stands for each family of marks: **Grace Note** (before the beat; the Note tab puts it on the beat), **Arpeggio** (up), **Brush** (down), **Pick Scrape** (down) and **Ornament** (a turn; the Note tab picks an upper or lower mordent, a turn or an inverted turn). The tool lights up when the beat or note has any of its family, and a click then takes that one off. **Legato** is the hammer-on and pull-off: it is played as one and drawn as one arc over every run of legato notes on a string. Tick View → Settings → Viewer → **Distinguish hammer-ons and pull-offs** to split a run where it turns up or down the neck, with an H or a P over each arc.
 
 The palette's **dynamics**, ppp to fff, set the dynamic of the caret's beat, or of every selected beat (rests too), and its notes play at it. They have no keys. View → Dynamics shows them on the page.
 
@@ -247,11 +249,11 @@ The palette's **dynamics**, ppp to fff, set the dynamic of the caret's beat, or 
 
 Every other tool of the palette works too (v0.17); they have no keys, as in Guitar Pro, and the palette's search finds them ("mordent", "8va", "barre"). Like the effects, each goes on the caret's note or beat, or on every one selected, and a second press takes it off.
 
-- **Over several beats**: **Legato** (a slur), **Crescendo** and **Decrescendo**, the **8va**, **8vb**, **15ma** and **15mb** lines, **Extended Barre** (at the lowest fret the notes use; the Note tab changes the fret and makes it a half barre), **Slash** notation, the four **beaming** tools and **Force Groups** (equal tuplets bracketed as one group). Select the beats first: a slur runs from the first selected beat to the last; at the caret it joins the caret's beat to the next.
-- **On a note**: upper and lower **mordent**, **turn** and **inverted turn**, **String Number**. **Left-Hand Fingering** steps through the fingers, one press each (the Note tab picks one directly). The pick strokes and the right-hand fingers' buttons (p, i, m, a) come with the picking plugin, which also plays them; without it, Shift + D, Shift + U and the Note tab still write them.
-- **On a beat**: **Fermata** (at the beat's moment, for every track; the Note tab makes it short, medium or long), **Sustain Pedal** (down, then up, then off; on a selection, down at its start and up at its end), **Arpeggio** up and down, **Rasgueado** (the Note tab picks one of Guitar Pro's eighteen patterns), finger and thumb **Golpe**, **Pick Scrape** up and down, **Dead Slap**.
+- **Over several beats**: **Crescendo** and **Decrescendo**, the **8va**, **8vb**, **15ma** and **15mb** lines, **Extended Barre** (at the lowest fret the notes use; the Note tab changes the fret and makes it a half barre), **Slash** notation and **Force Groups** (equal tuplets bracketed as one group). How a beat's beam joins the next (automatic, forced, broken, or its secondary beams broken) is the Note tab's **Beaming**. A slur that a file brings is drawn and kept.
+- **On a note**: **Ornament**, **String Number**. **Left-Hand Fingering** steps through the fingers, one press each (the Note tab picks one directly). The pick strokes and the right-hand fingers' buttons (p, i, m, a) come with the picking plugin, which also plays them; without it, Shift + D, Shift + U and the Note tab still write them.
+- **On a beat**: **Fermata** (at the beat's moment, for every track; the Note tab makes it short, medium or long), **Sustain Pedal** (down, then up, then off; on a selection, down at its start and up at its end), **Arpeggio**, **Rasgueado** (the Note tab picks one of Guitar Pro's eighteen patterns), finger and thumb **Golpe**, **Pick Scrape**, **Dead Slap**. The Note tab sets an arpeggio's and a pick scrape's direction.
 - **Vibrato and fades** have their own plugins, which put their tools on the palette: the vibrato plugin's **Vibrato** and **Wide Vibrato** give a note's vibrato its depth, speed and randomness, and the volume plugin's **Fade In**, **Fade Out** and **Volume Swell** draw the volume across a beat. Without them, V, Ctrl + Alt + W and < still write a vibrato, the whammy bar's wide vibrato and a fade in, and the Note tab writes every kind; files keep them either way.
-- **Accidentals**: **Double Flat** to **Double Sharp** write the note with that accidental where one names it (C sharp as D flat), and **Change Accidental** steps through the ways to write it. A file's own spellings are kept where they differ from the ones OxiGuitar would choose.
+- **Accidentals**: **Double Flat** to **Double Sharp** write the note with that accidental where one names it (C sharp as D flat). A file's own spellings are kept where they differ from the ones OxiGuitar would choose.
 - **Single** and **Double Repeat Sign**: the bar (or the bar and the next) repeats the bar (or two bars) before it: they are copied in and the sign is drawn in their place. Pressing it again, or changing a note in the bar, takes the sign off and keeps the music.
 - **Nested N-tuplet** puts a tuplet inside the one the selected notes already have.
 
@@ -267,11 +269,11 @@ A plugin can add buttons to the palette and entries to the menus. Unless its aut
 
 ### Multivoice
 
-**Multivoice** (**Ctrl + M**, or its button at the top of the palette) works on all four voices at once: every voice is drawn in full ink, **Left** and **Right** step through every moment any voice has a note or rest, landing on that voice's beat (the caret's own voice when several start together), and **Up** and **Down** move onto the voice whose note is on that string. Typing, effects and the Note tab act on the voice the caret is in. **Ctrl + 1** to **4** pick one voice again and leave Multivoice.
+**Multivoice** (**Ctrl + M**, or Edit → Multivoice) works on all four voices at once: every voice is drawn in full ink, **Left** and **Right** step through every moment any voice has a note or rest, landing on that voice's beat (the caret's own voice when several start together), and **Up** and **Down** move onto the voice whose note is on that string. Typing, effects and the Note tab act on the voice the caret is in. **Ctrl + 1** to **4** pick one voice again and leave Multivoice.
 
 ### Design Mode
 
-**Design Mode** (View → Design Mode, or its button at the top of the palette) sets how many bars each line of the Page and Parchment layouts holds. Each line shows its number of bars at its left. Right-click on a bar: **One Bar More on This System**, **One Bar Less on This System**, or **Automatic Layout from Here** (lines from there on hold as many bars as fit). The lines before it keep the bars they show. A line that can't hold the bars set for it holds as many as fit, and its count turns red. With one track shown, the layout is that track's; with several, the score's. A .gp file keeps them, as Guitar Pro does. Each change is one step to undo.
+**Design Mode** (Edit → Design Mode) sets how many bars each line of the Page and Parchment layouts holds. Each line shows its number of bars at its left. Right-click on a bar: **One Bar More on This System**, **One Bar Less on This System**, or **Automatic Layout from Here** (lines from there on hold as many bars as fit). The lines before it keep the bars they show. A line that can't hold the bars set for it holds as many as fit, and its count turns red. With one track shown, the layout is that track's; with several, the score's. A .gp file keeps them, as Guitar Pro does. Each change is one step to undo.
 
 ### Bends and the whammy bar
 

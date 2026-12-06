@@ -441,6 +441,16 @@ pub(crate) fn bend_dialog_done(app: &Shared, ok: bool) {
 /// (or the selection's bars), one step to undo. `value` is the row's number,
 /// index or bits; `text` a line of text.
 pub(crate) fn bar_changed(app: &Shared, id: &str, value: i32, text: &str) {
+    // Where the colours go is a choice of the tab's, not a change to the
+    // bar: the rows show the colours there.
+    if id == crate::bar_form::ALL_TRACKS {
+        app.borrow_mut().editing.set_colour_all_tracks(value == 1);
+        let ui = app.borrow().ui.upgrade();
+        if let Some(ui) = ui {
+            crate::inspector_view::sync_inspector(app, &ui);
+        }
+        return;
+    }
     let command = app.borrow().editing.bar_changed(id, value, text);
     let Some(command) = command else {
         return;
@@ -448,22 +458,5 @@ pub(crate) fn bar_changed(app: &Shared, id: &str, value: i32, text: &str) {
     let typed = app.borrow_mut().editing.tool(command);
     if let Some(t) = typed {
         send_typed(app, t);
-    }
-}
-
-/// The Global checkbox for bar colour swatches was toggled.
-pub(crate) fn bar_global_changed(app: &Shared, id: &str, global: bool) {
-    if id != "bar-colour" {
-        return;
-    }
-    // When toggling global off while a colour is set, apply it to the
-    // current track only so the colour moves from all-tracks scope
-    // to the current track. When toggling on, just store the setting.
-    let command = app.borrow_mut().editing.set_bar_colour_global(global);
-    if let Some(command) = command {
-        let typed = app.borrow_mut().editing.tool(command);
-        if let Some(t) = typed {
-            send_typed(app, t);
-        }
     }
 }

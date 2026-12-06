@@ -412,6 +412,8 @@ fn copy(source: &Bar, bar: &Bar, kind: Simile) -> Bar {
         voices: source.voices.clone(),
         simile: Some(kind),
         plugins: bar.plugins.clone(),
+        bar_color: bar.bar_color,
+        bar_fill: bar.bar_fill,
     }
 }
 

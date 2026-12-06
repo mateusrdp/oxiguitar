@@ -746,6 +746,15 @@ fn main() -> Result<(), slint::PlatformError> {
             "fingering-all" => return find_fingering(&a, oxiguitar_edit::Scope::All),
             "fit-all" => return open_fit(&a, true),
             "harmonize-all" => return open_harmonize(&a, true),
+            // The menu's tick has turned already (#387).
+            "multivoice" => {
+                let on = a
+                    .borrow()
+                    .ui
+                    .upgrade()
+                    .is_some_and(|ui| ui.get_multivoice());
+                return page::set_multivoice(&a, on);
+            }
             _ => {}
         }
         let Some(command) = editing::menu_command(name.as_str()) else {
@@ -842,8 +851,6 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_bar_changed(move |id, value| bar_changed(&a, id.as_str(), value, ""));
     let a = app.clone();
     ui.on_bar_edited(move |id, text| bar_changed(&a, id.as_str(), 0, text.as_str()));
-    let a = app.clone();
-    ui.on_bar_global_changed(move |id, global| bar_global_changed(&a, id.as_str(), global));
     let a = app.clone();
     ui.on_track_changed(move |id, value| track_changed(&a, id.as_str(), value, ""));
     let a = app.clone();
@@ -1176,20 +1183,6 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let a = app.clone();
     ui.on_palette_tool_clicked(move |id| {
-        match id.as_str() {
-            "multivoice" => {
-                toggle_multivoice(&a);
-                return;
-            }
-            "design-mode" => {
-                if let Some(ui) = a.borrow().ui.upgrade() {
-                    ui.set_design_mode(!ui.get_design_mode());
-                }
-                settings_changed(&a);
-                return;
-            }
-            _ => {}
-        }
         // A plugin's tool runs as from the Tools menu.
         if let Some((plugin, tool)) = palette::plugin_tool_of(id.as_str()) {
             a.borrow()
@@ -1201,14 +1194,21 @@ fn main() -> Result<(), slint::PlatformError> {
             open_edit_dialog(&a, d);
             return;
         }
-        if let Some(command) = palette::command_of(id.as_str()) {
+        let at = a.borrow().editing.at_caret();
+        let command = at.map_or_else(
+            || palette::command_of(id.as_str()),
+            |at| palette::command_at(id.as_str(), &at),
+        );
+        if let Some(command) = command {
             let typed = a.borrow_mut().editing.tool(command);
             if let Some(t) = typed {
                 send_typed(&a, t);
             }
-            return;
         }
-        let Some(v) = palette::voice_of(id.as_str()) else {
+    });
+    let a = app.clone();
+    ui.on_voice_picked(move |v| {
+        let Ok(v) = usize::try_from(v) else {
             return;
         };
         let moved = a
@@ -1440,6 +1440,7 @@ fn apply_prefs(ui: &AppWindow, p: ViewPrefs) {
     let index = |found: Option<usize>| found.unwrap_or(0) as i32;
     ui.set_time_symbols_staff(p.time_symbols.staff);
     ui.set_time_symbols_tab(p.time_symbols.tab);
+    ui.set_hp_letters(p.hp_letters);
     ui.set_bar_numbers(index(
         BarNumbers::ALL.iter().position(|b| *b == p.bar_numbers),
     ));
@@ -1750,6 +1751,7 @@ fn settings_changed(app: &Shared) {
         staff: ui.get_time_symbols_staff(),
         tab: ui.get_time_symbols_tab(),
     };
+    s.settings.hp_letters = ui.get_hp_letters();
     s.settings.design = ui.get_design_mode();
     s.settings.screen_width = screen_width(&ui, s.zoom);
     // Remember the View menu for next time, when it changed.
@@ -1768,6 +1770,7 @@ fn settings_changed(app: &Shared) {
         metronome: ui.get_metronome_default(),
         bar_numbers: s.settings.bar_numbers,
         time_symbols: s.settings.time_symbols,
+        hp_letters: s.settings.hp_letters,
     };
     if prefs != s.prefs {
         s.prefs = prefs;

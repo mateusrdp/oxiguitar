@@ -1032,6 +1032,7 @@ export component SettingsDialog inherits Rectangle {
     // 4/4 and 2/2 as their symbols, on the score and the tablature each.
     in-out property <bool> time-symbols-staff;
     in-out property <bool> time-symbols-tab;
+    in-out property <bool> hp-letters;
     // The two symbols, in the music font, to name the choice.
     in property <image> time-common-icon;
     in property <image> time-cut-icon;
@@ -1123,6 +1124,13 @@ export component SettingsDialog inherits Rectangle {
                                 checked: root.time-symbols-tab;
                                 toggled => { root.time-symbols-tab = self.checked; root.changed(); }
                             }
+                        }
+                        // Legato runs: one arc each, or split where they
+                        // turn with an H or a P (#387).
+                        CheckBox {
+                            text: "Distinguish hammer-ons and pull-offs";
+                            checked: root.hp-letters;
+                            toggled => { root.hp-letters = self.checked; root.changed(); }
                         }
                         Text { text: "Score text"; font-size: 12px; font-weight: 700; }
                         HorizontalLayout {

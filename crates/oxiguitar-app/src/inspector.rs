@@ -38,6 +38,11 @@ pub(crate) struct VoiceRow {
     pub(crate) fill: Fill,
     /// The caret is in this voice.
     pub(crate) current: bool,
+    /// Which voice, from 0.
+    pub(crate) voice: usize,
+    /// An empty voice the caret isn't in: shown as a small box with its
+    /// number only, to pick it (#387).
+    pub(crate) compact: bool,
 }
 
 /// What the Inspector shows of the caret's bar.
@@ -45,7 +50,8 @@ pub(crate) struct VoiceRow {
 pub(crate) struct BarView {
     /// "Bar 5 · 4/4".
     pub(crate) heading: String,
-    /// One row per voice that has beats, and the caret's voice.
+    /// One row per voice, 1 to 4: those with beats and the caret's in
+    /// full, the others compact.
     pub(crate) voices: Vec<VoiceRow>,
     /// Where the caret's beat starts, in beats: "Caret: 2½" (#353: short
     /// enough for a sidebar; the beat unit row already names the unit).
@@ -73,12 +79,13 @@ pub(crate) fn bar_view(score: &Score, c: Caret) -> Option<BarView> {
         format!("Bar {} · {}/{}", c.bar + 1, ts.numerator, ts.denominator)
     };
     let mut voices = Vec::new();
-    for (i, v) in bar.voices.iter().enumerate().take(4) {
-        let empty = v.is_empty();
-        if empty && i != c.voice {
-            continue;
-        }
-        let have = (!empty).then(|| v.length().and_then(beats)).flatten();
+    for i in 0..4 {
+        let v = bar.voices.get(i);
+        let empty = v.is_none_or(|v| v.is_empty());
+        let have = v
+            .filter(|_| !empty)
+            .and_then(|v| v.length())
+            .and_then(beats);
         let (count, state, fill) = match have {
             None if empty => (
                 format!("0/{}", ts.denominator),
@@ -121,18 +128,9 @@ pub(crate) fn bar_view(score: &Score, c: Caret) -> Option<BarView> {
             state,
             fill,
             current: i == c.voice,
+            voice: i,
+            compact: empty && i != c.voice,
         });
-    }
-    // An empty caret voice the bar doesn't have yet still gets its row.
-    if c.voice >= bar.voices.len() {
-        voices.push(VoiceRow {
-            name: format!("Voice {}", c.voice + 1),
-            count: format!("0/{}", ts.denominator),
-            state: "Empty".to_owned(),
-            fill: Fill::Unknown,
-            current: true,
-        });
-        voices.sort_by(|a, b| a.name.cmp(&b.name));
     }
     let caret = bar
         .voices
@@ -288,7 +286,11 @@ mod tests {
         apply(&mut s, &mut h, at(0, 1, 1), None, Command::Dot).unwrap();
         let v = bar_view(&s, at(0, 3, 0)).unwrap();
         assert_eq!(v.heading, "Bar 1 · 4/4");
-        assert_eq!(v.voices.len(), 2);
+        // Every voice has a box to pick it by (#387); the empty ones small.
+        assert_eq!(v.voices.len(), 4);
+        let compact: Vec<bool> = v.voices.iter().map(|r| r.compact).collect();
+        assert_eq!(compact, [false, false, true, true]);
+        assert_eq!(v.voices[3].voice, 3);
         assert_eq!(
             (v.voices[0].count.as_str(), v.voices[0].state.as_str()),
             ("3/4", "1 beat short")
@@ -339,9 +341,9 @@ mod tests {
             denominator: 8,
         };
         let v = bar_view(&s, at(0, 0, 2)).unwrap();
-        assert_eq!(v.voices.len(), 3);
+        assert_eq!(v.voices.len(), 4);
         assert_eq!(v.voices[2].state, "Empty");
-        assert!(v.voices[2].current);
+        assert!(v.voices[2].current && !v.voices[2].compact);
         assert_eq!(v.voices[0].count, "6.67/8");
         s.master_bars[0].free_time = true;
         assert_eq!(

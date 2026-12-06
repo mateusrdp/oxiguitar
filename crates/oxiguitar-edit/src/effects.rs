@@ -29,7 +29,7 @@
 use oxiguitar_model::{
     Accent, Bar, Barre, Beaming, Beat, BeatKind, BeatTechnique, Bend, Duration, Dynamic, Fade,
     Golpe, GraceKind, Hairpin, Harmonic, Note, NotePlace, NoteValue, Ornament, Ottava, Rasgueado,
-    Score, Slide, Stroke, StrokeDirection, Trill, Vibrato, Wah,
+    Score, Slide, Staff, Stroke, StrokeDirection, Trill, Vibrato, Wah,
 };
 
 use crate::{Caret, Command, Edited, History, Region, Selection};
@@ -429,6 +429,13 @@ pub enum BeatChange {
     Fade(Option<Fade>),
     /// A vibrato with the whammy bar, slight or wide, or none.
     BridgeVibrato(Option<Vibrato>),
+    /// The chord spread as an arpeggio, up or down, or none (#387).
+    Arpeggio(Option<StrokeDirection>),
+    /// A pick scrape, up or down, or none (#387).
+    PickScrape(Option<StrokeDirection>),
+    /// How the beat's beam joins the next beat's (#387: off the palette,
+    /// the Note tab sets it).
+    Beaming(Beaming),
 }
 
 impl BeatChange {
@@ -436,7 +443,10 @@ impl BeatChange {
     fn needs_strings(self) -> bool {
         !matches!(
             self,
-            BeatChange::Tremolo(_) | BeatChange::Grace(_) | BeatChange::Fade(_)
+            BeatChange::Tremolo(_)
+                | BeatChange::Grace(_)
+                | BeatChange::Fade(_)
+                | BeatChange::Beaming(_)
         )
     }
 
@@ -457,6 +467,9 @@ impl BeatChange {
             BeatChange::Barre(_) => "Extended Barre",
             BeatChange::Fade(_) => "Fade",
             BeatChange::BridgeVibrato(_) => "Bridge Vibrato",
+            BeatChange::Arpeggio(_) => "Arpeggio",
+            BeatChange::PickScrape(_) => "Pick Scrape",
+            BeatChange::Beaming(_) => "Beaming",
         }
     }
 }
@@ -525,8 +538,18 @@ fn run(
     let (&(first, _), &(last, _)) = (targets.first()?, targets.last()?);
     let mut bars: Vec<Bar> = staff.bars.get(first..=last)?.to_vec();
     let frets = staff.fret_count;
+    let fifths: Vec<i8> = score
+        .master_bars
+        .get(first..=last)?
+        .iter()
+        .map(|m| m.key_signature.fifths)
+        .collect();
+    let at = Where {
+        staff,
+        fifths: &fifths,
+    };
     let changed = match edit {
-        Edit::Effect(e) => toggle(&mut bars, first, &targets, c, *e, strings, all_notes, frets),
+        Edit::Effect(e) => toggle(&mut bars, first, &targets, c, *e, strings, all_notes, &at),
         Edit::Dynamic(d) => dynamic(&mut bars, first, &targets, c, *d),
         Edit::Bend(b) => {
             let b = b.clone().filter(|b| b.points.iter().any(|p| p.cents != 0));
@@ -650,6 +673,26 @@ fn set_notes(
     })
 }
 
+/// The fret a trill on `string` at `fret` alternates with (#385): the next
+/// note of the key (`fifths`) up the string, else, past the last fret
+/// (or the 99th), the one below. `None` when neither is on the string.
+pub fn trill_fret(staff: &Staff, string: u8, fret: u8, fifths: i8) -> Option<u8> {
+    let pitch = staff.pitch_of(string, fret)?;
+    let top = staff.fret_count.min(99);
+    let up = pitch.step_in_key(fifths, true).0.checked_sub(pitch.0)?;
+    let down = pitch.0.checked_sub(pitch.step_in_key(fifths, false).0)?;
+    fret.checked_add(up)
+        .filter(|f| *f <= top && up > 0)
+        .or_else(|| fret.checked_sub(down).filter(|_| down > 0))
+}
+
+/// What a note's effect needs to know of where the note is: its staff
+/// (the tuning and frets) and the key of each target bar, from the first.
+struct Where<'a> {
+    staff: &'a Staff,
+    fifths: &'a [i8],
+}
+
 /// Whether a note can take `e`.
 fn fits(e: Effect, note: &Note, strings: bool) -> bool {
     !e.needs_strings() || (strings && matches!(note.place, NotePlace::Fretted { .. }))
@@ -664,7 +707,7 @@ fn toggle(
     e: Effect,
     strings: bool,
     all_notes: bool,
-    frets: u8,
+    at: &Where<'_>,
 ) -> bool {
     let all = all_notes || e == Effect::PalmMuteBeat;
     let takes = |b: &Beat| b.kind == BeatKind::Notes || (e.on_rests() && b.kind == BeatKind::Rest);
@@ -734,9 +777,13 @@ fn toggle(
     }
     let on = !have.iter().all(|h| *h);
     if e.on_notes() {
-        each_beat(bars, first, targets, c, |b| {
+        let mut any = false;
+        for &target in targets {
+            let Some(b) = beat_mut(bars, first, c, target) else {
+                continue;
+            };
             if b.kind != BeatKind::Notes {
-                return None;
+                continue;
             }
             // Let ring held by the beat goes down to its notes, so one of
             // them can lose it.
@@ -746,19 +793,24 @@ fn toggle(
                     n.effects.let_ring = true;
                 }
             }
-            let mut any = false;
+            let fifths = target
+                .0
+                .checked_sub(first)
+                .and_then(|i| at.fifths.get(i))
+                .copied()
+                .unwrap_or(0);
             for n in b
                 .notes
                 .iter_mut()
                 .filter(|n| all || n.string() == Some(c.string))
             {
                 if fits(e, n, strings) {
-                    set_note(n, e, on, frets);
+                    set_note(n, e, on, at.staff, fifths);
                     any = true;
                 }
             }
-            any.then_some(())
-        })
+        }
+        any
     } else {
         each_beat(bars, first, targets, c, |b| {
             if !takes(b) || (e.needs_strings() && (!strings || b.notes.is_empty())) {
@@ -781,10 +833,12 @@ fn slide_in(s: Slide) -> bool {
     matches!(s, Slide::InFromBelow | Slide::InFromAbove)
 }
 
-fn set_note(n: &mut Note, e: Effect, on: bool, frets: u8) {
-    let fret = match n.place {
-        NotePlace::Fretted { fret, .. } => fret,
-        NotePlace::Pitched(_) => 0,
+/// Puts `e` on note `n` (or takes it off), on `staff` in a bar of the key
+/// `fifths`.
+fn set_note(n: &mut Note, e: Effect, on: bool, staff: &Staff, fifths: i8) {
+    let partner = match n.place {
+        NotePlace::Fretted { string, fret } => trill_fret(staff, string, fret, fifths),
+        NotePlace::Pitched(_) => None,
     };
     let fx = &mut n.effects;
     match e {
@@ -810,15 +864,12 @@ fn set_note(n: &mut Note, e: Effect, on: bool, frets: u8) {
         Effect::PalmMute | Effect::PalmMuteBeat => fx.palm_mute = on,
         Effect::LetRing => fx.let_ring = on,
         Effect::Harmonic(k) => fx.harmonic = on.then(|| k.harmonic()),
+        // With the next note of the key (#385), in sixteenths: the speed
+        // every format keeps (a .gp file holds no other); the Note tab
+        // changes both.
         Effect::Trill => {
-            let top = frets.min(99);
-            let other = if fret < top {
-                fret + 1
-            } else {
-                fret.saturating_sub(1)
-            };
-            fx.trill = on.then_some(Trill {
-                fret: other,
+            fx.trill = on.then_some(partner).flatten().map(|fret| Trill {
+                fret,
                 speed: NoteValue::Sixteenth,
             });
         }
@@ -938,6 +989,15 @@ fn beat_change(b: &mut Beat, change: BeatChange) {
         BeatChange::Barre(barre) => b.barre = barre,
         BeatChange::Fade(f) => fx.fade = f,
         BeatChange::BridgeVibrato(v) => fx.bridge_vibrato = v,
+        BeatChange::Arpeggio(d) => {
+            fx.arpeggio = d;
+            // One way to spread the chord, as the palette's Arpeggio.
+            if d.is_some() {
+                fx.stroke = None;
+            }
+        }
+        BeatChange::PickScrape(d) => fx.pick_scrape = d,
+        BeatChange::Beaming(m) => b.beaming = m,
     }
 }
 
@@ -1076,12 +1136,35 @@ mod tests {
         assert_eq!(beat(&s, 1).notes[0].effects.slides, [Slide::Shift]);
     }
 
+    /// A trill alternates with the next note of the key, up the string, or
+    /// down it past the last fret (#385).
+    #[test]
+    fn a_trill_goes_to_the_next_note_of_the_key() {
+        let staff = Staff {
+            tuning: Staff::standard_guitar_tuning(),
+            fret_count: 24,
+            ..Staff::default()
+        };
+        // E on the B string (fret 5): F in C, F sharp in G.
+        assert_eq!(trill_fret(&staff, 2, 5, 0), Some(6));
+        assert_eq!(trill_fret(&staff, 2, 5, 1), Some(7));
+        // A on the high E string (fret 5): B in C, B flat in F.
+        assert_eq!(trill_fret(&staff, 1, 5, 0), Some(7));
+        assert_eq!(trill_fret(&staff, 1, 5, -1), Some(6));
+        // At the last fret (E, 24): the note below, D sharp in E major.
+        assert_eq!(trill_fret(&staff, 1, 24, 4), Some(23));
+        assert_eq!(trill_fret(&staff, 1, 24, 0), Some(22));
+        // No string 9.
+        assert_eq!(trill_fret(&staff, 9, 5, 0), None);
+    }
+
     #[test]
     fn values_start_at_their_defaults() {
         let (mut s, mut h) = song();
         fx(&mut s, &mut h, at(1, 3), None, Effect::Trill);
         let t = beat(&s, 1).notes[0].effects.trill.unwrap();
-        assert_eq!((t.fret, t.speed), (8, NoteValue::Sixteenth));
+        // D on the G string: E, the next note of C major (#385), not E flat.
+        assert_eq!((t.fret, t.speed), (9, NoteValue::Sixteenth));
         fx(
             &mut s,
             &mut h,

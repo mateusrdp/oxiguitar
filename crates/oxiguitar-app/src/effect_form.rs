@@ -13,9 +13,9 @@
 
 use oxiguitar_edit::{BeatChange, Caret, Command, Effect, NoteChange};
 use oxiguitar_model::{
-    Accent, Barre, Beat, BeatKind, BeatTechnique, Dynamic, Fade, FermataKind, GraceKind, Harmonic,
-    Note, NotePlace, NoteValue, Ornament, Rasgueado, Score, Slide, Stroke, StrokeDirection, Trill,
-    Vibrato,
+    Accent, Barre, Beaming, Beat, BeatKind, BeatTechnique, Dynamic, Fade, FermataKind, GraceKind,
+    Harmonic, Note, NotePlace, NoteValue, Ornament, Rasgueado, Score, Slide, Stroke,
+    StrokeDirection, Trill, Vibrato,
 };
 
 /// What a row shows.
@@ -38,8 +38,9 @@ pub(crate) enum Kind {
     Ticks,
     /// A line of small text; the value is 1 when it says what is wrong.
     Info,
-    /// A row of colour swatches; `value` is the selected index.
-    Swatches,
+    /// A colour, picked on a colour wheel (#383); `value` is `0xRRGGBB`, or
+    /// -1 for none.
+    Colour,
     /// A drop-down whose list narrows to the options holding the words
     /// typed (#381), for long lists such as the instruments.
     Search,
@@ -181,14 +182,13 @@ pub(crate) fn ticks(id: &'static str, label: &str, names: Vec<String>, bits: i32
     }
 }
 
-/// A row of colour swatches, `colours` as hex strings, `picked` the
-/// selected index (0 = Auto / no custom colour).
-pub(crate) fn swatches(id: &'static str, label: &str, picked: i32) -> Field {
+/// A colour row: `value` is `0xRRGGBB`, or -1 for none.
+pub(crate) fn colour(id: &'static str, label: &str, value: i32) -> Field {
     Field {
         id,
         label: label.to_owned(),
-        kind: Kind::Swatches,
-        value: picked,
+        kind: Kind::Colour,
+        value,
         options: Vec::new(),
         min: 0,
         max: 0,
@@ -264,6 +264,13 @@ const BRUSH_VALUES: [NoteValue; 5] = [
     NoteValue::Quarter,
 ];
 const TECHNIQUES: [&str; 4] = ["None", "Tapping", "Slap", "Pop"];
+const BEAMINGS: [&str; 4] = ["Automatic", "Force", "Break", "Break secondary"];
+const BEAMING_VALUES: [Beaming; 4] = [
+    Beaming::Automatic,
+    Beaming::Force,
+    Beaming::Break,
+    Beaming::BreakSecondary,
+];
 const GRACES: [&str; 3] = ["None", "Before the beat", "On the beat"];
 const VIBRATOS: [&str; 3] = ["None", "Slight", "Wide"];
 const VIBRATO_VALUES: [Vibrato; 2] = [Vibrato::Slight, Vibrato::Wide];
@@ -425,7 +432,12 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
         out.push(switch("staccato", "Staccato", fx.staccato));
         let fretted = strings && matches!(n.place, NotePlace::Fretted { .. });
         if fretted {
-            out.push(switch("hammer", "Hammer-on / pull-off", fx.hammer_pull));
+            // Legato is hammer-on and pull-off (#387).
+            out.push(switch(
+                "hammer",
+                "Legato (hammer-on / pull-off)",
+                fx.hammer_pull,
+            ));
             let slide_in = fx.slides.iter().find_map(|s| match s {
                 Slide::InFromBelow => Some(1),
                 Slide::InFromAbove => Some(2),
@@ -568,6 +580,16 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
     if rest {
         return out;
     }
+    // Beaming left the palette for here (#387).
+    out.push(choice(
+        "beaming",
+        "Beaming",
+        &BEAMINGS,
+        BEAMING_VALUES
+            .iter()
+            .position(|m| *m == beat.beaming)
+            .unwrap_or(0),
+    ));
     let tremolo = fx
         .tremolo_picking
         .or_else(|| beat.notes.iter().find_map(|n| n.effects.tremolo_picking));
@@ -619,10 +641,22 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
             ));
         }
         out.push(choice(
+            "arpeggio",
+            "Arpeggio",
+            &DIRECTIONS,
+            direction(fx.arpeggio),
+        ));
+        out.push(choice(
             "pick",
             "Pick stroke",
             &DIRECTIONS,
             direction(fx.pick_stroke),
+        ));
+        out.push(choice(
+            "pick-scrape",
+            "Pick scrape",
+            &DIRECTIONS,
+            direction(fx.pick_scrape),
         ));
         out.push(choice(
             "technique",
@@ -667,6 +701,15 @@ pub(crate) fn fields(score: &Score, c: Caret, drum_step: Option<i32>) -> Vec<Fie
         }
     }
     out
+}
+
+/// The direction a None / Down / Up row picks.
+fn direction_of(pick: usize) -> Option<StrokeDirection> {
+    match pick {
+        0 => None,
+        1 => Some(StrokeDirection::Down),
+        _ => Some(StrokeDirection::Up),
+    }
 }
 
 /// What a change to a field does.
@@ -796,9 +839,15 @@ pub(crate) fn changed(
         }
         "trill" => {
             let n = note?;
+            // A new trill alternates with the next note of the key (#385).
             let fret = match (fx?.trill, n.place) {
                 (Some(t), _) => t.fret,
-                (None, NotePlace::Fretted { fret, .. }) => fret.saturating_add(1),
+                (None, NotePlace::Fretted { string, fret }) => oxiguitar_edit::trill_fret(
+                    score.tracks.get(c.track)?.staves.get(c.staff)?,
+                    string,
+                    fret,
+                    score.master_bars.get(c.bar)?.key_signature.fifths,
+                )?,
                 (None, NotePlace::Pitched(_)) => return None,
             };
             note_change(NoteChange::Trill(match pick? {
@@ -861,11 +910,10 @@ pub(crate) fn changed(
                 ..s
             })))
         }
-        "pick" => beat_change(BeatChange::PickStroke(match pick? {
-            0 => None,
-            1 => Some(StrokeDirection::Down),
-            _ => Some(StrokeDirection::Up),
-        })),
+        "pick" => beat_change(BeatChange::PickStroke(direction_of(pick?))),
+        "arpeggio" => beat_change(BeatChange::Arpeggio(direction_of(pick?))),
+        "pick-scrape" => beat_change(BeatChange::PickScrape(direction_of(pick?))),
+        "beaming" => beat_change(BeatChange::Beaming(*BEAMING_VALUES.get(pick?)?)),
         "technique" => beat_change(BeatChange::Technique(match pick? {
             0 => None,
             1 => Some(BeatTechnique::Tap),
@@ -952,6 +1000,30 @@ mod tests {
         let f = fields(&s, at(1, 2), None);
         assert_eq!(f[0].label, "Rest · 4th");
         assert_eq!(f.len(), 5, "dynamic, chord, text and fermata");
+    }
+
+    /// The rows the palette's single tools left to the Note tab (#387):
+    /// an arpeggio's and a pick scrape's direction, and the beaming.
+    #[test]
+    fn arpeggio_pick_scrape_and_beaming_rows() {
+        let mut s = with_note();
+        let mut h = History::new();
+        let c = at(0, 2);
+        for (id, pick) in [("arpeggio", 2), ("pick-scrape", 1), ("beaming", 2)] {
+            let Some(Action::Edit(cmd)) = changed(&s, c, None, id, pick) else {
+                panic!("{id}")
+            };
+            apply(&mut s, &mut h, c, None, cmd).unwrap();
+            assert_eq!(field(&fields(&s, c, None), id).value, pick, "{id}");
+        }
+        let beat = &s.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        assert_eq!(beat.effects.arpeggio, Some(StrokeDirection::Up));
+        assert_eq!(beat.effects.pick_scrape, Some(StrokeDirection::Down));
+        assert_eq!(beat.beaming, Beaming::Break);
+        assert_eq!(
+            field(&fields(&s, c, None), "hammer").label,
+            "Legato (hammer-on / pull-off)"
+        );
     }
 
     #[test]

@@ -8,7 +8,7 @@ Forty-nine of the palette's 124 tools did nothing:
 
 | Group | Tools |
 | --- | --- |
-| Voices and modes | Multivoice, Design Mode |
+| Voices and modes (gone since #387) | Multivoice, Design Mode |
 | Bar | Single and Double Repeat Sign (simile), 8va, 8vb, 15ma, 15mb |
 | Note | Nested N-tuplet, Fermata, Double Flat, Flat, Natural, Sharp, Double Sharp, Change Accidental, Crescendo, Decrescendo |
 | Effects | Legato (slur), Sustain Pedal, Fade-out, Volume Swell, Upper and Lower Mordent, Turn, Inverted Turn, Wide Left-Hand Vibrato, Slight Bridge Vibrato, Downward and Upward Arpeggio, Rasgueado, Left-Hand Fingering (Right-Hand Fingering and the pick strokes are the picking plugin's since #364), String Number, Finger and Thumb Golpe, Upward and Downward Pick Scrape, Dead Slap |
@@ -25,7 +25,14 @@ None of the rest was in the score model. The Guitar Pro readers warned and dropp
 - **Picking is the picking plugin's** (#364, Mateus, 30 Nov 2026: "move the palette tools from the core editor into the plugin"): oxiguitar-picking puts Downward and Upward Pickstroke and one button for each right-hand finger (p, i, m, a) on the palette, which the core no longer has, and plays them. The core still holds, reads, writes and draws pick strokes and right-hand fingers, sets them from the Note tab, and keeps Shift + D and Shift + U (plugin keys need Ctrl or Alt).
 - **Spellings: keep the file's.** A note keeps the spelling its file gives where it differs from the one OxiGuitar would work out, so scores look as their authors wrote them.
 - **Multivoice and Design Mode are both in v0.17.**
-- **A button engraves or opens a dialog (#353, 30 Nov 2026):** "In order to have an icon in the palette, clicking the icon must either open a dialog or engrave something in the canvas." Rhythmic Interpretation, Alternate Endings, Directions and Section only showed the Bar tab, so they left the palette (their keys still show it); `palette::tests::every_tool_engraves_opens_a_dialog_or_switches_a_mode` keeps it so. The Bar tab shows the segno, coda, their doubles and the double bar line as symbols (`icons::INSPECTOR`).
+- **A button engraves or opens a dialog (#353, 30 Nov 2026):** "In order to have an icon in the palette, clicking the icon must either open a dialog or engrave something in the canvas." Rhythmic Interpretation, Alternate Endings, Directions and Section only showed the Bar tab, so they left the palette (their keys still show it); `palette::tests::every_tool_engraves_or_opens_a_dialog` keeps it so. The Bar tab shows the segno, coda, their doubles and the double bar line as symbols (`icons::INSPECTOR`).
+- **The clean-up of #387 (6 Dec 2026):**
+  - Off the palette, keeping their keys: Lower and Raise by a Semitone, Multiple Ties, Change Accidental, the four slides in and out (the Note tab's Slide in and Slide out set them), Hammer-on/Pull-off, the Chords button of Voices and Modes (Notation's Chord opens the same dialog).
+  - **Legato is hammer-on and pull-off**: the Legato tool writes `hammer_pull` on the notes (sound and arc); a file's slur (`Beat::slur`) is still read, drawn and written. A run of legato notes on a string is one arc with no letter; with View → Settings → Viewer → "Distinguish hammer-ons and pull-offs" (`Options::hp_letters`, `view.hp_letters` in settings.json) it is split where it turns up or down the neck, with an H or a P over each arc.
+  - **One tool per family** (`palette::FAMILIES`): Grace Note (the crossed eighth; before the beat first), Arpeggio (up first), Brush (down first), Pick Scrape (down first), Ornament (the turn; turn first). The tool is lit when the beat or note has any member; a click then takes that member off. The Note tab picks the member: Grace note, Arpeggio, Brush, Pick scrape, Ornament. Guitar Pro has no grace note after the beat, so there is none. The automation tool's `palette` keeps every member's own id.
+  - **Beaming** stays in the model and files (Guitar Pro's per-beat beaming), leaves the palette, and is the Note tab's Beaming row (Automatic, Force, Break, Break secondary).
+  - **Voices and Modes is gone**: the voices are picked by their boxes in the Player row (an empty voice has a small box with its number); Multivoice and Design Mode are ticks in the Edit menu (Design Mode left View); Lyrics went to Notation.
+  - Let Ring's icon is a dashed arrow forward.
 
 ## The model
 

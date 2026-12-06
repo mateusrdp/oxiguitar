@@ -604,8 +604,11 @@ fn insert_bars(
                                 // A pasted bar holds its music: no longer
                                 // a repeat of the bar before it.
                                 simile: None,
-                                // What plugins keep on it goes with it.
+                                // What plugins keep on it, and its
+                                // track's colours, go with it.
                                 plugins: b.plugins.clone(),
+                                bar_color: b.bar_color,
+                                bar_fill: b.bar_fill,
                                 // A bar keeps its clef where the track
                                 // sounds in the same octave (Guitar Pro
                                 // holds the octave per track); else it
@@ -683,6 +686,8 @@ fn empty(clef: oxiguitar_model::Clef) -> Bar {
         voices: vec![Voice::default()],
         simile: None,
         plugins: Default::default(),
+        bar_color: None,
+        bar_fill: None,
     }
 }
 

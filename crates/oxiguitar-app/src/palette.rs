@@ -85,12 +85,6 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
         return Some(None);
     }
     Some(Some(match id {
-        "voice-1" => "Ctrl + 1",
-        "voice-2" => "Ctrl + 2",
-        "voice-3" => "Ctrl + 3",
-        "voice-4" => "Ctrl + 4",
-        "multivoice" => "Ctrl + M",
-        "design-mode" => return Some(None),
         "rest" => "R",
         "dotted" => "Shift + .",
         "double-dotted" => "Ctrl + .",
@@ -109,11 +103,10 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
         "accent" => ";",
         "heavy-accent" => ":",
         "staccato" => "!",
-        "hammer" => "H",
+        "legato" => "H",
         "left-hand-tapping" => "(",
         "legato-slide" => "S",
         "shift-slide" => "Alt + S",
-        "slide-out-down" => "Shift + S",
         "palm-mute" => "P",
         "let-ring" => "I",
         "natural-harmonic" => "Y",
@@ -122,14 +115,11 @@ pub(crate) fn working(id: &str) -> Option<Option<&'static str>> {
         "tremolo-picking" => "\"",
         "tapping" => "T",
         "slap" => "$",
-        "brush-down" => "Ctrl + D",
-        "brush-up" => "Ctrl + U",
-        "grace-before" => "G",
-        "grace-on" => "Ctrl + Alt + G",
-        "semitone-up" => "Alt + Shift + Up",
-        "semitone-down" => "Alt + Shift + Down",
-        "multiple-ties" => "Shift + L",
-        _ if command_of(id).is_some() || dialog_of(id).is_some() => return Some(None),
+        "brush" => "Ctrl + D, Ctrl + U",
+        "grace" => "G, Ctrl + Alt + G",
+        _ if command_of(id).is_some() || dialog_of(id).is_some() || family(id).is_some() => {
+            return Some(None);
+        }
         _ => return None,
     }))
 }
@@ -148,7 +138,7 @@ pub(crate) fn dialog_of(id: &str) -> Option<crate::editing::Dialog> {
         "tuplet" => Dialog::Tuplet,
         "nested-tuplet" => Dialog::NestedTuplet,
         "bend" => Dialog::Bend,
-        "chord" | "chords" => Dialog::Chord,
+        "chord" => Dialog::Chord,
         "text" => Dialog::Text,
         "lyrics" => Dialog::Lyrics,
         "whammy" => Dialog::Whammy,
@@ -156,15 +146,44 @@ pub(crate) fn dialog_of(id: &str) -> Option<crate::editing::Dialog> {
     })
 }
 
+/// The tools that stand for a family of marks (#387): one button puts the
+/// first, and the Note tab picks among them. Each names the palette ids
+/// of the family's members, which `command_of` knows.
+const FAMILIES: &[(&str, &[&str])] = &[
+    ("grace", &["grace-before", "grace-on"]),
+    ("arpeggio", &["arpeggio-up", "arpeggio-down"]),
+    ("brush", &["brush-down", "brush-up"]),
+    ("pick-scrape", &["pick-scrape-down", "pick-scrape-up"]),
+    (
+        "ornament",
+        &["turn", "inverted-turn", "upper-mordent", "lower-mordent"],
+    ),
+];
+
+/// The family a tool stands for.
+fn family(id: &str) -> Option<&'static [&'static str]> {
+    FAMILIES.iter().find(|(f, _)| *f == id).map(|(_, m)| *m)
+}
+
+/// The edit a click on tool `id` makes at the caret's beat `at`. A family's
+/// button takes off the member the beat has, else puts its first; every
+/// other tool does as [`command_of`] says.
+pub(crate) fn command_at(id: &str, at: &AtCaret) -> Option<Command> {
+    let Some(members) = family(id) else {
+        return command_of(id);
+    };
+    let on = members
+        .iter()
+        .find(|m| matches!(command_of(m), Some(Command::Effect(e)) if at.has(e)));
+    command_of(on.or(members.first())?)
+}
+
 /// Whether a working tool shows as on for the caret's beat `at`: the
-/// caret's voice, the beat's note value, dots, rest, the caret's note
-/// tied.
+/// beat's note value, dots, rest, the caret's note tied, a family's
+/// member.
 pub(crate) fn checked(id: &str, at: &AtCaret) -> bool {
-    if let Some(v) = voice_of(id) {
-        return at.voice == v && !at.multivoice;
-    }
-    if id == "multivoice" {
-        return at.multivoice;
+    if let Some(members) = family(id) {
+        return members.iter().any(|m| checked(m, at));
     }
     match command_of(id) {
         Some(Command::Value(v)) => at.value == Some(v),
@@ -185,12 +204,6 @@ pub(crate) fn checked(id: &str, at: &AtCaret) -> bool {
         Some(Command::Pedal) => at.pedal,
         _ => false,
     }
-}
-
-/// The voice a voice button picks, from 0.
-pub(crate) fn voice_of(id: &str) -> Option<usize> {
-    let n: usize = id.strip_prefix("voice-")?.parse().ok()?;
-    (1..=4).contains(&n).then(|| n - 1)
 }
 
 /// A tool's tooltip: its name and shortcut once it works, else its name
@@ -412,10 +425,7 @@ const MARCATO: Glyph = glyph("articMarcatoAbove", '\u{E4AC}');
 const STACCATO: Glyph = glyph("articStaccatoAbove", '\u{E4A2}');
 const PEDAL: Glyph = glyph("keyboardPedalPed", '\u{E650}');
 const GRACE_SLASH: Glyph = glyph("graceNoteSlashStemUp", '\u{E564}');
-const SHORT_TRILL: Glyph = glyph("ornamentShortTrill", '\u{E56C}');
-const MORDENT: Glyph = glyph("ornamentMordent", '\u{E56D}');
 const TURN: Glyph = glyph("ornamentTurn", '\u{E567}');
-const TURN_INVERTED: Glyph = glyph("ornamentTurnInverted", '\u{E568}');
 const TRILL: Glyph = glyph("ornamentTrill", '\u{E566}');
 
 // ---------------------------------------------------------------------------
@@ -423,19 +433,6 @@ const TRILL: Glyph = glyph("ornamentTrill", '\u{E566}');
 
 /// Guitar Pro 8's palette, top to bottom.
 pub(crate) const GROUPS: &[Group] = &[
-    Group {
-        title: "Voices and modes",
-        tools: &[
-            tool("voice-1", "Edit Voice 1", Face::Drawn(voice_1)),
-            tool("voice-2", "Edit Voice 2", Face::Drawn(voice_2)),
-            tool("voice-3", "Edit Voice 3", Face::Drawn(voice_3)),
-            tool("voice-4", "Edit Voice 4", Face::Drawn(voice_4)),
-            tool("multivoice", "Multivoice", Face::Drawn(multivoice)),
-            tool("design-mode", "Design Mode", Face::Drawn(design_mode)),
-            tool("lyrics", "Lyrics", Face::Drawn(lyrics)),
-            tool("chords", "Chords", Face::Drawn(chord_library)),
-        ],
-    },
     Group {
         title: "Bar",
         tools: &[
@@ -488,28 +485,12 @@ pub(crate) const GROUPS: &[Group] = &[
                 Face::Drawn(nested_tuplet),
             ),
             tool("tie", "Tie", Face::Drawn(tie)),
-            tool("multiple-ties", "Multiple Ties", Face::Drawn(multiple_ties)),
             tool("fermata", "Fermata", Face::Symbol(FERMATA)),
             tool("double-flat", "Double Flat", Face::Symbol(DOUBLE_FLAT)),
             tool("flat", "Flat", Face::Symbol(FLAT)),
             tool("natural", "Natural", Face::Symbol(NATURAL)),
             tool("sharp", "Sharp", Face::Symbol(SHARP)),
             tool("double-sharp", "Double Sharp", Face::Symbol(DOUBLE_SHARP)),
-            tool(
-                "change-accidental",
-                "Change Accidental",
-                Face::Drawn(change_accidental),
-            ),
-            tool(
-                "semitone-down",
-                "Lower by a Semitone",
-                Face::Drawn(semitone_down),
-            ),
-            tool(
-                "semitone-up",
-                "Raise by a Semitone",
-                Face::Drawn(semitone_up),
-            ),
             dynamic("ppp", "Pianississimo", PPP),
             dynamic("pp", "Pianissimo", PP),
             dynamic("p", "Piano", P),
@@ -534,7 +515,7 @@ pub(crate) const GROUPS: &[Group] = &[
             ),
             tool("staccato", "Staccato", Face::Drawn(staccato)),
             tool("legato", "Legato", Face::Drawn(legato)),
-            tool("let-ring", "Let Ring", Face::Text("L.R.")),
+            tool("let-ring", "Let Ring", Face::Drawn(let_ring)),
             tool("sustain-pedal", "Sustain Pedal", Face::Symbol(PEDAL)),
             tool("palm-mute", "Palm Mute", Face::Text("P.M.")),
             tool("dead", "Dead Note", Face::Symbol(NOTEHEAD_X)),
@@ -545,26 +526,13 @@ pub(crate) const GROUPS: &[Group] = &[
                 Face::Text("A.H."),
             ),
             tool("bend", "Bend", Face::Drawn(bend)),
-            tool(
-                "grace-before",
-                "Grace Note Before the Beat",
-                Face::Drawn(grace_before),
-            ),
-            tool("grace-on", "Grace Note On the Beat", Face::Drawn(grace_on)),
-            tool("hammer", "Hammer-on/Pull-off", Face::Text("H")),
+            tool("grace", "Grace Note", Face::Drawn(grace)),
             tool(
                 "tremolo-picking",
                 "Tremolo Picking",
                 Face::Drawn(tremolo_picking),
             ),
-            tool("upper-mordent", "Upper Mordent", Face::Symbol(SHORT_TRILL)),
-            tool("lower-mordent", "Lower Mordent", Face::Symbol(MORDENT)),
-            tool("turn", "Turn", Face::Symbol(TURN)),
-            tool(
-                "inverted-turn",
-                "Inverted Turn",
-                Face::Symbol(TURN_INVERTED),
-            ),
+            tool("ornament", "Ornament", Face::Symbol(TURN)),
             tool(
                 "left-hand-tapping",
                 "Left-Hand Tapping",
@@ -572,36 +540,10 @@ pub(crate) const GROUPS: &[Group] = &[
             ),
             tool("legato-slide", "Legato Slide", Face::Drawn(legato_slide)),
             tool("shift-slide", "Shift Slide", Face::Drawn(shift_slide)),
-            tool(
-                "slide-in-below",
-                "Slide In from Below",
-                Face::Drawn(slide_in_below),
-            ),
-            tool(
-                "slide-in-above",
-                "Slide In from Above",
-                Face::Drawn(slide_in_above),
-            ),
-            tool(
-                "slide-out-down",
-                "Slide Out Downwards",
-                Face::Drawn(slide_out_down),
-            ),
-            tool(
-                "slide-out-up",
-                "Slide Out Upwards",
-                Face::Drawn(slide_out_up),
-            ),
             tool("whammy", "Whammy Bar", Face::Drawn(whammy)),
             tool("trill", "Trill", Face::Symbol(TRILL)),
-            tool(
-                "arpeggio-down",
-                "Downward Arpeggio",
-                Face::Drawn(arpeggio_down),
-            ),
-            tool("arpeggio-up", "Upward Arpeggio", Face::Drawn(arpeggio_up)),
-            tool("brush-down", "Downward Brush", Face::Drawn(brush_down)),
-            tool("brush-up", "Upward Brush", Face::Drawn(brush_up)),
+            tool("arpeggio", "Arpeggio", Face::Drawn(arpeggio_up)),
+            tool("brush", "Brush", Face::Drawn(brush_down)),
             tool("rasgueado", "Rasgueado", Face::Text("rasg.")),
             tool(
                 "left-hand-fingering",
@@ -614,16 +556,7 @@ pub(crate) const GROUPS: &[Group] = &[
             tool("pop", "Pop", Face::Text("P")),
             tool("finger-golpe", "Finger Golpe", Face::Drawn(finger_golpe)),
             tool("thumb-golpe", "Thumb Golpe", Face::Drawn(thumb_golpe)),
-            tool(
-                "pick-scrape-up",
-                "Upward Pick Scrape",
-                Face::Drawn(pick_scrape_up),
-            ),
-            tool(
-                "pick-scrape-down",
-                "Downward Pick Scrape",
-                Face::Drawn(pick_scrape_down),
-            ),
+            tool("pick-scrape", "Pick Scrape", Face::Drawn(pick_scrape_down)),
             tool("dead-slap", "Dead Slap", Face::Drawn(dead_slap)),
         ],
     },
@@ -634,14 +567,7 @@ pub(crate) const GROUPS: &[Group] = &[
             tool("slash", "Slash", Face::Drawn(slash)),
             tool("barre", "Extended Barre", Face::Drawn(barre)),
             tool("text", "Text", Face::Text("Aa")),
-            tool("beams-auto", "Automatic Beaming", Face::Drawn(beams_auto)),
-            tool("beams-force", "Force Beaming", Face::Drawn(beams_force)),
-            tool("beams-break", "Break Beaming", Face::Drawn(beams_break)),
-            tool(
-                "beams-break-secondary",
-                "Break Secondary Beaming",
-                Face::Drawn(beams_break_secondary),
-            ),
+            tool("lyrics", "Lyrics", Face::Drawn(lyrics)),
             tool("tuplet-groups", "Force Groups", Face::Drawn(force_groups)),
         ],
     },
@@ -742,55 +668,6 @@ fn sym_centred(p: &mut Pen<'_>, g: Glyph, x: f32, y: f32) {
 
 // Voices and modes.
 
-fn voice(p: &mut Pen<'_>, n: &str) {
-    let side = 2.6 * S;
-    p.frame(0.0, 0.0, side, side, LINE);
-    label(p, n, side / 2.0, side / 2.0, LABEL);
-}
-
-fn voice_1(p: &mut Pen<'_>) {
-    voice(p, "1");
-}
-fn voice_2(p: &mut Pen<'_>) {
-    voice(p, "2");
-}
-fn voice_3(p: &mut Pen<'_>) {
-    voice(p, "3");
-}
-fn voice_4(p: &mut Pen<'_>) {
-    voice(p, "4");
-}
-
-fn multivoice(p: &mut Pen<'_>) {
-    let (side, step) = (1.15 * S, 1.45 * S);
-    p.rect(0.0, 0.0, side, side);
-    p.frame(step, 0.0, side, side, LINE * 0.8);
-    p.frame(0.0, step, side, side, LINE * 0.8);
-    p.rect(step, step, side, side);
-}
-
-fn design_mode(p: &mut Pen<'_>) {
-    // A pencil, its tip at the bottom left.
-    let r = std::f32::consts::FRAC_1_SQRT_2;
-    let (ux, uy) = (r, -r);
-    let half = 0.5 * S;
-    let (nx, ny) = (r * half, r * half);
-    let tip = (0.0, 4.2 * S);
-    let at = |d: f32| (tip.0 + ux * d, tip.1 + uy * d);
-    let (c1, c2) = (at(1.3 * S), at(4.8 * S));
-    let body = oxiguitar_display::Path::new()
-        .move_to(tip.0, tip.1)
-        .line_to(c1.0 + nx, c1.1 + ny)
-        .line_to(c2.0 + nx, c2.1 + ny)
-        .line_to(c2.0 - nx, c2.1 - ny)
-        .line_to(c1.0 - nx, c1.1 - ny)
-        .close();
-    p.stroke(body, LINE);
-    p.line(c1.0 + nx, c1.1 + ny, c1.0 - nx, c1.1 - ny, LINE);
-    let lead = at(0.45 * S);
-    p.circle(lead.0, lead.1, 0.25 * S, 0.0);
-}
-
 fn lyrics(p: &mut Pen<'_>) {
     note_up(p, 0.0, 0.0, 2.8 * S);
     p.text_centred("la", HEAD_W / 2.0, 2.2 * S, 1.6 * S);
@@ -815,16 +692,6 @@ fn diagram(p: &mut Pen<'_>, x: f32, y: f32) {
 }
 
 fn chord(p: &mut Pen<'_>) {
-    diagram(p, 0.0, 0.0);
-}
-
-fn chord_library(p: &mut Pen<'_>) {
-    // A second diagram behind the first: its top and right edges.
-    let (w, h, d) = (2.5 * S, 3.0 * S, 0.7 * S);
-    p.polyline(
-        &[(d, -0.3 * S - d), (w + d, -0.3 * S - d), (w + d, h - d)],
-        LINE * 0.7,
-    );
     diagram(p, 0.0, 0.0);
 }
 
@@ -901,31 +768,6 @@ fn tie(p: &mut Pen<'_>) {
     p.arc((0.6 * S, 0.75 * S), (gap + 0.6 * S, 0.75 * S), 0.6 * S);
 }
 
-fn multiple_ties(p: &mut Pen<'_>) {
-    let gap = 2.8 * S;
-    for x in [0.0, gap] {
-        head(p, x, 0.0);
-        head(p, x, -S);
-    }
-    p.arc((0.6 * S, 0.75 * S), (gap + 0.6 * S, 0.75 * S), 0.6 * S);
-    p.arc((0.6 * S, -1.75 * S), (gap + 0.6 * S, -1.75 * S), -0.6 * S);
-}
-
-fn change_accidental(p: &mut Pen<'_>) {
-    p.sym(SHARP, 0.0, -0.7 * S);
-    p.sym(FLAT, 1.35 * S, 1.2 * S);
-}
-
-fn semitone_down(p: &mut Pen<'_>) {
-    p.sym(FLAT, 0.0, 0.0);
-    arrow(p, 1.7 * S, -1.6 * S, 1.7 * S, 1.2 * S);
-}
-
-fn semitone_up(p: &mut Pen<'_>) {
-    p.sym(SHARP, 0.0, 0.0);
-    arrow(p, 1.8 * S, 1.4 * S, 1.8 * S, -1.6 * S);
-}
-
 /// A hairpin from `x0` to `x1`, open at `open_x`.
 fn hairpin(p: &mut Pen<'_>, closed: f32, open: f32, y: f32, half: f32) {
     p.line(closed, y, open, y - half, 0.16 * S);
@@ -989,24 +831,18 @@ fn bend(p: &mut Pen<'_>) {
 
 /// A slashed grace note, a barline and a quarter note; `before` puts the
 /// grace note before the barline.
-fn grace(p: &mut Pen<'_>, before: bool) {
-    let small = 0.6;
-    let (grace_x, bar_x) = if before {
-        (0.0, 1.5 * S)
-    } else {
-        (0.7 * S, 0.0)
-    };
-    p.sym_scaled(GRACE_SLASH, grace_x, 0.5 * S, small);
-    p.line(bar_x, -3.2 * S, bar_x, 1.2 * S, 0.16 * S);
-    p.sym(NOTE_QUARTER, 2.2 * S, 0.0);
+/// A grace note: the crossed eighth note it is engraved as (#387).
+fn grace(p: &mut Pen<'_>) {
+    p.sym(GRACE_SLASH, 0.0, 0.0);
 }
 
-fn grace_before(p: &mut Pen<'_>) {
-    grace(p, true);
-}
-
-fn grace_on(p: &mut Pen<'_>) {
-    grace(p, false);
+/// Let ring: a dashed arrow forward (#387).
+fn let_ring(p: &mut Pen<'_>) {
+    for i in 0..3 {
+        let x = 1.1 * S * i as f32;
+        p.line(x, 0.0, x + 0.6 * S, 0.0, LINE);
+    }
+    p.arrowhead(4.0 * S, 0.0, 1.0, 0.0, 1.1 * S);
 }
 
 fn tremolo_picking(p: &mut Pen<'_>) {
@@ -1049,32 +885,6 @@ fn shift_slide(p: &mut Pen<'_>) {
     slide(p, false);
 }
 
-fn slide_in_below(p: &mut Pen<'_>) {
-    p.line(-1.8 * S, 1.3 * S, -0.3 * S, 0.15 * S, LINE);
-    head(p, 0.0, 0.0);
-}
-
-fn slide_in_above(p: &mut Pen<'_>) {
-    p.line(-1.8 * S, -1.3 * S, -0.3 * S, -0.15 * S, LINE);
-    head(p, 0.0, 0.0);
-}
-
-fn slide_out_down(p: &mut Pen<'_>) {
-    head(p, 0.0, 0.0);
-    p.line(HEAD_W + 0.3 * S, 0.15 * S, HEAD_W + 1.8 * S, 1.3 * S, LINE);
-}
-
-fn slide_out_up(p: &mut Pen<'_>) {
-    head(p, 0.0, 0.0);
-    p.line(
-        HEAD_W + 0.3 * S,
-        -0.15 * S,
-        HEAD_W + 1.8 * S,
-        -1.3 * S,
-        LINE,
-    );
-}
-
 fn whammy(p: &mut Pen<'_>) {
     p.polyline(
         &[
@@ -1088,11 +898,6 @@ fn whammy(p: &mut Pen<'_>) {
     );
 }
 
-fn arpeggio_down(p: &mut Pen<'_>) {
-    p.wave_down(0.0, -2.4 * S, 1.6 * S, 3, 0.4 * S, 0.18 * S);
-    p.arrowhead(0.0, 2.8 * S, 0.0, 1.0, 1.1 * S);
-}
-
 fn arpeggio_up(p: &mut Pen<'_>) {
     p.wave_down(0.0, -1.6 * S, 2.4 * S, 3, 0.4 * S, 0.18 * S);
     p.arrowhead(0.0, -2.8 * S, 0.0, -1.0, 1.1 * S);
@@ -1100,10 +905,6 @@ fn arpeggio_up(p: &mut Pen<'_>) {
 
 fn brush_down(p: &mut Pen<'_>) {
     arrow(p, 0.0, -2.4 * S, 0.0, 2.6 * S);
-}
-
-fn brush_up(p: &mut Pen<'_>) {
-    arrow(p, 0.0, 2.4 * S, 0.0, -2.6 * S);
 }
 
 /// A notehead with a fingering above it.
@@ -1155,10 +956,6 @@ fn scrape(p: &mut Pen<'_>, up: bool) {
     p.arrowhead(x1 + ux * 1.1 * S, rise + uy * 1.1 * S, ux, uy, 1.0 * S);
 }
 
-fn pick_scrape_up(p: &mut Pen<'_>) {
-    scrape(p, true);
-}
-
 fn pick_scrape_down(p: &mut Pen<'_>) {
     scrape(p, false);
 }
@@ -1200,28 +997,6 @@ fn barre(p: &mut Pen<'_>) {
     p.line(end, y - LINE / 2.0, end, y + 0.8 * S, LINE);
 }
 
-fn beams_auto(p: &mut Pen<'_>) {
-    beamed(p, 2, 0.0, 1.5 * S, 1);
-    beamed(p, 2, 3.3 * S, 1.5 * S, 1);
-}
-
-fn beams_force(p: &mut Pen<'_>) {
-    beamed(p, 4, 0.0, 1.5 * S, 1);
-}
-
-fn beams_break(p: &mut Pen<'_>) {
-    p.sym(NOTE_8TH, 0.0, 0.0);
-    p.sym(NOTE_8TH, 2.0 * S, 0.0);
-}
-
-fn beams_break_secondary(p: &mut Pen<'_>) {
-    let gap = 1.4 * S;
-    beamed(p, 4, 0.0, gap, 1);
-    let y = -2.25 * S;
-    beam(p, stem_x(0.0), stem_x(gap), y);
-    beam(p, stem_x(2.0 * gap), stem_x(3.0 * gap), y);
-}
-
 fn force_groups(p: &mut Pen<'_>) {
     let gap = 1.1 * S;
     beamed(p, 6, 0.0, gap, 1);
@@ -1245,22 +1020,18 @@ pub(crate) fn speaker(p: &mut Pen<'_>, x: f32, y: f32, k: f32) {
 #[cfg(test)]
 mod tests {
 
-    /// A palette button engraves something, opens a dialog or switches a
-    /// mode (#353, Mateus: "In order to have an icon in the palette,
-    /// clicking the icon must either open a dialog or engrave something in
-    /// the canvas"); none only shows a tab of the Inspector.
+    /// A palette button engraves something or opens a dialog (#353,
+    /// Mateus: "In order to have an icon in the palette, clicking the icon
+    /// must either open a dialog or engrave something in the canvas"); none
+    /// only shows a tab of the Inspector. The modes and voices left it
+    /// (#387).
     #[test]
-    fn every_tool_engraves_opens_a_dialog_or_switches_a_mode() {
-        let modes = ["multivoice", "design-mode"];
+    fn every_tool_engraves_or_opens_a_dialog() {
+        let at = AtCaret::default();
         let idle: Vec<&str> = GROUPS
             .iter()
             .flat_map(|g| g.tools)
-            .filter(|t| {
-                command_of(t.id).is_none()
-                    && voice_of(t.id).is_none()
-                    && !modes.contains(&t.id)
-                    && dialog_of(t.id).is_none()
-            })
+            .filter(|t| command_at(t.id, &at).is_none() && dialog_of(t.id).is_none())
             .map(|t| t.id)
             .collect();
         assert!(idle.is_empty(), "{idle:?}");
@@ -1293,27 +1064,17 @@ mod tests {
             plugin_tool("count", "practice", None, "1 2"),
         ]);
         let titles: Vec<&str> = shown.iter().map(|g| g.title.as_str()).collect();
-        assert_eq!(
-            titles,
-            [
-                "Voices and modes",
-                "Bar",
-                "Note",
-                "Effects",
-                "Notation",
-                "Practice"
-            ]
-        );
+        assert_eq!(titles, ["Bar", "Note", "Effects", "Notation", "Practice"]);
         // After the core's own tools of the group.
-        let effects = &shown[3].tools;
-        assert_eq!(effects.len(), GROUPS[3].tools.len() + 1);
+        let effects = &shown[2].tools;
+        assert_eq!(effects.len(), GROUPS[2].tools.len() + 1);
         let last = effects.last().unwrap();
         assert_eq!(last.id, "plugin:me.pedal:open");
         assert_eq!(plugin_tool_of(&last.id), Some(("me.pedal", "open")));
         assert_eq!(plugin_tool_of("bend"), None);
         assert!(matches!(last.face, Face::Symbol(g) if g.cp == '\u{E5E7}'));
-        assert!(matches!(shown[5].tools[0].face, Face::Text("A-B")));
-        assert_eq!(shown[5].tools.len(), 2);
+        assert!(matches!(shown[4].tools[0].face, Face::Text("A-B")));
+        assert_eq!(shown[4].tools.len(), 2);
         // A plugin's tool works with a score open and has no shortcut.
         assert_eq!(working(&last.id), Some(None));
         assert_eq!(tool_tip(&last.id, &last.name), "Tool open");
@@ -1324,31 +1085,30 @@ mod tests {
     #[test]
     fn guitar_pro_8s_groups_and_counts() {
         let titles: Vec<&str> = GROUPS.iter().map(|g| g.title).collect();
-        assert_eq!(
-            titles,
-            ["Voices and modes", "Bar", "Note", "Effects", "Notation"]
-        );
+        assert_eq!(titles, ["Bar", "Note", "Effects", "Notation"]);
         // As many tools as the GP8 guide lists for each group, less the
         // automation group, Timer, both stem-direction tools, the four
         // that only showed the Bar tab (#353), the pick strokes and
         // right-hand fingering, which the picking plugin puts there (#364),
-        // the four vibratos (the vibrato plugin's, #379) and the fade in,
-        // fade out and volume swell (the volume plugin's, #388).
+        // and the clean-up of #387: no voices and modes group (Lyrics went
+        // to Notation), no semitone steps, Multiple Ties, Change Accidental,
+        // Hammer-on/Pull-off (Legato is it), slides in and out or beaming
+        // tools, and one tool each for grace notes, arpeggios, brushes, pick
+        // scrapes and ornaments; and the four vibratos (the vibrato
+        // plugin's, #379) and the fade in, fade out and volume swell (the
+        // volume plugin's, #388).
         let counts: Vec<usize> = GROUPS.iter().map(|g| g.tools.len()).collect();
-        assert_eq!(counts, [8, 10, 34, 44, 9]);
+        assert_eq!(counts, [10, 30, 32, 6]);
         let mut ids: Vec<&str> = tools().map(|(_, t)| t.id).collect();
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), tools().count(), "tool ids are unique");
-        assert_eq!(
-            tool_tip("voice-2", "Edit Voice 2"),
-            "Edit Voice 2 (Ctrl + 2)"
-        );
+        assert_eq!(tool_tip("legato", "Legato"), "Legato (H)");
         assert_eq!(tool_tip("rest", "Rest"), "Rest (R)");
         assert_eq!(tool_tip("half", "Half Note"), "Half Note");
         assert_eq!(tool_tip("bend", "Bend"), "Bend (B)");
         let slides = tools().filter(|(_, t)| matches(t.name, "slide")).count();
-        assert_eq!(slides, 6);
+        assert_eq!(slides, 2);
         assert!(matches("Natural Harmonic", "nat harm"));
         assert!(!matches("Natural Harmonic", "pinch"));
         assert_eq!(tool_tip("chord", "Chord"), "Chord (A)");
@@ -1377,8 +1137,6 @@ mod tests {
             ..AtCaret::default()
         };
         for (id, on) in [
-            ("voice-2", true),
-            ("voice-1", false),
             ("eighth", true),
             ("quarter", false),
             ("dotted", true),
@@ -1392,15 +1150,8 @@ mod tests {
         ] {
             assert_eq!(checked(id, &at), on, "{id}");
         }
-        assert_eq!(voice_of("voice-4"), Some(3));
-        assert_eq!(voice_of("voice-5"), None);
-        assert_eq!(voice_of("multivoice"), None);
         // Every working tool is in the palette.
         for id in [
-            "voice-1",
-            "voice-2",
-            "voice-3",
-            "voice-4",
             "whole",
             "half",
             "quarter",
@@ -1424,6 +1175,45 @@ mod tests {
         }
         assert_eq!(tool_tip("triplet", "Triplet"), "Triplet (/)");
         assert_eq!(dialog_of("tuplet"), Some(crate::editing::Dialog::Tuplet));
+    }
+
+    /// One tool for each family of marks (#387): lit when the beat has any
+    /// of them; a click takes that one off, else puts the first.
+    #[test]
+    fn a_familys_tool_stands_for_every_member() {
+        use oxiguitar_model::{GraceKind, Ornament, StrokeDirection};
+        let effect = |e: Effect| Some(Command::Effect(e));
+        let none = AtCaret::default();
+        assert!(!checked("grace", &none));
+        assert_eq!(
+            command_at("grace", &none),
+            effect(Effect::Grace(GraceKind::BeforeBeat))
+        );
+        assert_eq!(
+            command_at("arpeggio", &none),
+            effect(Effect::Arpeggio(StrokeDirection::Up))
+        );
+        assert_eq!(
+            command_at("brush", &none),
+            effect(Effect::Brush(StrokeDirection::Down))
+        );
+        let bit = crate::editing::EFFECTS
+            .iter()
+            .position(|e| *e == Effect::Ornament(Ornament::LowerMordent))
+            .unwrap();
+        let at = AtCaret {
+            effects: 1 << bit,
+            ..AtCaret::default()
+        };
+        assert!(checked("ornament", &at));
+        assert_eq!(
+            command_at("ornament", &at),
+            effect(Effect::Ornament(Ornament::LowerMordent)),
+            "the one it has, to take it off"
+        );
+        assert_eq!(command_at("ff", &at), command_of("ff"));
+        // Legato puts hammer-ons and pull-offs (#387).
+        assert_eq!(command_of("legato"), effect(Effect::HammerPull));
     }
 
     #[test]

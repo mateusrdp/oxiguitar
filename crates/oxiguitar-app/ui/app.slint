@@ -12,8 +12,9 @@
 
 import { Slider, ScrollView, Palette, ComboBox, Button, CheckBox, SpinBox, LineEdit, TextEdit } from "std-widgets.slint";
 import { PluginSection } from "plugin_section.slint";
+import { ColourPicker } from "colour_picker.slint";
 export { PluginLinks } from "plugin_section.slint";
-import { BendDialog, ChordDialog, ExportDialog, ExportProgress, BarsDialog, GridPoint, TextDialog, TupletDialog, TransposeDialog, SettingsDialog, PageTextRow, ColourSwatches, FitDialog, HarmonizeDialog, MergeDialog } from "bar_dialog.slint";
+import { BendDialog, ChordDialog, ExportDialog, ExportProgress, BarsDialog, GridPoint, TextDialog, TupletDialog, TransposeDialog, SettingsDialog, PageTextRow, FitDialog, HarmonizeDialog, MergeDialog } from "bar_dialog.slint";
 // The plugin manager's own window (Tools → Plugins).
 export { PluginManagerWindow, ManagerRow } from "plugin_manager.slint";
 import "../../../assets/fonts/noto-sans/NotoSans-Regular.ttf";
@@ -683,6 +684,10 @@ export struct InspectorVoice {
     // 0 full, 1 short, 2 too long, 3 nothing to compare.
     fill: int,
     current: bool,
+    // Which voice, from 0.
+    voice: int,
+    // An empty voice the caret isn't in: a small box with its number.
+    compact: bool,
 }
 
 // One row of the Bar and Note tabs (effect_form.rs).
@@ -698,8 +703,7 @@ export struct InspectorField {
     // 0 heading, 1 tickbox, 2 drop-down, 3 number, 4 button, 5 text,
     // 6 a row of numbered tickboxes (`value` holds one bit for each),
     // 7 a line of small text (red when `value` is 1),
-    // 8 a row of colour swatches (`value` holds the selected index),
-    //    with `global` true when the checkbox is checked,
+    // 8 a colour on a colour wheel (`value` holds 0xRRGGBB, -1 for none),
     // 9 a drop-down whose list narrows as one types (#381).
     kind: int,
     value: int,
@@ -707,7 +711,6 @@ export struct InspectorField {
     min: int,
     max: int,
     text: string,
-    global: bool,
     // What a tickbox reads in place of its label, words and symbols ("Da",
     // a segno, "al", a coda); empty for the label (#353).
     parts: [FieldPart],
@@ -832,7 +835,6 @@ component FieldRows inherits VerticalLayout {
     in property <[InspectorField]> fields;
     callback changed(string, int);
     callback edited(string, string);
-    callback global-changed(string, bool);
     // A heading was clicked: its section folds or unfolds (#389).
     callback folded(string);
     spacing: 6px;
@@ -991,15 +993,12 @@ component FieldRows inherits VerticalLayout {
         }
         if f.kind == 8 : HorizontalLayout {
             spacing: 6px;
-            // Colour swatches: Auto + 7 vibrant colours.
-            ColourSwatches {
-                picked: f.value;
-                clicked(i) => { root.changed(f.id, i); }
-            }
-            CheckBox {
-                text: "Global";
-                checked <=> f.global;
-                toggled => { root.global-changed(f.id, self.checked); }
+            Text { text: f.label; font-size: 12px; vertical-alignment: center; width: 40%; wrap: word-wrap; }
+            ColourPicker {
+                horizontal-stretch: 1;
+                value: f.value;
+                accessible-name: f.label;
+                picked(v) => { root.changed(f.id, v); }
             }
         }
     }
@@ -1111,6 +1110,7 @@ component BarInfo inherits HorizontalLayout {
     in property <string> heading;
     in property <string> caret;
     in property <[InspectorVoice]> voices;
+    callback voice-picked(int);
     spacing: 6px;
     alignment: start;
     VerticalLayout {
@@ -1142,18 +1142,33 @@ component BarInfo inherits HorizontalLayout {
             }
         }
     }
+    // Each voice's box picks it (#387): the voices left the palette.
     for v in root.voices : VerticalLayout {
         alignment: center;
         Rectangle {
-            width: 120px;
+            width: v.compact ? 26px : 120px;
             height: 34px;
             border-radius: 4px;
             background: v.fill == 0 ? Look.accent.transparentize(0.7)
                 : v.fill == 1 || v.fill == 2 ? Look.error.transparentize(0.7)
-                : Palette.foreground.transparentize(0.92);
+                : Palette.foreground.transparentize(pick.has-hover ? 0.85 : 0.92);
             border-width: v.current ? 1px : 0px;
             border-color: Palette.foreground.transparentize(0.3);
-            VerticalLayout {
+            accessible-role: button;
+            accessible-label: v.name;
+            accessible-action-default => { root.voice-picked(v.voice); }
+            pick := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.voice-picked(v.voice); }
+            }
+            if v.compact : Text {
+                text: v.voice + 1;
+                font-size: 11px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: Palette.foreground.transparentize(0.4);
+            }
+            if !v.compact : VerticalLayout {
                 padding-left: 6px;
                 padding-right: 6px;
                 alignment: center;
@@ -1165,7 +1180,7 @@ component BarInfo inherits HorizontalLayout {
                 Text { text: v.state; font-size: 10px; overflow: elide; color: Palette.foreground.transparentize(0.25); }
             }
             Tooltip {
-                text: @markdown("\{v.name}: \{v.count}, \{v.state}");
+                text: v.compact ? @markdown("\{v.name}: empty; click to edit it") : @markdown("\{v.name}: \{v.count}, \{v.state}");
             }
         }
     }
@@ -1177,7 +1192,6 @@ component BarTab inherits Rectangle {
     in property <[InspectorField]> fields;
     callback changed(string, int);
     callback edited(string, string);
-    callback global-changed(string, bool);
     callback folded(string);
     // As wide as the panel, or wider when something in it can't be
     // narrower (a plugin's label never wraps): then it scrolls sideways.
@@ -1198,7 +1212,6 @@ component BarTab inherits Rectangle {
                 fields: root.fields;
                 changed(id, v) => { root.changed(id, v); }
                 edited(id, t) => { root.edited(id, t); }
-                global-changed(id, g) => { root.global-changed(id, g); }
                 folded(id) => { root.folded(id); }
             }
         }
@@ -1609,6 +1622,8 @@ export component AppWindow inherits Window {
     // Design Mode (docs/design/palette.md): systems show their bar counts
     // and the page menu sets them.
     in-out property <bool> design-mode: false;
+    // Editing every voice at once: the Edit menu's tick (#387).
+    in-out property <bool> multivoice: false;
     // The window's own colours (Mateus, 27 Oct 2026): until the user picks
     // View → Dark Interface, they follow the desktop's light or dark
     // setting, and are light when the desktop says nothing; main.rs
@@ -1629,6 +1644,8 @@ export component AppWindow inherits Window {
     // tablature each (#380).
     in-out property <bool> time-symbols-staff: false;
     in-out property <bool> time-symbols-tab: false;
+    // Settings → Viewer → Distinguish hammer-ons and pull-offs (#387).
+    in-out property <bool> hp-letters: false;
     in property <image> time-common-icon;
     in property <image> time-cut-icon;
     in-out property <bool> play-engraved-beat: true;
@@ -1671,6 +1688,8 @@ export component AppWindow inherits Window {
     in property <[PaletteGroupRow]> palette-groups;
     callback palette-group-clicked(int);
     callback palette-tool-clicked(string);
+    // A voice's box in the Player row was clicked: edit that voice (#387).
+    callback voice-picked(int);
 
     // The player (top area; player.rs). Off while nothing can play the
     // score; `player-why` follows the controls' names in their tooltips.
@@ -1939,7 +1958,6 @@ export component AppWindow inherits Window {
     in property <[InspectorField]> note-fields;
     callback bar-changed(string, int);
     callback bar-edited(string, string);
-    callback bar-global-changed(string, bool);
     // The Song tab: the score's information (M3 slice 6).
     in property <[SongField]> song-fields;
     callback song-edited(string, string);
@@ -2038,6 +2056,12 @@ export component AppWindow inherits Window {
             MenuItem { title: "Copy (Ctrl + C)"; enabled: root.has-score; activated => { root.edit-command("copy"); } }
             MenuItem { title: "Paste (Ctrl + V)"; enabled: root.has-score; activated => { root.edit-command("paste"); } }
             MenuSeparator { }
+            // Off the palette (and Design Mode out of View) since #387; the
+            // tick follows the window's state, which the menu turns before
+            // it calls.
+            MenuItem { title: "Multivoice (Ctrl + M)"; enabled: root.has-score; checkable: true; checked <=> root.multivoice; activated => { root.edit-command("multivoice"); } }
+            MenuItem { title: "Design Mode"; enabled: root.has-score; checkable: true; checked <=> root.design-mode; activated => { root.settings-changed(); } }
+            MenuSeparator { }
             // The palette has Chord, Text, Lyrics and Custom N-tuplet, so the
             // menu doesn't (#339); their keys work as before. Beat, Bar and
             // Track each have a submenu of their own. The keys are taken on
@@ -2109,7 +2133,6 @@ export component AppWindow inherits Window {
                 MenuItem { title: "Parchment"; checkable: true; checked <=> root.layout-3; activated => { root.pick-layout(3); root.settings-changed(); } }
             }
             MenuItem { title: "Dynamics"; checkable: true; checked <=> root.dynamics; activated => { root.settings-changed(); } }
-            MenuItem { title: "Design Mode"; checkable: true; checked <=> root.design-mode; activated => { root.settings-changed(); } }
             MenuItem { title: "Next Bar That Doesn't Add Up…"; enabled: root.bad-bars; shortcut: @keys(F4); activated => { root.next-bad-bar(); } }
             MenuSeparator { }
             MenuItem { title: "Toolbar"; checkable: true; checked <=> root.toolbar-shown; }
@@ -2451,6 +2474,7 @@ export component AppWindow inherits Window {
                         heading: root.bar-info-heading;
                         caret: root.bar-info-caret;
                         voices: root.bar-info-voices;
+                        voice-picked(v) => { root.voice-picked(v); }
                     }
                 }
                 // The area's Rectangle isn't a layout: without a size, the
@@ -2799,7 +2823,6 @@ export component AppWindow inherits Window {
                             fields: root.bar-fields;
                             changed(id, v) => { root.bar-changed(id, v); }
                             edited(id, t) => { root.bar-edited(id, t); }
-                            global-changed(id, g) => { root.bar-global-changed(id, g); }
                             folded(id) => { root.inspector-folded(id); }
                         }
                         if root.right-area.active-id == "note" && root.has-score : NoteTab {
@@ -3220,6 +3243,7 @@ export component AppWindow inherits Window {
         bar-numbers <=> root.bar-numbers;
         time-symbols-staff <=> root.time-symbols-staff;
         time-symbols-tab <=> root.time-symbols-tab;
+        hp-letters <=> root.hp-letters;
         time-common-icon: root.time-common-icon;
         time-cut-icon: root.time-cut-icon;
         play-engraved-beat <=> root.play-engraved-beat;
