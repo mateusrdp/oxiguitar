@@ -4,6 +4,32 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-06
+
+### Added
+
+- **Settings > Viewer > Show bar numbers** (#378): **All**, **First of row** (as before, the default) or **None**. Saved in settings.json; PDFs follow it too.
+- **Inspector sections fold** (#389). A click on a heading of the Track, Bar or Note tab, or on a plugin's section in the Track tab, folds it away or brings it back, as the palette's groups do. Which sections are folded is kept in settings.json.
+- **Footer messages show when they came, and a button clears them** (#377). Every message starts with the local time it arrived (14:05:09), stamped by OxiGuitar for every sender, plugins included, so a stale instruction is easy to tell from a new one. The Clear button at the end of the footer's line, or beside the chevron when it is expanded, forgets them all.
+- **The Track tab's Instrument list narrows as you type** (#381): click it, type "guitar", and only the guitars are left; Enter picks the first.
+- **Time signatures by name, and C and cut C** (#380). The Bar tab's Time heading names the time signature as music theory does (Time - Common Time, Alla Breve, Simple Triple, Compound Duple, Quintuple). **Settings > Viewer > Show 4/4 as [common time] and 2/2 as [cut time] on Score / Tab** draws 4/4 and 2/2 as their symbols on the page and in PDFs, ticked for the score and the tablature on their own (C on one, 4/4 on the other) and kept in settings.json.
+
+- **Bar fills and a colour wheel** (#382, #383). The Bar tab has a **Colours** section: **Line** colours the bar's lines and notes as before, and **Fill** tints the bar behind them, as lightly as a selection. Both open a colour wheel (hue around it, strength out from the centre, a brightness slider and Auto) in place of the seven fixed colours. **All tracks** puts a colour on every track; without it, on the caret's track only. Fills are saved in the `.oxg` file beside the score, as line colours are.
+
+### Changed
+
+- **The `.deb` and `.rpm` suggest the picking plugin instead of recommending it**: apt and dnf no longer install `oxiguitar-picking` with OxiGuitar. It is suggested beside `oxiguitar-vibrato` and `oxiguitar-volume`; the Guitar Pro, MIDI, ALSA and PipeWire plugins are still recommended.
+- **The palette is cleaner** (#387). One tool each for grace notes, arpeggios, brushes, pick scrapes and ornaments, with the Note tab picking which (it gained Arpeggio, Pick scrape and Beaming rows). Legato is the hammer-on and pull-off: one arc over a run of legato notes, or, with View > Settings > Viewer > Distinguish hammer-ons and pull-offs, one arc each way with its H or P. The voices are picked by their boxes in the Player row, Multivoice and Design Mode are ticks in the Edit menu, and Lyrics is under Notation. Gone from the palette, keys kept: Lower and Raise by a Semitone, Multiple Ties, Change Accidental, the slides in and out, Hammer-on/Pull-off, the second Chords button and the four beaming tools. Let Ring has a dashed arrow for its icon.
+
+- **Vibrato and fades leave the palette for their plugins** (#379, #388). The four vibrato tools and Fade-in, Fade-out and Volume Swell are gone from the palette and from the `palette` automation tool: the vibrato plugin's Vibrato and Wide Vibrato and the volume plugin's Fade In, Fade Out and Volume Swell take their place. Files, the page, playback without the plugins, the keys (V, Ctrl + Alt + W, <) and the Note tab still handle every kind. The `.deb` and `.rpm` suggest `oxiguitar-vibrato` and `oxiguitar-volume`.
+- **Alt + Up and Down skip strings the beat already uses** (#386). A note moves to the nearest string in that direction that is free and can play its pitch, so two melodic lines can cross. It used to stop at a used neighbour.
+- **The bar's number, time signature and the caret's position share one box** in the Player row (#390), drawn like the Speed field and lined up with the voices' boxes.
+
+### Fixed
+
+- **A new trill alternates with the next note of the key** (#385), as a trill does, rather than the next fret up: from the Trill tool, its key (N) and the Note tab. E in C trills with F, in G with F sharp; at the last fret it goes to the note below. Trills already written keep their notes. The trill's own playback was right (each alternation sounds at the written speed); with a semitone it sounded out of tune.
+- **A track's own bar colour no longer takes the track's colours off its other bars** (#382). Colouring one bar for the caret's track only used to clear every other bar of that track. A track's colours also undo, move with their bars when bars are inserted or deleted, and show together with the colours for every track (the track's own wins); before, the page showed one kind or the other, whichever was set last. The colours for every track are read back from the `.oxg` file too: they were saved but not read.
+
 ## [0.27.1] - 2026-12-02
 
 ### Fixed

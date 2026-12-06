@@ -812,7 +812,7 @@ fn rebar_passage(score: &Score, k0: usize, k1: usize) -> Option<Rebarred> {
         }
         let mut out = Vec::with_capacity(count);
         for &(s, e) in &bounds {
-            let clef = bars.get(old_at(s))?.clef;
+            let starts = bars.get(old_at(s))?;
             let mut vs = Vec::with_capacity(voices);
             for evs in &per_voice {
                 vs.push(new_voice(evs, s, e, total)?);
@@ -821,11 +821,14 @@ fn rebar_passage(score: &Score, k0: usize, k1: usize) -> Option<Rebarred> {
                 vs.pop();
             }
             out.push(Bar {
-                clef,
+                clef: starts.clef,
                 voices: vs,
                 simile: None,
                 // New bar lines: no bar is the one plugins kept data on.
                 plugins: Default::default(),
+                // The colours of the bar the new one starts in.
+                bar_color: starts.bar_color,
+                bar_fill: starts.bar_fill,
             });
         }
         staves.push(out);

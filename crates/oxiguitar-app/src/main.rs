@@ -50,6 +50,7 @@ mod editing;
 mod effect_form;
 mod engraving;
 mod faces;
+mod folds;
 mod footer;
 mod icons;
 mod inspector;
@@ -103,7 +104,7 @@ use i_slint_backend_winit::winit::keyboard::{Key, KeyCode, PhysicalKey};
 use i_slint_backend_winit::{EventResult, WinitWindowAccessor};
 use oxiguitar_display::Rect;
 use oxiguitar_host::Level;
-use oxiguitar_layout::{Layout, Paper};
+use oxiguitar_layout::{BarNumbers, Layout, Paper, TimeSymbols};
 use slint::{
     ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel,
     Weak,
@@ -111,7 +112,7 @@ use slint::{
 
 use crate::canvas::{Sheets, TILE};
 use crate::document::{OpenScore, SaveFormat, Settings, ToolEntry, TrackInfo};
-use crate::footer::{Footer, level_code};
+use crate::footer::{Footer, Message, level_code};
 use crate::prefs::ViewPrefs;
 use crate::shell::{Shell, Side, item};
 use crate::tracks::{Mixer, Tracks};
@@ -125,7 +126,7 @@ mod ui {
 use ui::{
     AdviceLink, AppWindow, AreaState, BoxItem, FieldPart, FooterRow, GridPoint, InspectorField,
     InspectorVoice, ManagerRow, PaletteGroupRow, PaletteToolRow, PluginLinks, PluginManagerWindow,
-    PluginMenu, PluginMenuItem, PluginSection, ShortcutLine, SongField, TileItem, ToolRow,
+    PluginMenu, PluginMenuItem, PluginSection, Search, ShortcutLine, SongField, TileItem, ToolRow,
     ToolbarItemRow, ToolbarSectionRow, TrackRow,
 };
 
@@ -187,6 +188,8 @@ struct App {
     palette_shown: Arc<Vec<palette::ShownGroup>>,
     /// Which palette groups are collapsed.
     palette: palette::Palette,
+    /// Which Inspector sections are folded (#389), kept in settings.json.
+    folds: folds::Folds,
     /// The scale the icons were drawn for.
     icons_scale: f32,
     /// The newest engraving: its id and where its sheets sit, in points.
@@ -483,6 +486,7 @@ fn main() -> Result<(), slint::PlatformError> {
         palette_icons: None,
         palette_shown: Arc::new(palette::shown(&plugin_palette_tools(&startup.plugins))),
         palette: palette::Palette::default(),
+        folds: folds::Folds::default(),
         icons_scale: 0.0,
         engraving: 0,
         sheets: Sheets::default(),
@@ -679,6 +683,14 @@ fn main() -> Result<(), slint::PlatformError> {
     // follows the desktop, and the page is white).
     let prefs = ViewPrefs::from_value(startup.settings.get(prefs::KEY).as_ref());
     apply_prefs(&ui, prefs);
+    // The time signature symbols, drawn in the music font, name their
+    // choice in the Settings dialog (#380).
+    {
+        let s = app.borrow();
+        let icon = |k| s.inspector_icons.get(k).cloned().unwrap_or_default();
+        ui.set_time_common_icon(icon("time-common"));
+        ui.set_time_cut_icon(icon("time-cut"));
+    }
     {
         let mut s = app.borrow_mut();
         s.footer.extend(startup.notices);
@@ -691,6 +703,7 @@ fn main() -> Result<(), slint::PlatformError> {
         for asked in startup.advice {
             advice::ask(asked);
         }
+        s.folds = folds::Folds::from_value(startup.settings.get(folds::KEY).as_ref());
         s.stored = startup.settings;
         s.prefs = prefs;
         // s.zoom and s.ui_zoom default to 1.0; restore the persisted
@@ -733,6 +746,15 @@ fn main() -> Result<(), slint::PlatformError> {
             "fingering-all" => return find_fingering(&a, oxiguitar_edit::Scope::All),
             "fit-all" => return open_fit(&a, true),
             "harmonize-all" => return open_harmonize(&a, true),
+            // The menu's tick has turned already (#387).
+            "multivoice" => {
+                let on = a
+                    .borrow()
+                    .ui
+                    .upgrade()
+                    .is_some_and(|ui| ui.get_multivoice());
+                return page::set_multivoice(&a, on);
+            }
             _ => {}
         }
         let Some(command) = editing::menu_command(name.as_str()) else {
@@ -830,13 +852,15 @@ fn main() -> Result<(), slint::PlatformError> {
     let a = app.clone();
     ui.on_bar_edited(move |id, text| bar_changed(&a, id.as_str(), 0, text.as_str()));
     let a = app.clone();
-    ui.on_bar_global_changed(move |id, global| bar_global_changed(&a, id.as_str(), global));
-    let a = app.clone();
     ui.on_track_changed(move |id, value| track_changed(&a, id.as_str(), value, ""));
     let a = app.clone();
     ui.on_track_edited(move |id, text| track_changed(&a, id.as_str(), 0, text.as_str()));
     let a = app.clone();
     ui.on_track_section_moved(move |i, up| track_section_moved(&a, i, up));
+    let a = app.clone();
+    ui.on_inspector_folded(move |id| inspector_folded(&a, &id));
+    let a = app.clone();
+    ui.on_track_section_folded(move |i| track_section_folded(&a, i));
     let a = app.clone();
     ui.on_transpose_dialog_done(move |ok| transpose_dialog_done(&a, ok));
     let a = app.clone();
@@ -1159,20 +1183,6 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let a = app.clone();
     ui.on_palette_tool_clicked(move |id| {
-        match id.as_str() {
-            "multivoice" => {
-                toggle_multivoice(&a);
-                return;
-            }
-            "design-mode" => {
-                if let Some(ui) = a.borrow().ui.upgrade() {
-                    ui.set_design_mode(!ui.get_design_mode());
-                }
-                settings_changed(&a);
-                return;
-            }
-            _ => {}
-        }
         // A plugin's tool runs as from the Tools menu.
         if let Some((plugin, tool)) = palette::plugin_tool_of(id.as_str()) {
             a.borrow()
@@ -1184,14 +1194,21 @@ fn main() -> Result<(), slint::PlatformError> {
             open_edit_dialog(&a, d);
             return;
         }
-        if let Some(command) = palette::command_of(id.as_str()) {
+        let at = a.borrow().editing.at_caret();
+        let command = at.map_or_else(
+            || palette::command_of(id.as_str()),
+            |at| palette::command_at(id.as_str(), &at),
+        );
+        if let Some(command) = command {
             let typed = a.borrow_mut().editing.tool(command);
             if let Some(t) = typed {
                 send_typed(&a, t);
             }
-            return;
         }
-        let Some(v) = palette::voice_of(id.as_str()) else {
+    });
+    let a = app.clone();
+    ui.on_voice_picked(move |v| {
+        let Ok(v) = usize::try_from(v) else {
             return;
         };
         let moved = a
@@ -1253,8 +1270,23 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     install_plugin_links(&ui.global::<PluginLinks<'_>>(), &app);
+    // Long drop-downs narrow as the palette's search does (#381).
+    let search = ui.global::<Search<'_>>();
+    search.on_matches(|name, query| palette::matches(&name, &query.to_lowercase()));
+    search.on_first(|options, query| {
+        let query = query.to_lowercase();
+        options
+            .iter()
+            .position(|o| palette::matches(&o, &query))
+            .map_or(-1, |i| i32::try_from(i).unwrap_or(-1))
+    });
     let a = app.clone();
     ui.on_open_plugin_manager(move || open_plugin_manager(&a));
+    let a = app.clone();
+    ui.on_footer_clear(move || {
+        a.borrow_mut().footer.clear();
+        sync_footer(&a);
+    });
     let a = app.clone();
     ui.on_open_link(move |url| {
         if let Err(e) = links::open(&url) {
@@ -1406,6 +1438,12 @@ fn apply_prefs(ui: &AppWindow, p: ViewPrefs) {
     ui.set_count_in_default(p.count_in);
     ui.set_metronome_default(p.metronome);
     let index = |found: Option<usize>| found.unwrap_or(0) as i32;
+    ui.set_time_symbols_staff(p.time_symbols.staff);
+    ui.set_time_symbols_tab(p.time_symbols.tab);
+    ui.set_hp_letters(p.hp_letters);
+    ui.set_bar_numbers(index(
+        BarNumbers::ALL.iter().position(|b| *b == p.bar_numbers),
+    ));
     ui.invoke_pick_layout(index(Layout::ALL.iter().position(|l| *l == p.layout)));
     ui.invoke_pick_paper(index(Paper::ALL.iter().position(|q| *q == p.paper)));
     // Restore the score zoom the user left it at.
@@ -1705,6 +1743,15 @@ fn settings_changed(app: &Shared) {
         .copied()
         .unwrap_or_default();
     s.settings.dynamics = ui.get_dynamics();
+    s.settings.bar_numbers = BarNumbers::ALL
+        .get(ui.get_bar_numbers() as usize)
+        .copied()
+        .unwrap_or_default();
+    s.settings.time_symbols = TimeSymbols {
+        staff: ui.get_time_symbols_staff(),
+        tab: ui.get_time_symbols_tab(),
+    };
+    s.settings.hp_letters = ui.get_hp_letters();
     s.settings.design = ui.get_design_mode();
     s.settings.screen_width = screen_width(&ui, s.zoom);
     // Remember the View menu for next time, when it changed.
@@ -1721,6 +1768,9 @@ fn settings_changed(app: &Shared) {
         play_engraved_beat: ui.get_play_engraved_beat(),
         count_in: ui.get_count_in_default(),
         metronome: ui.get_metronome_default(),
+        bar_numbers: s.settings.bar_numbers,
+        time_symbols: s.settings.time_symbols,
+        hp_letters: s.settings.hp_letters,
     };
     if prefs != s.prefs {
         s.prefs = prefs;

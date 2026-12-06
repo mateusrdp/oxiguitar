@@ -176,17 +176,49 @@ pub struct Options {
     /// Design Mode (v0.17): each system shows how many bars it holds, in
     /// red where it can't hold the bars set for it. Never in a print.
     pub design: bool,
-    /// Bar colour scope: `true` when swatches apply to all tracks
-    /// (`SetBarColor` → read `master_bar.bar_color`), `false` when
-    /// they apply to the current track only (`SetTrackBarColor` → read
-    /// `track_bar_colors`).
-    pub bar_colour_global: bool,
     /// What plugins draw at bars and beats, in staff spaces: drawn in a lane
     /// of their own above the staff.
     pub drawings: Drawings,
     /// How the score's own text is drawn: the header's fields, the
     /// copyright and the section names (#367).
     pub page_text: PageText,
+    /// Which bars show their number (#378).
+    pub bar_numbers: BarNumbers,
+    /// Where 4/4 and 2/2 are drawn as their symbols, C and the cut C
+    /// (#380).
+    pub time_symbols: TimeSymbols,
+    /// Hammer-ons and pull-offs told apart (#387): a run of legato notes is
+    /// split where it turns up or down the neck, with an H or a P over each
+    /// arc. Otherwise one arc covers the run, with no letter.
+    pub hp_letters: bool,
+}
+
+/// Where 4/4 and 2/2 are drawn as C and the cut C rather than digits
+/// (#380), chosen for the staff and the tablature on their own, so one can
+/// show C and the other 4/4.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TimeSymbols {
+    /// On the five-line staff (standard notation).
+    pub staff: bool,
+    /// On the tablature.
+    pub tab: bool,
+}
+
+/// Which bars show their number above the staff (#378).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BarNumbers {
+    /// Every bar.
+    All,
+    /// The first bar of each system but the first.
+    #[default]
+    FirstOfRow,
+    /// None.
+    None,
+}
+
+impl BarNumbers {
+    /// Every choice, in the order the settings list them.
+    pub const ALL: [BarNumbers; 3] = [BarNumbers::All, BarNumbers::FirstOfRow, BarNumbers::None];
 }
 
 /// Which notations a track shows (VIEW-1).
@@ -262,9 +294,11 @@ impl Default for Options {
             marked: BTreeSet::new(),
             active_voice: None,
             design: false,
-            bar_colour_global: false,
             drawings: Drawings::new(),
             page_text: PageText::default(),
+            bar_numbers: BarNumbers::default(),
+            time_symbols: TimeSymbols::default(),
+            hp_letters: false,
         }
     }
 }
@@ -303,6 +337,7 @@ pub fn engrave(score: &Score, fonts: &FontSet, meta: &Metadata, options: &Option
             meta,
             sp,
             page_text: &options.page_text,
+            time_symbols: options.time_symbols,
         };
         // The Horizontal layout has no line width: every bar goes on one
         // line at its natural width.
@@ -315,21 +350,7 @@ pub fn engrave(score: &Score, fonts: &FontSet, meta: &Metadata, options: &Option
         let systems = system::break_systems(score, &views, &plans, &painter, (width, stored));
         let drawn: Vec<engrave::DrawnSystem> = systems
             .iter()
-            .map(|s| {
-                engrave::system(
-                    score,
-                    &views,
-                    &plans,
-                    s,
-                    &painter,
-                    &options.marked,
-                    (
-                        options.active_voice,
-                        options.design,
-                        options.bar_colour_global,
-                    ),
-                )
-            })
+            .map(|s| engrave::system(score, &views, &plans, s, &painter, options))
             .collect();
         let tallest = drawn.iter().map(|d| d.height).fold(0.0, f32::max);
         if layout.has_pages()

@@ -69,11 +69,12 @@ shows them as standard notation and tablature in four layouts, with any
 set of tracks together. It edits and saves them, exports them to PDF, and
 plays them with the system's sound set or better ones the user adds
 (SoundFont and SFZ). It opens and plays files through plugins, which are
-packages of their own: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa,
-oxiguitar-pipewire and oxiguitar-picking, for how strings are picked
-(installed with it by default), oxiguitar-nam for
-amplifier models, oxiguitar-eq for an equalizer and oxiguitar-wah for a
-wah-wah pedal. No telemetry: it never uploads anything."
+packages of their own: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa
+and oxiguitar-pipewire (installed with it by default), oxiguitar-picking
+for how strings are picked, oxiguitar-vibrato for vibrato,
+oxiguitar-volume for fades and swells, oxiguitar-nam for amplifier models,
+oxiguitar-eq for an equalizer and oxiguitar-wah for a wah-wah pedal. No
+telemetry: it never uploads anything."
 if [[ "$build" == x11 ]]; then
     summary="$summary (X11 build, deprecated)"
     description="$description
@@ -217,12 +218,13 @@ build_deb() {
         echo "Installed-Size: $size"
         echo "Depends: ${linked:+$linked, }$deb_runtime"
         # The core opens and plays nothing without plugins: the essential
-        # ones and picking (#364) are recommended (apt installs them, and
-        # keeps them updated from the same repository), the NAM (#165),
-        # equalizer (#152),
-        # MusicXML, MIDI file and TuxGuitar (#223) ones suggested.
-        echo "Recommends: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa, oxiguitar-pipewire, oxiguitar-picking, $deb_recommends"
-        echo "Suggests: oxiguitar-nam, oxiguitar-eq, oxiguitar-wah, oxiguitar-musicxml, oxiguitar-midi-file, oxiguitar-tuxguitar"
+        # ones are recommended (apt installs them, and keeps them updated
+        # from the same repository); picking (#364), vibrato (#379) and
+        # volume (#388), whose tools left the core's palette, the NAM
+        # (#165), equalizer (#152), wah, MusicXML, MIDI file and TuxGuitar
+        # (#223) ones suggested.
+        echo "Recommends: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa, oxiguitar-pipewire, $deb_recommends"
+        echo "Suggests: oxiguitar-picking, oxiguitar-vibrato, oxiguitar-volume, oxiguitar-nam, oxiguitar-eq, oxiguitar-wah, oxiguitar-musicxml, oxiguitar-midi-file, oxiguitar-tuxguitar"
         if [[ "$build" == x11 ]]; then
             # The same program for another display system: one or the other.
             echo "Provides: oxiguitar"
@@ -262,7 +264,9 @@ build_rpm() {
         echo "Recommends: oxiguitar-midi"
         echo "Recommends: oxiguitar-alsa"
         echo "Recommends: oxiguitar-pipewire"
-        echo "Recommends: oxiguitar-picking"
+        echo "Suggests: oxiguitar-picking"
+        echo "Suggests: oxiguitar-vibrato"
+        echo "Suggests: oxiguitar-volume"
         echo "Suggests: oxiguitar-nam"
         echo "Suggests: oxiguitar-eq"
         echo "Suggests: oxiguitar-wah"

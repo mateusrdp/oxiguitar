@@ -172,6 +172,20 @@ pub(crate) mod glyphs {
     }
 }
 
+/// How much larger than the font's own C and cut C a time signature symbol
+/// is drawn (#380). Bravura draws them one digit tall (two staff spaces),
+/// the classic size, which reads small beside a time signature's two
+/// digits; SMuFL notes they stand for the whole staff. A quarter larger on
+/// a five-line staff, and on a tablature's wider staff as tall as the gap
+/// between its digits allows, up to [`SYMBOL_SCALE_MAX`].
+fn symbol_scale(digit_gap: f32, sp: f32) -> f32 {
+    (1.25 * (digit_gap / (2.0 * sp)).max(1.0)).min(SYMBOL_SCALE_MAX)
+}
+
+/// The largest a time signature symbol is drawn, and so the room kept for
+/// it.
+const SYMBOL_SCALE_MAX: f32 = 2.0;
+
 /// Draws into a display list, measuring in staff spaces.
 pub(crate) struct Painter<'a> {
     pub(crate) fonts: &'a FontSet,
@@ -180,6 +194,8 @@ pub(crate) struct Painter<'a> {
     pub(crate) sp: f32,
     /// How the score's own text is drawn (#367).
     pub(crate) page_text: &'a PageText,
+    /// Where 4/4 and 2/2 are drawn as their symbols (#380).
+    pub(crate) time_symbols: crate::TimeSymbols,
 }
 
 impl Painter<'_> {
@@ -557,22 +573,62 @@ impl Painter<'_> {
     }
 
     /// Width of a time signature.
+    /// Width of a time signature: the widest of what the staff and the
+    /// tablature draw, as one bar may hold both.
     pub(crate) fn time_width(&self, numerator: u8, denominator: u8) -> f32 {
         let w = |n: u8| Self::digits(n).iter().map(|g| self.width(*g)).sum::<f32>();
-        w(numerator).max(w(denominator))
+        let digits = w(numerator).max(w(denominator));
+        let symbols = self.time_symbols;
+        let symbol = |on| self.time_symbol(numerator, denominator, on);
+        match (symbol(symbols.staff), symbol(symbols.tab)) {
+            (Some(g), Some(_)) => self.width(g) * SYMBOL_SCALE_MAX,
+            (Some(g), None) | (None, Some(g)) => (self.width(g) * SYMBOL_SCALE_MAX).max(digits),
+            (None, None) => digits,
+        }
+    }
+
+    /// The symbol a time signature is drawn as where symbols are asked for
+    /// (`on`, #380): C for 4/4 (common time), the cut C for 2/2 (alla
+    /// breve).
+    fn time_symbol(&self, numerator: u8, denominator: u8, on: bool) -> Option<G> {
+        match (on, numerator, denominator) {
+            (true, 4, 4) => Some(G("timeSigCommon", '\u{E08A}')),
+            (true, 2, 2) => Some(G("timeSigCutCommon", '\u{E08B}')),
+            _ => None,
+        }
     }
 
     /// A time signature whose number centres are at `top_y` and `bottom_y`,
-    /// centred on `cx`.
+    /// centred on `cx`, on the tablature (`tab`) or the staff. A symbol is
+    /// centred between them, as SMuFL centres time signature glyphs on their
+    /// baseline.
     pub(crate) fn time_signature(
         &self,
         list: &mut DisplayList,
         numerator: u8,
         denominator: u8,
         cx: f32,
-        top_y: f32,
-        bottom_y: f32,
+        (top_y, bottom_y): (f32, f32),
+        tab: bool,
     ) {
+        let on = if tab {
+            self.time_symbols.tab
+        } else {
+            self.time_symbols.staff
+        };
+        if let Some(g) = self.time_symbol(numerator, denominator, on) {
+            let scale = symbol_scale(bottom_y - top_y, self.sp);
+            let y = (top_y + bottom_y) / 2.0;
+            self.glyph_scaled(
+                list,
+                g,
+                scale,
+                cx - self.width(g) * scale / 2.0,
+                y,
+                Paint::Ink,
+            );
+            return;
+        }
         for (n, y) in [(numerator, top_y), (denominator, bottom_y)] {
             let digits = Self::digits(n);
             let total: f32 = digits.iter().map(|g| self.width(*g)).sum();

@@ -313,12 +313,16 @@ pub(crate) fn fields(
     let mut rows = vec![
         effect_form::text("name", "Name", &f.name),
         effect_form::text("short-name", "Short name", &f.short_name),
-        list(
-            "instrument",
-            "Instrument",
-            INSTRUMENTS.iter().map(|n| (*n).to_owned()).collect(),
-            f.instrument,
-        ),
+        // 128 instruments: typing narrows the list (#381).
+        Field {
+            kind: effect_form::Kind::Search,
+            ..list(
+                "instrument",
+                "Instrument",
+                INSTRUMENTS.iter().map(|n| (*n).to_owned()).collect(),
+                f.instrument,
+            )
+        },
         list(
             "strings",
             "Strings",
@@ -337,7 +341,7 @@ pub(crate) fn fields(
         effect_form::number_in("capo", "Capo", f.capo, 0, 24),
         effect_form::number_in("frets", "Frets", f.frets, 12, 36),
         effect_form::switch("chords", "Play chords", f.play_chords),
-        effect_form::heading("Tuning".to_owned()),
+        effect_form::heading("heading-tuning", "Tuning".to_owned()),
         // What the tuning comes to (or why it can't be), first under its
         // heading (#353).
         effect_form::info(message, error),
@@ -504,6 +508,14 @@ mod tests {
         let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap();
         assert_eq!(row("name").text, "Lead");
         assert_eq!((row("instrument").value, row("strings").value), (25, 4));
+        // The instruments' long list narrows as one types (#381).
+        assert_eq!(row("instrument").kind, effect_form::Kind::Search);
+        let guitars: Vec<&String> = row("instrument")
+            .options
+            .iter()
+            .filter(|o| crate::palette::matches(o, "guitar"))
+            .collect();
+        assert!(guitars.len() >= 7 && guitars.iter().all(|o| o.contains("Guitar")));
         assert_eq!((row("capo").value, row("frets").value), (0, 24));
         assert_eq!(row("key").options.len(), 12);
         // Notes show only for the Other pattern.

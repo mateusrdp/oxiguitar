@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use oxiguitar_display::{DisplayList, Item, Paint, Path, Point, Rect};
+use oxiguitar_display::{DisplayList, Item, Paint, Path, Point, Rect, Rgba};
 use oxiguitar_model::{
     BeatKind, Clef, Color, Direction, DirectionSign, DirectionWord, GraceKind, NoteValue, Ratio,
     Score, Tuplet,
@@ -31,6 +31,7 @@ use crate::system::{
     Plans, SystemSpec, TAB_GAP, View, bar_prefix, bar_suffix, track_name_size, track_names,
 };
 use crate::text::{Align, PageField, STANDARD_STAFF_SPACE, TextStyle};
+use crate::{BarNumbers, Options};
 
 /// Length of rhythm stems below a tab staff, in staff spaces from its
 /// bottom line.
@@ -158,11 +159,12 @@ impl Band {
 }
 
 /// The lanes present in a system and their heights, in staff spaces,
-/// nearest the staff first. The H/P lane leaves room under its letters for
-/// the arcs over the top string's numbers.
-fn lane_list(l: Lanes, tab: bool) -> Vec<(Lane, f32)> {
+/// nearest the staff first. The H/P lane, there only when hammer-ons and
+/// pull-offs are told apart (#387), leaves room under its letters for the
+/// arcs over the top string's numbers.
+fn lane_list(l: Lanes, tab: bool, hp_letters: bool) -> Vec<(Lane, f32)> {
     [
-        (Lane::Hp, tab && l.hp, 2.6),
+        (Lane::Hp, tab && l.hp && hp_letters, 2.6),
         (Lane::Bend, tab && l.bend, 3.6),
         (Lane::Whammy, tab && l.whammy, 3.4),
         (Lane::Vibrato, l.vibrato, 1.4),
@@ -191,6 +193,34 @@ fn section_scale(sp: f32) -> f32 {
     sp / STANDARD_STAFF_SPACE
 }
 
+/// How opaque a bar's tint is: as light as the editor's selection (#382).
+const FILL_ALPHA: u8 = 0x33;
+
+/// The colours of bar `bar` on `view`'s staff: the track's own, else
+/// every track's.
+fn colours(score: &Score, view: &View, bar: usize) -> BarColours {
+    let all = score.master_bars.get(bar);
+    let own = score
+        .tracks
+        .get(view.track)
+        .and_then(|t| t.staves.get(view.staff))
+        .and_then(|st| st.bars.get(bar));
+    BarColours {
+        line: own
+            .and_then(|b| b.bar_color)
+            .or(all.and_then(|m| m.bar_color)),
+        fill: own
+            .and_then(|b| b.bar_fill)
+            .or(all.and_then(|m| m.bar_fill)),
+    }
+}
+
+/// A bar's colours as drawn.
+struct BarColours {
+    line: Option<Color>,
+    fill: Option<Color>,
+}
+
 /// Draws one system.
 pub(crate) fn system(
     score: &Score,
@@ -198,9 +228,16 @@ pub(crate) fn system(
     plans: &Plans,
     spec: &SystemSpec,
     p: &Painter<'_>,
-    marked: &BTreeSet<(usize, usize, usize)>,
-    (active_voice, design, bar_colour_global): (Option<usize>, bool, bool),
+    options: &Options,
 ) -> DrawnSystem {
+    let Options {
+        ref marked,
+        active_voice,
+        design,
+        bar_numbers,
+        hp_letters,
+        ..
+    } = *options;
     let sp = p.sp;
     let tg = TAB_GAP * sp;
 
@@ -278,7 +315,7 @@ pub(crate) fn system(
             .iter()
             .map(|b| b.lanes)
             .fold(Lanes::default(), Lanes::or);
-        let lane_kinds = lane_list(lanes_used, v.show_tab);
+        let lane_kinds = lane_list(lanes_used, v.show_tab, hp_letters);
         let lanes_height: f32 = lane_kinds.iter().map(|(_, h)| h * sp).sum();
         let has_dynamics = any_beat(&|bt| bt.show_dynamic.is_some() || bt.hairpin.is_some());
         let has_pedal = any_beat(&|bt| bt.effects.pedal.is_some());
@@ -423,14 +460,24 @@ pub(crate) fn system(
     let height = (cursor - 2.5 * sp).max(0.0);
 
     let mut list = DisplayList::new(right, height);
-    // Bars that don't add up (`Options::marked`), laid under everything
-    // else so the notation stays readable on them.
+    // Bars' tints (#382) and bars that don't add up (`Options::marked`),
+    // laid under everything else so the notation stays readable on them.
     for (v, band) in views.iter().zip(&bands) {
+        let top = band.std_top.or(band.tab_top).unwrap_or(band.top) - sp;
         for bx in &bars {
-            if marked.contains(&(v.track, v.staff, bx.index)) {
-                let top = band.std_top.or(band.tab_top).unwrap_or(band.top) - sp;
+            let rect = Rect::new(bx.start, top, bx.end - bx.start, band.bottom + sp - top);
+            if let Some(c) = colours(score, v, bx.index).fill {
                 list.push(Item::Rect {
-                    rect: Rect::new(bx.start, top, bx.end - bx.start, band.bottom + sp - top),
+                    rect,
+                    paint: Paint::Custom(Rgba {
+                        a: FILL_ALPHA,
+                        ..Rgba::rgb(c.r, c.g, c.b)
+                    }),
+                });
+            }
+            if marked.contains(&(v.track, v.staff, bx.index)) {
+                list.push(Item::Rect {
+                    rect,
                     paint: Paint::Warning,
                 });
             }
@@ -459,8 +506,14 @@ pub(crate) fn system(
         };
         // Staff lines are drawn per-bar below so they pick up the bar colour.
         ctx.clefs_and_key(&mut list, spec.indent, clef, fifths);
-        if vi == 0 && (spec.index > 0 || design) {
-            let mut label = if spec.index > 0 {
+        // The first system's first bar is numbered only when every bar is.
+        let numbered = match bar_numbers {
+            BarNumbers::All => true,
+            BarNumbers::FirstOfRow => spec.index > 0,
+            BarNumbers::None => false,
+        };
+        if vi == 0 && (numbered || design) {
+            let mut label = if numbered {
                 (spec.first + 1).to_string()
             } else {
                 String::new()
@@ -490,6 +543,19 @@ pub(crate) fn system(
                 paint,
             );
         }
+        // Every bar after the system's first, at its bar line.
+        if vi == 0 && bar_numbers == BarNumbers::All {
+            for bx in bars.iter().skip(1) {
+                p.text(
+                    &mut list,
+                    &(bx.index + 1).to_string(),
+                    1.6 * sp,
+                    bx.start,
+                    band.top - 2.0 * sp,
+                    Paint::Muted,
+                );
+            }
+        }
         // Draw staff lines once at system level so they span the full
         // system width. Bar colour is applied to bar elements below.
         ctx.staff_lines(&mut list, spec.indent, right, Paint::Ink);
@@ -500,56 +566,11 @@ pub(crate) fn system(
             let Some(grid) = plans.grids.get(bx.index) else {
                 continue;
             };
-            // Resolve this bar's colour and draw bar elements.
-            // mute_from converts both Ink and Custom→Muted, so custom
-            // colours can be muted. Only use Paint::Custom when the user
-            // explicitly selected a swatch; otherwise keep Paint::Ink so
-            // the default bar colour doesn't change and golden images stay
-            // aligned with the theme.
-            //
-            // `bar_colour_global` controls which source to read for the
-            // resolved colour: when true (`SetBarColor`), read
-            // `master_bar.bar_color` (all tracks); when false
-            // (`SetTrackBarColor`), read `track_bar_colors` for the
-            // current view's track only.
-            let system_colour = Color::default();
-            let has_custom = if bar_colour_global {
-                score
-                    .master_bars
-                    .get(bx.index)
-                    .is_some_and(|mb| mb.bar_color.is_some())
-            } else {
-                score
-                    .track_bar_colors
-                    .get(&v.track)
-                    .is_some_and(|t| t.get(bx.index).is_some_and(|c| c.is_some()))
-            };
-            let resolved = if has_custom {
-                if bar_colour_global {
-                    score
-                        .master_bars
-                        .get(bx.index)
-                        .and_then(|mb| mb.bar_color)
-                        .unwrap_or(system_colour)
-                } else {
-                    score
-                        .track_bar_colors
-                        .get(&v.track)
-                        .and_then(|t| t.get(bx.index))
-                        .copied()
-                        .flatten()
-                        .unwrap_or(system_colour)
-                }
-            } else {
-                system_colour
-            };
-            let paint = if has_custom {
-                Paint::Custom(oxiguitar_display::Rgba::rgb(
-                    resolved.r, resolved.g, resolved.b,
-                ))
-            } else {
-                Paint::Ink
-            };
+            // A bar's own colour, else the usual ink (kept as `Ink`, not
+            // a custom colour, so the theme and dimmed voices still apply).
+            let paint = colours(score, v, bx.index)
+                .line
+                .map_or(Paint::Ink, |c| Paint::Custom(Rgba::rgb(c.r, c.g, c.b)));
             if let Some(range) = ctx.bar_start(&mut list, bx, k == 0, plan.clef, paint) {
                 times.insert(bx.index, range);
             }
@@ -601,7 +622,12 @@ pub(crate) fn system(
                 }
             }
         }
-        let geometry = effects::Geometry { band, tg, right };
+        let geometry = effects::Geometry {
+            band,
+            tg,
+            right,
+            hp_letters,
+        };
         let mut started = Vec::new();
         effects::draw(
             p,
@@ -973,8 +999,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    step_y(top, sp, 6),
-                    step_y(top, sp, 2),
+                    (step_y(top, sp, 6), step_y(top, sp, 2)),
+                    false,
                 );
             }
             if let Some(top) = self.band.tab_top {
@@ -984,8 +1010,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    top + 0.27 * h,
-                    top + 0.73 * h,
+                    (top + 0.27 * h, top + 0.73 * h),
+                    true,
                 );
             }
             time = Some((x, x + w));
@@ -1046,8 +1072,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    step_y(top, sp, 6),
-                    step_y(top, sp, 2),
+                    (step_y(top, sp, 6), step_y(top, sp, 2)),
+                    false,
                 );
             }
             if let Some(top) = self.band.tab_top {
@@ -1057,8 +1083,8 @@ impl Ctx<'_> {
                     ts.numerator,
                     ts.denominator,
                     cx,
-                    top + 0.27 * h,
-                    top + 0.73 * h,
+                    (top + 0.27 * h, top + 0.73 * h),
+                    true,
                 );
             }
         }

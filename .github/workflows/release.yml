@@ -127,7 +127,7 @@ jobs:
       - run: scripts/package/linux.sh all "$VERSION" wayland
       - run: scripts/package/linux.sh all "$VERSION" x11
       # The core installs without plugins (it recommends the Guitar Pro,
-      # MIDI, audio output and picking ones, suggests NAM, the equalizer, the wah, MusicXML and MIDI files) and,
+      # MIDI and audio output ones, suggests picking, vibrato, volume, NAM, the equalizer, the wah, MusicXML and MIDI files) and,
       # given a released Guitar Pro plugin in an OxiGuitar home, opens the
       # sample. Each build starts in its own
       # kind of session: the Wayland build in a headless Weston

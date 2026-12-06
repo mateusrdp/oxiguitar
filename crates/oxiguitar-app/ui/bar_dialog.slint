@@ -1027,6 +1027,15 @@ export component SettingsDialog inherits Rectangle {
     in property <int> paper;
     in property <bool> dark-interface;
     in-out property <bool> dark-page;
+    // 0 = all, 1 = first of row, 2 = none (`BarNumbers::ALL`'s order).
+    in-out property <int> bar-numbers;
+    // 4/4 and 2/2 as their symbols, on the score and the tablature each.
+    in-out property <bool> time-symbols-staff;
+    in-out property <bool> time-symbols-tab;
+    in-out property <bool> hp-letters;
+    // The two symbols, in the music font, to name the choice.
+    in property <image> time-common-icon;
+    in property <image> time-cut-icon;
     in-out property <bool> play-engraved-beat;
     in-out property <bool> count-in;
     in-out property <bool> metronome;
@@ -1086,6 +1095,42 @@ export component SettingsDialog inherits Rectangle {
                                 current-index: root.paper;
                                 selected => { root.paper-picked(self.current-index); }
                             }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Label { text: "Show bar numbers"; min-width: 0px; vertical-alignment: center; }
+                            ComboBox {
+                                horizontal-stretch: 1;
+                                model: ["All", "First of row", "None"];
+                                current-index: root.bar-numbers;
+                                selected => { root.bar-numbers = self.current-index; root.changed(); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Label { text: "Show 4/4 as"; min-width: 0px; vertical-alignment: center; }
+                            Image { source: root.time-common-icon; width: 20px; height: 20px; y: (parent.height - self.height) / 2; colorize: Palette.foreground; accessible-role: image; accessible-label: "common time"; }
+                            Label { text: "and 2/2 as"; min-width: 0px; vertical-alignment: center; }
+                            Image { source: root.time-cut-icon; width: 20px; height: 20px; y: (parent.height - self.height) / 2; colorize: Palette.foreground; accessible-role: image; accessible-label: "cut time"; }
+                            Label { text: "on"; min-width: 0px; vertical-alignment: center; }
+                            CheckBox {
+                                text: "Score";
+                                checked: root.time-symbols-staff;
+                                toggled => { root.time-symbols-staff = self.checked; root.changed(); }
+                            }
+                            CheckBox {
+                                text: "Tab";
+                                checked: root.time-symbols-tab;
+                                toggled => { root.time-symbols-tab = self.checked; root.changed(); }
+                            }
+                        }
+                        // Legato runs: one arc each, or split where they
+                        // turn with an H or a P (#387).
+                        CheckBox {
+                            text: "Distinguish hammer-ons and pull-offs";
+                            checked: root.hp-letters;
+                            toggled => { root.hp-letters = self.checked; root.changed(); }
                         }
                         Text { text: "Score text"; font-size: 12px; font-weight: 700; }
                         HorizontalLayout {

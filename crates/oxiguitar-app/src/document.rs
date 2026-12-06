@@ -11,12 +11,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use oxiguitar_display::smufl::Metadata;
 use oxiguitar_display::{DisplayList, FontSet, Theme};
-use oxiguitar_edit::{BarCheck, Caret, Command, History, Region, Selection};
+use oxiguitar_edit::{BarCheck, Caret, ColourLayer, Command, History, Region, Selection};
 use oxiguitar_host::Plugins;
 use oxiguitar_host::api::message::{Level as LogLevel, LogEntry};
-use oxiguitar_host::sidecar::{Kept, KeptEntry, KeptScore, Sidecar, TrackEntry};
-use oxiguitar_layout::{Engraved, Hits, Layout, Notation, Options, Paper, engrave};
-use oxiguitar_model::{Mix, Score};
+use oxiguitar_host::sidecar::{self, Kept, KeptEntry, KeptScore, Sidecar, TrackEntry};
+use oxiguitar_layout::{
+    BarNumbers, Engraved, Hits, Layout, Notation, Options, Paper, TimeSymbols, engrave,
+};
+use oxiguitar_model::{Color, Mix, Score};
 use oxiguitar_tools::Availability;
 
 use crate::faces::Faces;
@@ -43,6 +45,14 @@ pub(crate) struct Settings {
     pub(crate) design: bool,
     /// How the score's own text is drawn: View → Settings → Viewer.
     pub(crate) page_text: PageTextPrefs,
+    /// Which bars show their number: View → Settings → Viewer (#378).
+    pub(crate) bar_numbers: BarNumbers,
+    /// Where 4/4 and 2/2 are drawn as their symbols: View → Settings →
+    /// Viewer (#380).
+    pub(crate) time_symbols: TimeSymbols,
+    /// Hammer-ons and pull-offs told apart: View → Settings → Viewer
+    /// (#387).
+    pub(crate) hp_letters: bool,
 }
 
 impl Default for Settings {
@@ -57,6 +67,9 @@ impl Default for Settings {
             active_voice: Some(0),
             design: false,
             page_text: PageTextPrefs::default(),
+            bar_numbers: BarNumbers::default(),
+            time_symbols: TimeSymbols::default(),
+            hp_letters: false,
         }
     }
 }
@@ -72,6 +85,9 @@ impl Settings {
             notation: self.notation.clone(),
             active_voice: self.active_voice,
             design: self.design,
+            bar_numbers: self.bar_numbers,
+            time_symbols: self.time_symbols,
+            hp_letters: self.hp_letters,
             ..Options::default().with_paper(self.paper)
         }
     }
@@ -155,10 +171,6 @@ pub(crate) struct Document {
     /// file beside it (FILE.oxg), or the score was opened from there:
     /// saving goes on keeping it, without asking again.
     pub(crate) keeps_whole: bool,
-    /// Whether bar colour swatches apply to all tracks (`SetBarColor`)
-    /// or the current track only (`SetTrackBarColor`): the worker reads
-    /// this to pass to the engraver so it knows which source to check.
-    pub(crate) bar_colour_global: bool,
 }
 
 /// What the Edit menu and the toolbar show about the history.
@@ -437,27 +449,9 @@ impl Document {
                         m.plugins = kept.plugins;
                     }
                 }
-                // Convert track_bar_colors from sidecar format (track name →
-                // Vec<Option<serde_json::Value>>) to score format (track
-                // index → Vec<Option<Color>>).
-                let name_to_index: std::collections::HashMap<&str, usize> =
-                    str_names.iter().enumerate().map(|(i, n)| (*n, i)).collect();
-                for (track_name, colors) in &sidecar.track_bar_colors {
-                    if let Some(&ti) = name_to_index.get(track_name.as_str()) {
-                        let parsed: Vec<Option<oxiguitar_model::Color>> = colors
-                            .iter()
-                            .map(|v| {
-                                v.as_ref().and_then(|obj| {
-                                    let r = obj.get("r").and_then(|v| v.as_u64())? as u8;
-                                    let g = obj.get("g").and_then(|v| v.as_u64())? as u8;
-                                    let b = obj.get("b").and_then(|v| v.as_u64())? as u8;
-                                    Some(oxiguitar_model::Color { r, g, b })
-                                })
-                            })
-                            .collect();
-                        score.track_bar_colors.insert(ti, parsed);
-                    }
-                }
+                // The bars' colours (#382).
+                put_colours(&mut score, &sidecar.lines, ColourLayer::Line);
+                put_colours(&mut score, &sidecar.fills, ColourLayer::Fill);
                 kept_problem
             }
             Ok(None) => None,
@@ -474,7 +468,6 @@ impl Document {
             untitled: false,
             keeps_whole,
             sidecar_problem,
-            bar_colour_global: false,
         })
     }
 
@@ -502,7 +495,6 @@ impl Document {
             history: History::new(),
             untitled: true,
             sidecar_problem: None,
-            bar_colour_global: false,
         }
     }
 
@@ -630,14 +622,6 @@ impl Document {
         caret: Caret,
         selection: Option<Selection>,
     ) -> Option<Caret> {
-        // Track which scope the last bar colour command used, so the
-        // engraver knows which source to read.
-        if matches!(
-            command,
-            Command::SetBarColor(_) | Command::SetTrackBarColor(_)
-        ) {
-            self.bar_colour_global = matches!(command, Command::SetBarColor(_));
-        }
         let score = Arc::make_mut(&mut self.score);
         let edited = oxiguitar_edit::apply(score, &mut self.history, caret, selection, command)?;
         self.check.update(&self.score, &edited.touched);
@@ -897,29 +881,6 @@ impl Document {
         }
         // The tracks' plugin settings, beside the file. The score itself is
         // saved even if this fails; the error says so.
-        let track_names: Vec<String> = self.score.tracks.iter().map(|t| t.name.clone()).collect();
-        let mut track_bar_colors: std::collections::BTreeMap<
-            String,
-            Vec<Option<serde_json::Value>>,
-        > = std::collections::BTreeMap::new();
-        for (ti, name) in track_names.iter().enumerate() {
-            if let Some(colors) = self.score.track_bar_colors.get(&ti) {
-                let json_colors: Vec<Option<serde_json::Value>> = colors
-                    .iter()
-                    .map(|c| c.map(|col| serde_json::json!({ "r": col.r, "g": col.g, "b": col.b })))
-                    .collect();
-                track_bar_colors.insert(name.clone(), json_colors);
-            }
-        }
-        let bar_colors: Vec<Option<serde_json::Value>> = self
-            .score
-            .master_bars
-            .iter()
-            .map(|mb| {
-                mb.bar_color
-                    .map(|col| serde_json::json!({ "r": col.r, "g": col.g, "b": col.b }))
-            })
-            .collect();
         let sidecar = Sidecar {
             tracks: self
                 .score
@@ -946,8 +907,8 @@ impl Document {
                         .collect(),
                 })
                 .collect(),
-            bar_colors,
-            track_bar_colors,
+            lines: colours_of(&self.score, ColourLayer::Line),
+            fills: colours_of(&self.score, ColourLayer::Fill),
             score: prepared.whole.clone().filter(|_| keep),
             plugins: self.score.plugins.clone(),
             bars: self
@@ -1016,12 +977,10 @@ impl Engraver {
         score: &Score,
         settings: &Settings,
         marked: BTreeSet<(usize, usize, usize)>,
-        bar_colour_global: bool,
         drawings: oxiguitar_layout::Drawings,
     ) -> Engraved {
         let options = Options {
             marked,
-            bar_colour_global,
             drawings,
             page_text: self.faces.page_text(&mut self.fonts, &settings.page_text),
             ..settings.options()
@@ -1045,7 +1004,7 @@ impl Engraver {
         // A PDF shows what the file says: no marks, every voice in ink;
         // what plugins draw is printed as it is shown.
         let pages = self
-            .engrave(&doc.score, &paged, BTreeSet::new(), false, drawings)
+            .engrave(&doc.score, &paged, BTreeSet::new(), drawings)
             .pages;
         let refs: Vec<&DisplayList> = pages.iter().collect();
         let bytes = oxiguitar_render::to_pdf(&refs, &self.fonts, &Theme::PRINT, &doc.title())
@@ -1062,6 +1021,62 @@ pub(crate) fn file_name(path: &Path) -> String {
     )
 }
 
+/// The bars' colours of `layer` a sidecar keeps (#382), onto `score`: a
+/// track's own go to the first track of that name, on every staff.
+fn put_colours(score: &mut Score, kept: &sidecar::BarColours, layer: ColourLayer) {
+    let model = |c: &Option<sidecar::Color>| {
+        c.map(|c| Color {
+            r: c.r,
+            g: c.g,
+            b: c.b,
+        })
+    };
+    for (bar, c) in score.master_bars.iter_mut().zip(&kept.all) {
+        *layer.master_mut(bar) = model(c);
+    }
+    for (name, colours) in &kept.tracks {
+        let Some(track) = score.tracks.iter_mut().find(|t| &t.name == name) else {
+            continue;
+        };
+        for staff in &mut track.staves {
+            for (bar, c) in staff.bars.iter_mut().zip(colours) {
+                *layer.bar_mut(bar) = model(c);
+            }
+        }
+    }
+}
+
+/// The bars' colours of `layer`, for the sidecar: every staff of a track
+/// holds the same, so its first stands for it; a second track of the same
+/// name keeps none.
+fn colours_of(score: &Score, layer: ColourLayer) -> sidecar::BarColours {
+    let kept = |c: Option<Color>| {
+        c.map(|c| sidecar::Color {
+            r: c.r,
+            g: c.g,
+            b: c.b,
+        })
+    };
+    let mut tracks = BTreeMap::new();
+    for t in &score.tracks {
+        let Some(staff) = t.staves.first() else {
+            continue;
+        };
+        let own: Vec<_> = staff.bars.iter().map(|b| kept(layer.bar(b))).collect();
+        if own.iter().any(Option::is_some) {
+            tracks.entry(t.name.clone()).or_insert(own);
+        }
+    }
+    sidecar::BarColours {
+        all: score
+            .master_bars
+            .iter()
+            .map(|b| kept(layer.master(b)))
+            .collect(),
+        tracks,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1076,6 +1091,49 @@ mod tests {
         Document::open(path, crate::test_plugins())
     }
 
+    /// The bars' colours go into the sidecar and come back as they were
+    /// (#382): every track's, a track's own on each of its staves, lines
+    /// and fills apart.
+    #[test]
+    fn bar_colours_go_to_the_sidecar_and_back() {
+        let mut score = oxiguitar_edit::new_score();
+        for _ in 0..2 {
+            score.master_bars.push(score.master_bars[0].clone());
+        }
+        let mut track = score.tracks[0].clone();
+        track.name = "Bass".into();
+        track.staves.push(track.staves[0].clone());
+        score.tracks.push(track);
+        for t in &mut score.tracks {
+            for st in &mut t.staves {
+                st.bars.resize(3, oxiguitar_model::Bar::default());
+            }
+        }
+        let red = Color { r: 255, g: 0, b: 0 };
+        let blue = Color { r: 0, g: 0, b: 255 };
+        score.master_bars[0].bar_color = Some(red);
+        score.master_bars[2].bar_fill = Some(blue);
+        for st in &mut score.tracks[1].staves {
+            st.bars[1].bar_color = Some(blue);
+            st.bars[2].bar_fill = Some(red);
+        }
+        let lines = colours_of(&score, ColourLayer::Line);
+        let fills = colours_of(&score, ColourLayer::Fill);
+        assert_eq!(lines.tracks.keys().collect::<Vec<_>>(), ["Bass"]);
+        let mut back = score.clone();
+        for b in &mut back.master_bars {
+            (b.bar_color, b.bar_fill) = (None, None);
+        }
+        for st in back.tracks.iter_mut().flat_map(|t| &mut t.staves) {
+            for b in &mut st.bars {
+                (b.bar_color, b.bar_fill) = (None, None);
+            }
+        }
+        put_colours(&mut back, &lines, ColourLayer::Line);
+        put_colours(&mut back, &fills, ColourLayer::Fill);
+        assert_eq!(back, score);
+    }
+
     #[test]
     fn opens_engraves_and_exports() {
         let doc = open(&fixture("gp")).unwrap();
@@ -1088,7 +1146,7 @@ mod tests {
                 ..Settings::default()
             };
             assert_eq!(
-                e.engrave(&doc.score, &s, BTreeSet::new(), false, Default::default())
+                e.engrave(&doc.score, &s, BTreeSet::new(), Default::default())
                     .pages
                     .len(),
                 1,

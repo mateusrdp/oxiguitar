@@ -313,9 +313,7 @@ impl Set {
                     ..start
                 };
                 // As Command::Bar reads the bar it compares against.
-                let Some(now) =
-                    BarState::at(&session.score, c, false, &std::collections::BTreeMap::new())
-                else {
+                let Some(now) = BarState::at(&session.score, c) else {
                     return Err(format!("there is no bar {}", bar + 1));
                 };
                 let mut to = now.clone();

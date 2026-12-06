@@ -12,8 +12,9 @@
 
 import { Slider, ScrollView, Palette, ComboBox, Button, CheckBox, SpinBox, LineEdit, TextEdit } from "std-widgets.slint";
 import { PluginSection } from "plugin_section.slint";
+import { ColourPicker } from "colour_picker.slint";
 export { PluginLinks } from "plugin_section.slint";
-import { BendDialog, ChordDialog, ExportDialog, ExportProgress, BarsDialog, GridPoint, TextDialog, TupletDialog, TransposeDialog, SettingsDialog, PageTextRow, ColourSwatches, FitDialog, HarmonizeDialog, MergeDialog } from "bar_dialog.slint";
+import { BendDialog, ChordDialog, ExportDialog, ExportProgress, BarsDialog, GridPoint, TextDialog, TupletDialog, TransposeDialog, SettingsDialog, PageTextRow, FitDialog, HarmonizeDialog, MergeDialog } from "bar_dialog.slint";
 // The plugin manager's own window (Tools → Plugins).
 export { PluginManagerWindow, ManagerRow } from "plugin_manager.slint";
 import "../../../assets/fonts/noto-sans/NotoSans-Regular.ttf";
@@ -156,6 +157,8 @@ export struct AdviceLink {
 export struct FooterRow {
     // 0 info, 1 warning, 2 error.
     level: int,
+    // When it came, 14:05:09 (#377).
+    time: string,
     text: string,
     // A link after the text, opened in the browser (plugin interface 1.3);
     // empty for none.
@@ -681,6 +684,10 @@ export struct InspectorVoice {
     // 0 full, 1 short, 2 too long, 3 nothing to compare.
     fill: int,
     current: bool,
+    // Which voice, from 0.
+    voice: int,
+    // An empty voice the caret isn't in: a small box with its number.
+    compact: bool,
 }
 
 // One row of the Bar and Note tabs (effect_form.rs).
@@ -696,20 +703,124 @@ export struct InspectorField {
     // 0 heading, 1 tickbox, 2 drop-down, 3 number, 4 button, 5 text,
     // 6 a row of numbered tickboxes (`value` holds one bit for each),
     // 7 a line of small text (red when `value` is 1),
-    // 8 a row of colour swatches (`value` holds the selected index),
-    //    with `global` true when the checkbox is checked.
+    // 8 a colour on a colour wheel (`value` holds 0xRRGGBB, -1 for none),
+    // 9 a drop-down whose list narrows as one types (#381).
     kind: int,
     value: int,
     options: [string],
     min: int,
     max: int,
     text: string,
-    global: bool,
     // What a tickbox reads in place of its label, words and symbols ("Da",
     // a segno, "al", a coda); empty for the label (#353).
     parts: [FieldPart],
 }
 
+
+// Which options a search shows (#381): main.rs answers with the palette
+// search's rule, every word typed in the name, whatever the case.
+export global Search {
+    pure callback matches(string, string) -> bool;
+    // The first of the options that matches the query, or -1: Enter
+    // picks it.
+    pure callback first([string], string) -> int;
+}
+
+// A drop-down for long lists (#381): it shows the option picked; a click
+// opens a search field over the options, and typing keeps only those
+// whose names hold every word typed. Enter or a click picks one.
+component SearchChoice inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    callback selected(int);
+    property <string> query;
+    min-height: 32px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Palette.border;
+    background: touch.has-hover ? Palette.control-background.darker(0.05) : Palette.control-background;
+    accessible-role: combobox;
+    accessible-value: root.options[root.current];
+    accessible-action-default => { root.query = ""; popup.show(); }
+    touch := TouchArea {
+        clicked => { root.query = ""; popup.show(); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        Text {
+            text: root.options[root.current];
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            color: Palette.control-foreground;
+        }
+        Image {
+            width: 12px;
+            source: @image-url("../../../assets/icons/ui/chevron-down.svg");
+            colorize: Palette.control-foreground.transparentize(0.4);
+        }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 2px;
+        width: max(root.width, 220px);
+        height: 300px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Palette.border;
+            background: Palette.background;
+            drop-shadow-blur: 6px;
+            drop-shadow-color: #0004;
+            VerticalLayout {
+                padding: 4px;
+                spacing: 4px;
+                search := LineEdit {
+                    placeholder-text: "Type to filter";
+                    text <=> root.query;
+                    init => { self.focus(); }
+                    accepted => {
+                        let i = Search.first(root.options, root.query);
+                        if (i >= 0) {
+                            root.selected(i);
+                            popup.close();
+                        }
+                    }
+                }
+                ScrollView {
+                    VerticalLayout {
+                        alignment: start;
+                        for o[i] in root.options : Rectangle {
+                            property <bool> shown: Search.matches(o, root.query);
+                            visible: self.shown;
+                            height: self.shown ? 26px : 0px;
+                            border-radius: 3px;
+                            background: i == root.current ? Palette.selection-background.transparentize(0.6)
+                                : row-touch.has-hover ? Palette.foreground.transparentize(0.92) : transparent;
+                            row-touch := TouchArea {
+                                clicked => {
+                                    root.selected(i);
+                                    popup.close();
+                                }
+                            }
+                            Text {
+                                x: 8px;
+                                width: parent.width - 16px;
+                                height: parent.height;
+                                text: o;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 // The rows of the Bar and Note tabs, each as its kind says: label on the
 // left (40 %), control filling the rest.
@@ -724,15 +835,43 @@ component FieldRows inherits VerticalLayout {
     in property <[InspectorField]> fields;
     callback changed(string, int);
     callback edited(string, string);
-    callback global-changed(string, bool);
+    // A heading was clicked: its section folds or unfolds (#389).
+    callback folded(string);
     spacing: 6px;
     for f in root.fields : VerticalLayout {
-        if f.kind == 0 : VerticalLayout {
-            padding-top: 6px;
-            Text {
-                text: f.label;
-                font-size: 13px;
-                font-weight: 700;
+        // A heading: a chevron and the title, as the palette's groups have
+        // (its value is 1 while folded).
+        if f.kind == 0 : Rectangle {
+            height: 26px;
+            accessible-role: button;
+            accessible-label: f.label;
+            accessible-expandable: true;
+            accessible-expanded: f.value == 0;
+            fold-touch := TouchArea {
+                clicked => { root.folded(f.id); }
+            }
+            HorizontalLayout {
+                padding-top: 6px;
+                spacing: 4px;
+                alignment: start;
+                Image {
+                    width: 12px;
+                    source: f.value == 1 ? @image-url("../../../assets/icons/ui/chevron-right.svg") : @image-url("../../../assets/icons/ui/chevron-down.svg");
+                    colorize: Palette.foreground.transparentize(fold-touch.has-hover ? 0.2 : 0.5);
+                }
+                Text {
+                    text: f.label;
+                    font-size: 13px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                // A name after the title, as the time signature's (#380).
+                if f.text != "" : Text {
+                    text: "- " + f.text;
+                    font-size: 13px;
+                    font-italic: true;
+                    vertical-alignment: center;
+                }
             }
         }
         if f.kind == 1 : HorizontalLayout {
@@ -776,6 +915,18 @@ component FieldRows inherits VerticalLayout {
                 model: f.options;
                 current-index: f.value;
                 selected => { root.changed(f.id, self.current-index); }
+            }
+        }
+        if f.kind == 9 : HorizontalLayout {
+            spacing: 6px;
+            max-height: 40px;
+            Text { text: f.label; font-size: 12px; vertical-alignment: center; width: 40%; wrap: word-wrap; }
+            SearchChoice {
+                min-width: 60px;
+                horizontal-stretch: 1;
+                options: f.options;
+                current: f.value;
+                selected(i) => { root.changed(f.id, i); }
             }
         }
         if f.kind == 3 : HorizontalLayout {
@@ -842,15 +993,12 @@ component FieldRows inherits VerticalLayout {
         }
         if f.kind == 8 : HorizontalLayout {
             spacing: 6px;
-            // Colour swatches: Auto + 7 vibrant colours.
-            ColourSwatches {
-                picked: f.value;
-                clicked(i) => { root.changed(f.id, i); }
-            }
-            CheckBox {
-                text: "Global";
-                checked <=> f.global;
-                toggled => { root.global-changed(f.id, self.checked); }
+            Text { text: f.label; font-size: 12px; vertical-alignment: center; width: 40%; wrap: word-wrap; }
+            ColourPicker {
+                horizontal-stretch: 1;
+                value: f.value;
+                accessible-name: f.label;
+                picked(v) => { root.changed(f.id, v); }
             }
         }
     }
@@ -869,6 +1017,10 @@ component TrackTab inherits Rectangle {
     // The section at the index moves up (true) or down: its effects run
     // earlier or later.
     callback section-moved(int, bool);
+    // A heading of the track's rows, or the title of the plugin section at
+    // the index, was clicked: it folds or unfolds (#389).
+    callback folded(string);
+    callback section-folded(int);
     // As wide as the panel, or wider when something in it can't be
     // narrower (a plugin's label never wraps): then it scrolls sideways.
     scroll := ScrollView {
@@ -883,18 +1035,37 @@ component TrackTab inherits Rectangle {
                 fields: root.fields;
                 changed(id, v) => { root.changed(id, v); }
                 edited(id, t) => { root.edited(id, t); }
+                folded(id) => { root.folded(id); }
             }
             for section[i] in root.sections : VerticalLayout {
                 spacing: 2px;
                 Rectangle { height: 1px; background: Palette.border; }
                 HorizontalLayout {
                     spacing: 2px;
-                    Text {
-                        text: section.title;
-                        font-size: 13px;
-                        font-weight: 700;
-                        vertical-alignment: center;
+                    Rectangle {
                         horizontal-stretch: 1;
+                        accessible-role: button;
+                        accessible-label: section.title;
+                        accessible-expandable: true;
+                        accessible-expanded: !section.folded;
+                        section-touch := TouchArea {
+                            clicked => { root.section-folded(i); }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            Image {
+                                width: 12px;
+                                source: section.folded ? @image-url("../../../assets/icons/ui/chevron-right.svg") : @image-url("../../../assets/icons/ui/chevron-down.svg");
+                                colorize: Palette.foreground.transparentize(section-touch.has-hover ? 0.2 : 0.5);
+                            }
+                            Text {
+                                text: section.title;
+                                font-size: 13px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                        }
                     }
                     if section.up || section.down : IconButton {
                         width: 24px;
@@ -913,7 +1084,11 @@ component TrackTab inherits Rectangle {
                         clicked => { root.section-moved(i, false); }
                     }
                 }
+                // Folded, the plugin's view stays made but takes no room,
+                // so unfolding it doesn't build it again.
                 ComponentContainer {
+                    visible: !section.folded;
+                    height: section.folded ? 0px : self.preferred-height;
                     component-factory: section.factory;
                 }
             }
@@ -924,37 +1099,76 @@ component TrackTab inherits Rectangle {
 // The Bar tab: the caret's bar, each voice's beats against the time
 // signature (Mateus, 20 Oct 2026), then the bar's own fields, which change
 // the bar (or the selection's bars) as they are used (issue #177).
-// The caret's bar in the Player row (#368; it was the Bar tab's head): its
-// number and time signature, a box a voice with its beats counted against
+// The caret's bar in the Player row (#368; it was the Bar tab's head): a
+// box drawn as the speed's text box (#390) with the bar's number and time
+// signature over where the caret is, as tall as the voices' boxes and
+// lined up with them; then a box a voice with its beats counted against
 // the signature, green when full and red when short or too long, the
-// caret's voice outlined, then where the caret is. Fixed widths, so the
-// centred row doesn't move as the caret does.
+// caret's voice outlined. Fixed widths, so the centred row doesn't move as
+// the caret does.
 component BarInfo inherits HorizontalLayout {
     in property <string> heading;
     in property <string> caret;
     in property <[InspectorVoice]> voices;
+    callback voice-picked(int);
     spacing: 6px;
     alignment: start;
-    Text {
-        width: 96px;
-        text: root.heading;
-        font-size: 12px;
-        font-weight: 700;
-        vertical-alignment: center;
-        overflow: elide;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 104px;
+            height: 34px;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Palette.border;
+            background: Palette.control-background;
+            VerticalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                alignment: center;
+                Text {
+                    text: root.heading;
+                    font-size: 11px;
+                    font-weight: 700;
+                    overflow: elide;
+                    color: Palette.control-foreground;
+                }
+                Text {
+                    text: root.caret;
+                    font-size: 10px;
+                    overflow: elide;
+                    color: Palette.control-foreground.transparentize(0.25);
+                }
+            }
+        }
     }
+    // Each voice's box picks it (#387): the voices left the palette.
     for v in root.voices : VerticalLayout {
         alignment: center;
         Rectangle {
-            width: 120px;
+            width: v.compact ? 26px : 120px;
             height: 34px;
             border-radius: 4px;
             background: v.fill == 0 ? Look.accent.transparentize(0.7)
                 : v.fill == 1 || v.fill == 2 ? Look.error.transparentize(0.7)
-                : Palette.foreground.transparentize(0.92);
+                : Palette.foreground.transparentize(pick.has-hover ? 0.85 : 0.92);
             border-width: v.current ? 1px : 0px;
             border-color: Palette.foreground.transparentize(0.3);
-            VerticalLayout {
+            accessible-role: button;
+            accessible-label: v.name;
+            accessible-action-default => { root.voice-picked(v.voice); }
+            pick := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.voice-picked(v.voice); }
+            }
+            if v.compact : Text {
+                text: v.voice + 1;
+                font-size: 11px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: Palette.foreground.transparentize(0.4);
+            }
+            if !v.compact : VerticalLayout {
                 padding-left: 6px;
                 padding-right: 6px;
                 alignment: center;
@@ -966,17 +1180,9 @@ component BarInfo inherits HorizontalLayout {
                 Text { text: v.state; font-size: 10px; overflow: elide; color: Palette.foreground.transparentize(0.25); }
             }
             Tooltip {
-                text: @markdown("\{v.name}: \{v.count}, \{v.state}");
+                text: v.compact ? @markdown("\{v.name}: empty; click to edit it") : @markdown("\{v.name}: \{v.count}, \{v.state}");
             }
         }
-    }
-    Text {
-        width: 76px;
-        text: root.caret;
-        font-size: 11px;
-        vertical-alignment: center;
-        overflow: elide;
-        color: Palette.foreground.transparentize(0.3);
     }
 }
 
@@ -986,7 +1192,7 @@ component BarTab inherits Rectangle {
     in property <[InspectorField]> fields;
     callback changed(string, int);
     callback edited(string, string);
-    callback global-changed(string, bool);
+    callback folded(string);
     // As wide as the panel, or wider when something in it can't be
     // narrower (a plugin's label never wraps): then it scrolls sideways.
     scroll := ScrollView {
@@ -1006,7 +1212,7 @@ component BarTab inherits Rectangle {
                 fields: root.fields;
                 changed(id, v) => { root.changed(id, v); }
                 edited(id, t) => { root.edited(id, t); }
-                global-changed(id, g) => { root.global-changed(id, g); }
+                folded(id) => { root.folded(id); }
             }
         }
     }
@@ -1017,6 +1223,7 @@ component BarTab inherits Rectangle {
 component NoteTab inherits Rectangle {
     in property <[InspectorField]> fields;
     callback changed(string, int);
+    callback folded(string);
     // As wide as the panel, or wider when something in it can't be
     // narrower (a plugin's label never wraps): then it scrolls sideways.
     scroll := ScrollView {
@@ -1029,6 +1236,7 @@ component NoteTab inherits Rectangle {
             FieldRows {
                 fields: root.fields;
                 changed(id, v) => { root.changed(id, v); }
+                folded(id) => { root.folded(id); }
             }
         }
     }
@@ -1414,6 +1622,8 @@ export component AppWindow inherits Window {
     // Design Mode (docs/design/palette.md): systems show their bar counts
     // and the page menu sets them.
     in-out property <bool> design-mode: false;
+    // Editing every voice at once: the Edit menu's tick (#387).
+    in-out property <bool> multivoice: false;
     // The window's own colours (Mateus, 27 Oct 2026): until the user picks
     // View → Dark Interface, they follow the desktop's light or dark
     // setting, and are light when the desktop says nothing; main.rs
@@ -1427,6 +1637,17 @@ export component AppWindow inherits Window {
     // The plugin windows, tabs and the settings follow it.
     changed dark-interface => { root.settings-changed(); }
     in-out property <bool> dynamics: false;
+    // Settings → Viewer → Show bar numbers (#378), in `BarNumbers::ALL`
+    // order: all, first of row, none.
+    in-out property <int> bar-numbers: 1;
+    // Settings → Viewer → Time signature symbols, for the score and the
+    // tablature each (#380).
+    in-out property <bool> time-symbols-staff: false;
+    in-out property <bool> time-symbols-tab: false;
+    // Settings → Viewer → Distinguish hammer-ons and pull-offs (#387).
+    in-out property <bool> hp-letters: false;
+    in property <image> time-common-icon;
+    in property <image> time-cut-icon;
     in-out property <bool> play-engraved-beat: true;
     // Settings → the count-in and metronome a session starts with (#339).
     in-out property <bool> count-in-default: false;
@@ -1467,6 +1688,8 @@ export component AppWindow inherits Window {
     in property <[PaletteGroupRow]> palette-groups;
     callback palette-group-clicked(int);
     callback palette-tool-clicked(string);
+    // A voice's box in the Player row was clicked: edit that voice (#387).
+    callback voice-picked(int);
 
     // The player (top area; player.rs). Off while nothing can play the
     // score; `player-why` follows the controls' names in their tooltips.
@@ -1512,6 +1735,7 @@ export component AppWindow inherits Window {
     // The footer: the latest message, how many there are, and all of them
     // (newest first) when expanded.
     in property <string> footer-text;
+    in property <string> footer-time;
     in property <int> footer-level;
     in property <int> footer-count;
     in property <string> footer-link-text;
@@ -1528,6 +1752,8 @@ export component AppWindow inherits Window {
     callback advice-done();
     in property <[FooterRow]> footer-rows;
     property <bool> footer-expanded: false;
+    // The footer's Clear button: forget every message.
+    callback footer-clear();
 
     in property <[ShortcutLine]> shortcut-left-column;
     in property <[ShortcutLine]> shortcut-center-column;
@@ -1620,6 +1846,10 @@ export component AppWindow inherits Window {
     // plugin's own view.
     in property <[PluginSection]> track-sections;
     callback track-section-moved(int, bool);
+    // An Inspector heading, or a plugin's section in the Track tab, was
+    // clicked: it folds or unfolds (#389).
+    callback inspector-folded(string);
+    callback track-section-folded(int);
     in property <bool> transpose-dialog-shown: false;
     in property <string> transpose-heading;
     in-out property <int> transpose-amount;
@@ -1728,7 +1958,6 @@ export component AppWindow inherits Window {
     in property <[InspectorField]> note-fields;
     callback bar-changed(string, int);
     callback bar-edited(string, string);
-    callback bar-global-changed(string, bool);
     // The Song tab: the score's information (M3 slice 6).
     in property <[SongField]> song-fields;
     callback song-edited(string, string);
@@ -1827,6 +2056,12 @@ export component AppWindow inherits Window {
             MenuItem { title: "Copy (Ctrl + C)"; enabled: root.has-score; activated => { root.edit-command("copy"); } }
             MenuItem { title: "Paste (Ctrl + V)"; enabled: root.has-score; activated => { root.edit-command("paste"); } }
             MenuSeparator { }
+            // Off the palette (and Design Mode out of View) since #387; the
+            // tick follows the window's state, which the menu turns before
+            // it calls.
+            MenuItem { title: "Multivoice (Ctrl + M)"; enabled: root.has-score; checkable: true; checked <=> root.multivoice; activated => { root.edit-command("multivoice"); } }
+            MenuItem { title: "Design Mode"; enabled: root.has-score; checkable: true; checked <=> root.design-mode; activated => { root.settings-changed(); } }
+            MenuSeparator { }
             // The palette has Chord, Text, Lyrics and Custom N-tuplet, so the
             // menu doesn't (#339); their keys work as before. Beat, Bar and
             // Track each have a submenu of their own. The keys are taken on
@@ -1898,7 +2133,6 @@ export component AppWindow inherits Window {
                 MenuItem { title: "Parchment"; checkable: true; checked <=> root.layout-3; activated => { root.pick-layout(3); root.settings-changed(); } }
             }
             MenuItem { title: "Dynamics"; checkable: true; checked <=> root.dynamics; activated => { root.settings-changed(); } }
-            MenuItem { title: "Design Mode"; checkable: true; checked <=> root.design-mode; activated => { root.settings-changed(); } }
             MenuItem { title: "Next Bar That Doesn't Add Up…"; enabled: root.bad-bars; shortcut: @keys(F4); activated => { root.next-bad-bar(); } }
             MenuSeparator { }
             MenuItem { title: "Toolbar"; checkable: true; checked <=> root.toolbar-shown; }
@@ -2240,6 +2474,7 @@ export component AppWindow inherits Window {
                         heading: root.bar-info-heading;
                         caret: root.bar-info-caret;
                         voices: root.bar-info-voices;
+                        voice-picked(v) => { root.voice-picked(v); }
                     }
                 }
                 // The area's Rectangle isn't a layout: without a size, the
@@ -2580,17 +2815,20 @@ export component AppWindow inherits Window {
                             changed(id, v) => { root.track-changed(id, v); }
                             edited(id, t) => { root.track-edited(id, t); }
                             section-moved(i, up) => { root.track-section-moved(i, up); }
+                            folded(id) => { root.inspector-folded(id); }
+                            section-folded(i) => { root.track-section-folded(i); }
                         }
                         if root.right-area.active-id == "bar" && root.has-score : BarTab {
                             scope: root.bar-scope;
                             fields: root.bar-fields;
                             changed(id, v) => { root.bar-changed(id, v); }
                             edited(id, t) => { root.bar-edited(id, t); }
-                            global-changed(id, g) => { root.bar-global-changed(id, g); }
+                            folded(id) => { root.inspector-folded(id); }
                         }
                         if root.right-area.active-id == "note" && root.has-score : NoteTab {
                             fields: root.note-fields;
                             changed(id, v) => { root.note-changed(id, v); }
+                            folded(id) => { root.inspector-folded(id); }
                         }
                         if root.right-area.active-id == "song" && root.has-score : SongView {
                             fields: root.song-fields;
@@ -2789,6 +3027,12 @@ export component AppWindow inherits Window {
                         alignment: center;
                         LevelDot { level: root.footer-level; }
                     }
+                    if root.footer-count > 0 : Text {
+                        text: root.footer-time;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        color: Palette.foreground.transparentize(0.5);
+                    }
                     Text {
                         // As wide as its text, so a link follows it; elided
                         // when the line is too short.
@@ -2811,6 +3055,16 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                         color: Palette.foreground.transparentize(0.5);
                     }
+                    if root.footer-count > 0 : VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            width: 24px;
+                            height: 22px;
+                            icon: @image-url("../../../assets/icons/ui/clear.svg");
+                            tip: "Clear messages";
+                            clicked => { root.footer-clear(); }
+                        }
+                    }
                 }
                 if root.footer-expanded : ScrollView {
                     VerticalLayout {
@@ -2824,6 +3078,12 @@ export component AppWindow inherits Window {
                                 alignment: start;
                                 padding-top: 5px;
                                 LevelDot { level: row.level; }
+                            }
+                            Text {
+                                text: row.time;
+                                font-size: 11px;
+                                vertical-alignment: top;
+                                color: Palette.foreground.transparentize(0.5);
                             }
                             Text {
                                 text: row.text;
@@ -2840,6 +3100,15 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                }
+                if root.footer-expanded && root.footer-count > 0 : IconButton {
+                    x: parent.width - 2 * self.width - 22px;
+                    y: 4px;
+                    width: 24px;
+                    height: 24px;
+                    icon: @image-url("../../../assets/icons/ui/clear.svg");
+                    tip: "Clear messages";
+                    clicked => { root.footer-clear(); }
                 }
                 if root.footer-expanded : IconButton {
                     x: parent.width - self.width - 18px;
@@ -2971,6 +3240,12 @@ export component AppWindow inherits Window {
         paper: root.paper;
         dark-interface: root.dark-interface;
         dark-page <=> root.dark-page;
+        bar-numbers <=> root.bar-numbers;
+        time-symbols-staff <=> root.time-symbols-staff;
+        time-symbols-tab <=> root.time-symbols-tab;
+        hp-letters <=> root.hp-letters;
+        time-common-icon: root.time-common-icon;
+        time-cut-icon: root.time-cut-icon;
         play-engraved-beat <=> root.play-engraved-beat;
         count-in <=> root.count-in-default;
         metronome <=> root.metronome-default;

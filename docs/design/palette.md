@@ -8,7 +8,7 @@ Forty-nine of the palette's 124 tools did nothing:
 
 | Group | Tools |
 | --- | --- |
-| Voices and modes | Multivoice, Design Mode |
+| Voices and modes (gone since #387) | Multivoice, Design Mode |
 | Bar | Single and Double Repeat Sign (simile), 8va, 8vb, 15ma, 15mb |
 | Note | Nested N-tuplet, Fermata, Double Flat, Flat, Natural, Sharp, Double Sharp, Change Accidental, Crescendo, Decrescendo |
 | Effects | Legato (slur), Sustain Pedal, Fade-out, Volume Swell, Upper and Lower Mordent, Turn, Inverted Turn, Wide Left-Hand Vibrato, Slight Bridge Vibrato, Downward and Upward Arpeggio, Rasgueado, Left-Hand Fingering (Right-Hand Fingering and the pick strokes are the picking plugin's since #364), String Number, Finger and Thumb Golpe, Upward and Downward Pick Scrape, Dead Slap |
@@ -25,7 +25,14 @@ None of the rest was in the score model. The Guitar Pro readers warned and dropp
 - **Picking is the picking plugin's** (#364, Mateus, 30 Nov 2026: "move the palette tools from the core editor into the plugin"): oxiguitar-picking puts Downward and Upward Pickstroke and one button for each right-hand finger (p, i, m, a) on the palette, which the core no longer has, and plays them. The core still holds, reads, writes and draws pick strokes and right-hand fingers, sets them from the Note tab, and keeps Shift + D and Shift + U (plugin keys need Ctrl or Alt).
 - **Spellings: keep the file's.** A note keeps the spelling its file gives where it differs from the one OxiGuitar would work out, so scores look as their authors wrote them.
 - **Multivoice and Design Mode are both in v0.17.**
-- **A button engraves or opens a dialog (#353, 30 Nov 2026):** "In order to have an icon in the palette, clicking the icon must either open a dialog or engrave something in the canvas." Rhythmic Interpretation, Alternate Endings, Directions and Section only showed the Bar tab, so they left the palette (their keys still show it); `palette::tests::every_tool_engraves_opens_a_dialog_or_switches_a_mode` keeps it so. The Bar tab shows the segno, coda, their doubles and the double bar line as symbols (`icons::INSPECTOR`).
+- **A button engraves or opens a dialog (#353, 30 Nov 2026):** "In order to have an icon in the palette, clicking the icon must either open a dialog or engrave something in the canvas." Rhythmic Interpretation, Alternate Endings, Directions and Section only showed the Bar tab, so they left the palette (their keys still show it); `palette::tests::every_tool_engraves_or_opens_a_dialog` keeps it so. The Bar tab shows the segno, coda, their doubles and the double bar line as symbols (`icons::INSPECTOR`).
+- **The clean-up of #387 (6 Dec 2026):**
+  - Off the palette, keeping their keys: Lower and Raise by a Semitone, Multiple Ties, Change Accidental, the four slides in and out (the Note tab's Slide in and Slide out set them), Hammer-on/Pull-off, the Chords button of Voices and Modes (Notation's Chord opens the same dialog).
+  - **Legato is hammer-on and pull-off**: the Legato tool writes `hammer_pull` on the notes (sound and arc); a file's slur (`Beat::slur`) is still read, drawn and written. A run of legato notes on a string is one arc with no letter; with View → Settings → Viewer → "Distinguish hammer-ons and pull-offs" (`Options::hp_letters`, `view.hp_letters` in settings.json) it is split where it turns up or down the neck, with an H or a P over each arc.
+  - **One tool per family** (`palette::FAMILIES`): Grace Note (the crossed eighth; before the beat first), Arpeggio (up first), Brush (down first), Pick Scrape (down first), Ornament (the turn; turn first). The tool is lit when the beat or note has any member; a click then takes that member off. The Note tab picks the member: Grace note, Arpeggio, Brush, Pick scrape, Ornament. Guitar Pro has no grace note after the beat, so there is none. The automation tool's `palette` keeps every member's own id.
+  - **Beaming** stays in the model and files (Guitar Pro's per-beat beaming), leaves the palette, and is the Note tab's Beaming row (Automatic, Force, Break, Break secondary).
+  - **Voices and Modes is gone**: the voices are picked by their boxes in the Player row (an empty voice has a small box with its number); Multivoice and Design Mode are ticks in the Edit menu (Design Mode left View); Lyrics went to Notation.
+  - Let Ring's icon is a dashed arrow forward.
 
 ## The model
 
@@ -107,6 +114,10 @@ Guitar Pro 8's Design Mode sets bars per system, bar widths and beat positions b
 ## The Guitar Pro plugin
 
 oxiguitar-guitarpro reads and writes every mark (alphaTab's GPIF reader is the reference for element names, MPL-2.0, read, never copied), keeps a note's spelling (the core drops the ones it would choose itself when the file opens), reads the systems layouts, copies a simile bar's source into it, and turns the sustain-pedal automations into beat marks. Pick scrape and Force Groups have no known Guitar Pro form: the .gp writer names them as losses. The .gp5 writer keeps what GP5 holds (slight and wide vibratos, fade-out and swell, rasgueado, string numbers, fingering) and names the rest. The plugin is built on the SDK pinned to the core commit, moved to the v0.17.0 tag once it exists, and released after the core.
+
+## Vibrato and fades leave the palette (#379, #388; 6 Dec 2026)
+
+Mateus: vibrato is its own plugin (oxiguitar-vibrato), and fade in, fade out and volume swell are special cases of the volume plugin's curve (oxiguitar-volume). The core keeps reading, writing, drawing and playing the marks (slight and wide left-hand vibrato, slight and wide bridge vibrato, the three fades), and the keys (V, Ctrl + Alt + W, <) and the Note tab still write them; the palette no longer offers the seven tools, and the `palette` automation tool no longer puts them (the plugins' own tools take options). With the plugins loaded they put their tools on the palette and play the marks their way.
 
 ## Pull requests
 

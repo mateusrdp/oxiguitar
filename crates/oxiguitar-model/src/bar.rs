@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Duration, Note, Ratio};
+use crate::{Color, Duration, Note, Ratio};
 
 /// One bar of one staff.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +26,13 @@ pub struct Bar {
     /// A simile (repeat) sign drawn in place of the bar's music, which is a
     /// copy of the bar or bars it repeats (docs/design/palette.md).
     pub simile: Option<Simile>,
+    /// This track's own colour for the bar's lines and notes, over the
+    /// master bar's ([`crate::MasterBar::bar_color`]); `None` for that one.
+    /// Every staff of the track holds the same.
+    pub bar_color: Option<Color>,
+    /// This track's own tint for the bar (#382), over the master bar's
+    /// ([`crate::MasterBar::bar_fill`]); `None` for that one.
+    pub bar_fill: Option<Color>,
     /// What plugins keep on it, by plugin id: a JSON object as text each,
     /// opaque to the core. It goes where the bar goes (edits, copies, undo)
     /// and is saved beside the score (`FILE.oxg`), since no score format holds
@@ -39,6 +46,8 @@ impl Default for Bar {
             clef: Clef::Treble8vb,
             voices: vec![Voice::default()],
             simile: None,
+            bar_color: None,
+            bar_fill: None,
             plugins: BTreeMap::new(),
         }
     }
