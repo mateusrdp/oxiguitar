@@ -6,13 +6,13 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Added
 
-- **Footer messages show when they came, and a button clears them** (#377). Every message starts with the local time it arrived (14:05:09), stamped by OxiGuitar for every sender, plugins included, so a stale instruction is easy to tell from a new one. The Clear button at the end of the footer's line, or beside the chevron when it is expanded, forgets them all.
-
 - **Settings > Viewer > Show bar numbers** (#378): **All**, **First of row** (as before, the default) or **None**. Saved in settings.json; PDFs follow it too.
+- **Footer messages show when they came, and a button clears them** (#377). Every message starts with the local time it arrived (14:05:09), stamped by OxiGuitar for every sender, plugins included, so a stale instruction is easy to tell from a new one. The Clear button at the end of the footer's line, or beside the chevron when it is expanded, forgets them all.
 
 ### Changed
 
 - **Alt + Up and Down skip strings the beat already uses** (#386). A note moves to the nearest string in that direction that is free and can play its pitch, so two melodic lines can cross. It used to stop at a used neighbour.
+- **The caret's position sits in a box under the bar number and time signature** in the Player row (#390), drawn like the Speed field and lined up with the voices' boxes.
 
 ## [0.27.1] - 2026-12-02
 

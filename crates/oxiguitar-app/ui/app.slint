@@ -927,23 +927,48 @@ component TrackTab inherits Rectangle {
 // signature (Mateus, 20 Oct 2026), then the bar's own fields, which change
 // the bar (or the selection's bars) as they are used (issue #177).
 // The caret's bar in the Player row (#368; it was the Bar tab's head): its
-// number and time signature, a box a voice with its beats counted against
-// the signature, green when full and red when short or too long, the
-// caret's voice outlined, then where the caret is. Fixed widths, so the
-// centred row doesn't move as the caret does.
+// number and time signature over where the caret is (in a box drawn as the
+// speed's text box, #390), then a box a voice with its beats counted
+// against the signature, green when full and red when short or too long,
+// the caret's voice outlined. The first column is as tall as the voices'
+// boxes, its top and bottom on theirs. Fixed widths, so the centred row
+// doesn't move as the caret does.
 component BarInfo inherits HorizontalLayout {
     in property <string> heading;
     in property <string> caret;
     in property <[InspectorVoice]> voices;
     spacing: 6px;
     alignment: start;
-    Text {
-        width: 96px;
-        text: root.heading;
-        font-size: 12px;
-        font-weight: 700;
-        vertical-alignment: center;
-        overflow: elide;
+    VerticalLayout {
+        alignment: center;
+        VerticalLayout {
+            width: 96px;
+            height: 34px;
+            spacing: 2px;
+            Text {
+                text: root.heading;
+                font-size: 12px;
+                font-weight: 700;
+                vertical-alignment: top;
+                overflow: elide;
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Palette.border;
+                background: Palette.control-background;
+                Text {
+                    x: 6px;
+                    width: parent.width - 12px;
+                    text: root.caret;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    color: Palette.control-foreground;
+                }
+            }
+        }
     }
     for v in root.voices : VerticalLayout {
         alignment: center;
@@ -971,14 +996,6 @@ component BarInfo inherits HorizontalLayout {
                 text: @markdown("\{v.name}: \{v.count}, \{v.state}");
             }
         }
-    }
-    Text {
-        width: 76px;
-        text: root.caret;
-        font-size: 11px;
-        vertical-alignment: center;
-        overflow: elide;
-        color: Palette.foreground.transparentize(0.3);
     }
 }
 
