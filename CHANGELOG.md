@@ -16,6 +16,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 ### Changed
 
 - **New trills go in thirty-seconds** (#385): a trill from the palette or its key now alternates twice as fast as before, so a quarter note trills eight times rather than four; the Note tab still sets sixteenths or sixty-fourths. A .gp file holds trills only in sixteenths, so saving a faster one there names it among what the file can't hold, as before. With oxiguitar-midi's next release, every hammer-on, pull-off and note of a trill or an ornament is struck again softly instead of bending the ringing note, so they no longer sound slid.
+- **Every trill plays in thirty-seconds or faster** (#385). A trill written in sixteenths, such as every trill in a .gp file, now plays like a new trill rather than at half its speed; one written in sixty-fourths keeps its speed.
 
 ## [0.29.0] - 2026-12-06
 
