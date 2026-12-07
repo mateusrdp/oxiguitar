@@ -19,8 +19,10 @@
 //!   is their written value at the tempo there.
 //! - A strum spreads the beat's notes over its value, from the lowest
 //!   string for a down strum, from the highest for an up strum.
-//! - Tremolo picking and trills repeat the note at their value; a trill's
-//!   alternations are slurred.
+//! - Tremolo picking repeats the note at its value. A trill alternates at
+//!   its value or in thirty-seconds, whichever is faster, slurred: written
+//!   sixteenths (all a .gp file holds) sounded too slow for a trill, and
+//!   every trill plays like a new one (Mateus, #385, 7 Dec 2026).
 //! - A slide to the next note glides over the last third of the note (at
 //!   most a fifth of a second); a slide in glides from three semitones away
 //!   over the first quarter (at most 0.15 s); a slide out, and a slide to
@@ -356,6 +358,9 @@ struct Work {
 }
 
 /// The seconds a note value lasts at `bpm`.
+/// The slowest a trill alternates, whatever its written speed (#385).
+const SLOWEST_TRILL: NoteValue = NoteValue::ThirtySecond;
+
 fn seconds(value: NoteValue, bpm: f64) -> f64 {
     value.length().to_f64() * 240.0 / bpm
 }
@@ -558,7 +563,8 @@ fn beat_notes(
             );
         } else if let (Some(trill), Some(string)) = (nfx.trill, note.string()) {
             let other = staff.pitch_of(string, trill.fret).map_or(key, |p| p.0);
-            repeat(work, seconds(trill.speed, span.bpm), Some(other), out);
+            let every = seconds(trill.speed, span.bpm).min(seconds(SLOWEST_TRILL, span.bpm));
+            repeat(work, every, Some(other), out);
         } else if let Some(value) = tremolo {
             tremolo_picking(work, seconds(value, span.bpm), out);
         } else {
@@ -1722,6 +1728,27 @@ mod tests {
         });
         let keys: Vec<u8> = turn.iter().filter(|n| n.beat == 2).map(|n| n.key).collect();
         assert_eq!(keys, [64, 62, 60, 62]);
+    }
+
+    #[test]
+    fn a_trill_alternates_in_thirty_seconds_or_faster() {
+        // String 2 fret 3: D 4 (62) trilled with E 4 (fret 5), a quarter.
+        let count = |speed| {
+            played(|k, b| {
+                if k == 2 {
+                    b.notes[0].effects.trill = Some(oxiguitar_model::Trill { fret: 5, speed });
+                }
+            })
+            .iter()
+            .filter(|n| n.beat == 2)
+            .map(|n| n.key)
+            .collect::<Vec<u8>>()
+        };
+        // Written sixteenths (all a .gp file holds) play like a new trill.
+        let sixteenths = count(NoteValue::Sixteenth);
+        assert_eq!(sixteenths, [62, 64, 62, 64, 62, 64, 62, 64]);
+        assert_eq!(count(NoteValue::ThirtySecond), sixteenths);
+        assert_eq!(count(NoteValue::SixtyFourth).len(), 16);
     }
 
     #[test]
