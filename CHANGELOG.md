@@ -13,6 +13,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **Folding an Inspector section no longer crashes OxiGuitar** (#408). A click on a heading of the Track, Bar or Note tab closed the app with "RefCell already borrowed".
 - **The palette's Grace Note button shows a crossed eighth note** (#407), as grace notes are engraved, in place of a lone diagonal line.
 
+### Changed
+
+- **New trills go in thirty-seconds** (#385): a trill from the palette or its key now alternates twice as fast as before, so a quarter note trills eight times rather than four; the Note tab still sets sixteenths or sixty-fourths. A .gp file holds trills only in sixteenths, so saving a faster one there names it among what the file can't hold, as before. With oxiguitar-midi's next release, every hammer-on, pull-off and note of a trill or an ornament is struck again softly instead of bending the ringing note, so they no longer sound slid.
+
 ## [0.29.0] - 2026-12-06
 
 ### Added

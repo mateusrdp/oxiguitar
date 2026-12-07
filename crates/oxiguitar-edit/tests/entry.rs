@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oxiguitar_edit::{Caret, Command, History, Selection, apply};
-use oxiguitar_model::BeatKind;
 use oxiguitar_model::Score;
+use oxiguitar_model::{BeatKind, NoteValue};
 
 /// A small, fixed random sequence (xorshift), so a failure repeats.
 struct Rng(u64);
@@ -604,6 +604,21 @@ fn saved_and_read_back(paths: Vec<PathBuf>) -> usize {
         .score;
         let mut history = History::new();
         random_edits(&mut score, &mut history, 0x51ed_270b + i as u64, 600);
+        // New trills go in thirty-seconds, which a .gp file names as a loss
+        // by design (#385): this checks everything else comes back.
+        for note in score
+            .tracks
+            .iter_mut()
+            .flat_map(|t| &mut t.staves)
+            .flat_map(|s| &mut s.bars)
+            .flat_map(|b| &mut b.voices)
+            .flat_map(|v| &mut v.beats)
+            .flat_map(|b| &mut b.notes)
+        {
+            if let Some(t) = &mut note.effects.trill {
+                t.speed = NoteValue::Sixteenth;
+            }
+        }
         let written = oxiguitar_plugin_test::released::guitar_pro::write_gp(&score).unwrap();
         assert!(
             written.losses.warning_count() == 0,
