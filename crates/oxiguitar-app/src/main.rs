@@ -824,9 +824,10 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let a = app.clone();
     ui.on_palette_searched(move |_| {
-        if let Some(ui) = a.borrow().ui.upgrade() {
-            sync_found(&ui);
-        }
+        let Some(ui) = a.borrow().ui.upgrade() else {
+            return;
+        };
+        sync_found(&ui);
     });
     let a = app.clone();
     ui.on_lyric_key(move |key, text| lyric_key(&a, key.as_str(), text.as_str()));
@@ -1177,9 +1178,10 @@ fn main() -> Result<(), slint::PlatformError> {
     let a = app.clone();
     ui.on_palette_group_clicked(move |g| {
         a.borrow_mut().palette.toggle(g as usize);
-        if let Some(ui) = a.borrow().ui.upgrade() {
-            set_palette(&a, &ui, false);
-        }
+        let Some(ui) = a.borrow().ui.upgrade() else {
+            return;
+        };
+        set_palette(&a, &ui, false);
     });
     let a = app.clone();
     ui.on_palette_tool_clicked(move |id| {

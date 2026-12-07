@@ -105,7 +105,8 @@ pub(crate) fn measure_palette(shown: Arc<Vec<palette::ShownGroup>>) {
                     return;
                 };
                 app.borrow_mut().palette_icons = Some(set);
-                if let Some(ui) = app.borrow().ui.upgrade() {
+                let ui = app.borrow().ui.upgrade();
+                if let Some(ui) = ui {
                     set_palette(&app, &ui, true);
                 }
             });

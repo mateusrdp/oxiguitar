@@ -8,6 +8,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **Power Tab files open through the new Power Tab plugin** (#384), a package of its own (`oxiguitar-powertab`, github.com/mateusrdp/oxiguitar-powertab), which reads the `.ptb` files of Power Tab Editor 1.0 to 1.7 that Ultimate Guitar and other sites host, and saves them. The `.deb` and `.rpm` suggest it beside the other format plugins; the core itself is unchanged.
 
+### Fixed
+
+- **Folding an Inspector section no longer crashes OxiGuitar** (#408). A click on a heading of the Track, Bar or Note tab closed the app with "RefCell already borrowed".
+
 ## [0.29.0] - 2026-12-06
 
 ### Added
