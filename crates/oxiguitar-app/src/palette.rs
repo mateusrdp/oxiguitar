@@ -424,7 +424,9 @@ const ACCENT: Glyph = glyph("articAccentAbove", '\u{E4A0}');
 const MARCATO: Glyph = glyph("articMarcatoAbove", '\u{E4AC}');
 const STACCATO: Glyph = glyph("articStaccatoAbove", '\u{E4A2}');
 const PEDAL: Glyph = glyph("keyboardPedalPed", '\u{E650}');
-const GRACE_SLASH: Glyph = glyph("graceNoteSlashStemUp", '\u{E564}');
+// A grace note: the whole crossed eighth note. `graceNoteSlashStemUp`
+// (U+E564) is only its slash, a diagonal line on its own (#407).
+const ACCIACCATURA: Glyph = glyph("graceNoteAcciaccaturaStemUp", '\u{E560}');
 const TURN: Glyph = glyph("ornamentTurn", '\u{E567}');
 const TRILL: Glyph = glyph("ornamentTrill", '\u{E566}');
 
@@ -526,7 +528,7 @@ pub(crate) const GROUPS: &[Group] = &[
                 Face::Text("A.H."),
             ),
             tool("bend", "Bend", Face::Drawn(bend)),
-            tool("grace", "Grace Note", Face::Drawn(grace)),
+            tool("grace", "Grace Note", Face::Symbol(ACCIACCATURA)),
             tool(
                 "tremolo-picking",
                 "Tremolo Picking",
@@ -827,13 +829,6 @@ fn bend(p: &mut Pen<'_>) {
         );
     p.stroke(path, LINE);
     p.arrowhead(2.6 * S, -3.6 * S, 0.0, -1.0, 1.1 * S);
-}
-
-/// A slashed grace note, a barline and a quarter note; `before` puts the
-/// grace note before the barline.
-/// A grace note: the crossed eighth note it is engraved as (#387).
-fn grace(p: &mut Pen<'_>) {
-    p.sym(GRACE_SLASH, 0.0, 0.0);
 }
 
 /// Let ring: a dashed arrow forward (#387).

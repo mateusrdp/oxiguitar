@@ -11,6 +11,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 ### Fixed
 
 - **Folding an Inspector section no longer crashes OxiGuitar** (#408). A click on a heading of the Track, Bar or Note tab closed the app with "RefCell already borrowed".
+- **The palette's Grace Note button shows a crossed eighth note** (#407), as grace notes are engraved, in place of a lone diagonal line.
 
 ## [0.29.0] - 2026-12-06
 
