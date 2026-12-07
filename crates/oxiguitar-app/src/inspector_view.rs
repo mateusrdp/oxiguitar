@@ -644,9 +644,13 @@ pub(crate) fn inspector_folded(app: &Shared, key: &str) {
         return;
     }
     toggle_fold(app, key);
-    if let Some(ui) = app.borrow().ui.upgrade() {
-        sync_inspector(app, &ui);
-    }
+    // The window is taken out of the borrow before syncing: an `if let` on
+    // `app.borrow()` would hold it through `sync_inspector`, which borrows
+    // the app mutably (#408).
+    let Some(ui) = app.borrow().ui.upgrade() else {
+        return;
+    };
+    sync_inspector(app, &ui);
 }
 
 /// The title of the Track tab's plugin section `index` was clicked: it

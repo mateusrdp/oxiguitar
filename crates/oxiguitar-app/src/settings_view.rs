@@ -68,9 +68,10 @@ pub(crate) fn init(app: &Shared, ui: &AppWindow) {
 /// The worker listed the installed font families.
 pub(crate) fn families(app: &Shared, families: Vec<String>) {
     app.borrow_mut().font_families = families;
-    if let Some(ui) = app.borrow().ui.upgrade() {
-        show(app, &ui);
-    }
+    let Some(ui) = app.borrow().ui.upgrade() else {
+        return;
+    };
+    show(app, &ui);
 }
 
 fn field_at(row: i32) -> Option<PageField> {
@@ -93,7 +94,8 @@ fn applied(app: &Shared) {
             sync_footer(app);
         }
     }
-    if let Some(ui) = app.borrow().ui.upgrade() {
+    let ui = app.borrow().ui.upgrade();
+    if let Some(ui) = ui {
         show(app, &ui);
     }
     settings_changed(app);
