@@ -11,9 +11,9 @@
 # environment (so a new repository publishes its manual from GitHub Actions at
 # once, main allowed to deploy), and the PACKAGES_TOKEN secret (its value
 # can't be read, so it is asked for: see scripts/lib/packages-token.sh). The
-# starting files (LICENSE, README.md, CONTRIBUTING.md, CLAUDE.md,
-# scripts/check-dco.sh, .github/...) take oxiguitar's current check-dco.sh,
-# action pins, MSRV, rustfmt.toml, clippy.toml and deny.toml.
+# starting files (LICENSE, README.md, CONTRIBUTING.md, CLAUDE.md, .github/...)
+# take oxiguitar's current action pins, MSRV, rustfmt.toml, clippy.toml and
+# deny.toml.
 #
 # Run by the maintainer on his own machine with his gh login (Claude's
 # sessions can't write to other repositories). Needs gh, jq and git.
@@ -348,28 +348,6 @@ changes a feature, or a plugin, adds or updates both. Before opening it, run
 page on every system it tests; the full run, on your corpus
 (\`--corpus DIR\`) and the newest OxiGuitar release, is yours.
 
-## Sign-off (Developer Certificate of Origin)
-
-We use the [Developer Certificate of Origin](https://developercertificate.org/)
-instead of a contributor license agreement. By signing off a commit you state
-that you wrote it, or otherwise have the right to submit it under the
-project's license. Sign off with \`-s\`:
-
-\`\`\`sh
-git commit -s -m "Describe the change"
-\`\`\`
-
-This adds a line such as \`Signed-off-by: Your Name <you@example.com>\`, which
-must match the commit's author email. To fix a branch afterwards:
-\`git rebase --signoff develop\`, then force-push your branch.
-
-Commits made by the Claude GitHub app, which writes much of the code with the
-maintainer, carry a \`Co-Authored-By: Claude\` trailer instead. The DCO is a
-statement by a person, so the check (\`scripts/check-dco.sh\`) skips them, and
-also skips GitHub's squash merges of those pull requests into \`develop\` and
-Dependabot's commits. The maintainer's review and merge of the pull request
-into \`main\` is the human sign-off for that work.
-
 You keep the copyright on what you contribute.
 EOF
 
@@ -389,7 +367,7 @@ decisions; this file only repeats the standing rules.
 - Never commit the corpus (tabs.tar.gz, scores.tar.gz) or publish renders of it.
 - No telemetry, no uploads, no downloads by the app.
 - No emojis anywhere, including PR attribution lines.
-- No signatures or credit anywhere on GitHub: **never** write "Generated with Claude", "Generated with Claude Code" or any variant in a comment, an issue, a PR body or a review. The author line already says it. Commits carry only \`Signed-off-by: Claude <noreply@anthropic.com>\`.
+- Commits carry only \`Signed-off-by: Claude <noreply@anthropic.com>\`.
 - Keep README.md up to date with screenshots and example sounds.
 - I merge PRs and create v* tags. Whenever I need to do something on git, give me step-by-step instructions with the exact commands.
 - Stack PRs to save CI runs.
@@ -397,7 +375,7 @@ decisions; this file only repeats the standing rules.
 - Send test-build links, with their expiry dates, for each PR.
 - Locally you only have rustc 1.97: lower rust-version to 1.97 for nested plugin builds, always restore $msrv, and delete target/lib after build-plugins.sh.
 - When checking a local test run, look at the exit code and every FAILED line.
-- Never rewrite a pushed branch without asking me; never rebase a commit of mine into a branch (the DCO check fails on it).
+- Never rewrite a pushed branch without asking me; never rebase a commit of mine into a branch.
 - Every new feature or plugin comes with its tests and a row on \`docs/manual/src/features.md\` naming them, in the same PR; corpus tests use \`tests/support/corpus.rs\` and must pass on any corpus. Run \`python3 scripts/test-all.py\` before every PR (locally: \`--ignore-rust-version\`, rust-version lowered for nested builds) and read its summary.md. \`scripts/test-all.py\` is the same file in every repository: change it in all of them at once.
 - Update claude/START-HERE.md at the end of the session.
 
@@ -411,8 +389,6 @@ decisions; this file only repeats the standing rules.
 - Rust $msrv from rustup (\`rust-version\` in Cargo.toml, \`MSRV\` in ci.yml).
 EOF
 
-raw scripts/check-dco.sh "$default_branch" > "$files/scripts/check-dco.sh"
-chmod +x "$files/scripts/check-dco.sh"
 
 # The test runner and the corpus helper are the same files in every
 # repository (docs/manual/src/testing.md). The suite names no plugin yet and
@@ -478,7 +454,7 @@ EOF
 
 cat > "$files/.github/dependabot.yml" << 'EOF'
 # Weekly version updates for the Rust crates and the workflows' actions, as
-# pull requests into develop. scripts/check-dco.sh skips Dependabot's commits.
+# pull requests into develop.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -496,7 +472,7 @@ updates:
 EOF
 
 cat > "$files/.github/workflows/ci.yml" << EOF
-# Formatting, lint, tests, licence check and sign-off check. The final job,
+# Formatting, lint, tests and licence check. The final job,
 # ci-success, passes only if every other job passed; branch rules require it
 # before anything merges into develop or main.
 #
@@ -655,23 +631,10 @@ jobs:
           command: check
           arguments: --all-features
 
-  dco:
-    name: Sign-off (DCO)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@$checkout
-        with:
-          fetch-depth: 0
-      - run: >-
-          scripts/check-dco.sh
-          "\${{ github.event.pull_request.base.sha }}"
-          "\${{ github.event.pull_request.head.sha }}"
-
   ci-success:
     name: ci-success
     if: always()
-    needs: [rust, fmt, lint, test, deny, dco]
+    needs: [rust, fmt, lint, test, deny]
     runs-on: ubuntu-24.04
     steps:
       - name: Every job passed
@@ -679,8 +642,7 @@ jobs:
           RESULTS: \${{ toJSON(needs.*.result) }}
         run: |
           echo "\$RESULTS"
-          # 'skipped' is fine: the DCO job runs on pull requests only, and
-          # the Rust jobs wait for a Cargo.toml.
+          # 'skipped' is fine: the Rust jobs wait for a Cargo.toml.
           if echo "\$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
             exit 1
           fi
@@ -690,7 +652,7 @@ starting_files=()
 while IFS= read -r f; do starting_files+=("${f#"$files"/}"); done \
     < <(find "$files" -type f | LC_ALL=C sort)
 
-# Pushing as the signed-in user, signed off: the DCO check reads these.
+# Pushing as the signed-in user.
 git_identity() {
     git -C "$1" config user.name "$(gh api user --jq '.name // .login')"
     local email
@@ -725,12 +687,12 @@ if ((created)) || ! has_branch main; then
         git -C "$repo" init -q -b main
     fi
     if ((dry)); then
-        echo "  would: commit the starting files (signed off) and push main and develop to $remote"
+        echo "  would: commit the starting files and push main and develop to $remote"
         printf '    %s\n' "${starting_files[@]}"
     else
         git_identity "$repo"
         git -C "$repo" add -A
-        git -C "$repo" commit -q -s -m "Start $name, set up like $SOURCE"
+        git -C "$repo" commit -q -m "Start $name, set up like $SOURCE"
         gitgh -C "$repo" push -q "$remote" main main:develop
     fi
     if ((history)); then
@@ -767,7 +729,7 @@ else
                 cp -p "$files/$f" "$repo/$f"
             done
             git -C "$repo" add -- "${missing[@]}"
-            git -C "$repo" commit -q -s -m "Add the starting files $name lacks"
+            git -C "$repo" commit -q -m "Add the starting files $name lacks"
             gitgh -C "$repo" push -q -u origin new-repo/starting-files
             pr="$(gh pr create --repo "$OWNER/$name" --base develop --head new-repo/starting-files \
                 --title "Add the starting files $name lacks" \
