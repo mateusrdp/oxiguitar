@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.29.2" date="2026-12-07" type="development">
+      <description>
+        <p>Power Tab files open through the new Power Tab plugin (#384), a package of its own (oxiguitar-powertab, github.com/mateusrdp/oxiguitar-powertab), which reads the .ptb files of Power Tab Editor 1.0 to 1.7 that Ultimate Guitar and other sites host, and saves them. The .deb and .rpm suggest it beside ...</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v0.29.2</url>
+    </release>
     <release version="0.29.0" date="2026-12-06" type="development">
       <description>
         <p>Plugins declare where their manual is (oxiguitar-ai#29). A manifest's new manual key gives the web address of the plugin's manual, and plugins can ask OxiGuitar what is installed: OxiGuitar itself and every plugin in use, each with its version, description, homepage and manual (Host::packages). The ...</p>

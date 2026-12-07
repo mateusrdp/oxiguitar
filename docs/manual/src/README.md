@@ -18,7 +18,7 @@ OxiGuitar shows either or both, one above the other and kept in step: change a f
 
 OxiGuitar itself is a small program: the score, the editor, the engraver that draws the page, and the player that decides what should sound when. Everything that touches the world outside is a **plugin**, a single `.oxp` file:
 
-- **File formats.** Guitar Pro, MusicXML, MIDI files and TuxGuitar each come from a plugin. Without one, OxiGuitar can't open anything.
+- **File formats.** Guitar Pro, MusicXML, MIDI files, TuxGuitar and Power Tab each come from a plugin. Without one, OxiGuitar can't open anything.
 - **Sound.** One plugin turns the notes into sound (the MIDI plugin, with sound sets), effect plugins shape it (an amp model, an equalizer, a wah), and an output plugin sends it to your speakers.
 - **Extras.** Audio export, audio clips, a different temperament, an AI assistant.
 

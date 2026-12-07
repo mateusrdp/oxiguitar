@@ -227,7 +227,7 @@ Guitar Pro 8's keys, and a few of our own for effects it gives none (the effect'
 | Ctrl + Alt + Y | Artificial harmonic (an octave up) | Note |
 | Alt + P | Pinch harmonic | Note |
 | Alt + T | Tapped harmonic (12 frets up) | Note |
-| N | Trill with the next note of the key (up the string, or down it at the last fret), in sixteenths | Note |
+| N | Trill with the next note of the key (up the string, or down it at the last fret), in thirty-seconds | Note |
 | B | The bend editor | Note |
 | " | Tremolo picking, in thirty-seconds | Beat |
 | T or ) | Tapping | Beat |
@@ -283,7 +283,7 @@ A plugin can add buttons to the palette and entries to the menus. Unless its aut
 
 The **Note** tab on the right shows the note on the caret's string and its beat, and changes them. The tickboxes switch effects as their keys do (on a selection, on every selected note or beat). The drop-downs and numbers set what the keys only start at a default: the accent, how the note slides in and out, the harmonic and how far up an artificial or tapped harmonic sounds, the trill's speed (sixteenths, thirty-seconds or sixty-fourths) and the fret it trills with, the fingers of the left and right hands, the dynamic, the speed of tremolo picking, grace notes, the brush and how long it takes, the pick stroke, and tapping, slapping or popping. **Edit…** beside the bend and the whammy bar opens their editor. On a rest only its dynamic shows. Each change is one step to undo.
 
-A .gp file keeps trills in sixteenths only: saving a faster trill as .gp names it among what the file can't hold. A .gp5 file keeps them at any of its speeds.
+A .gp file keeps trills in sixteenths only: saving a faster trill as .gp, a new one included, names it among what the file can't hold and writes it in sixteenths. A .gp5 file keeps them at any of its speeds. Either way, a trill never plays slower than thirty-seconds, so a trill in sixteenths, from a .gp file or any other, sounds like a new one.
 
 ## Chords, text and lyrics
 

@@ -473,7 +473,7 @@ dependencies = [
  "regex",
  "rustc-hash 2.1.3",
  "shlex",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -3246,7 +3246,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-app"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "chrono",
  "fontdb",
@@ -3274,7 +3274,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-automation"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-edit",
  "oxiguitar-model",
@@ -3284,7 +3284,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-cli"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-automation",
  "oxiguitar-display",
@@ -3300,7 +3300,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-display"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde",
@@ -3310,7 +3310,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-edit"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "chordparser",
  "oxiguitar-model",
@@ -3319,7 +3319,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-host"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "libc",
  "libloading",
@@ -3331,7 +3331,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-layout"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-display",
  "oxiguitar-model",
@@ -3340,14 +3340,14 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-model"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-plugin-api",
 ]
 
 [[package]]
 name = "oxiguitar-play"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-host",
  "oxiguitar-model",
@@ -3391,7 +3391,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-render"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "krilla",
  "oxiguitar-display",
@@ -3401,21 +3401,21 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-test-plugin"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-plugin",
 ]
 
 [[package]]
 name = "oxiguitar-test-second-plugin"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-plugin",
 ]
 
 [[package]]
 name = "oxiguitar-testgen"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-display",
  "oxiguitar-host",
@@ -3431,7 +3431,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-tools"
-version = "0.29.0"
+version = "0.29.2"
 dependencies = [
  "oxiguitar-model",
  "oxiguitar-plugin-test",
@@ -4195,9 +4195,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
