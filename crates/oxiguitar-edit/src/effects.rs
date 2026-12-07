@@ -864,13 +864,14 @@ fn set_note(n: &mut Note, e: Effect, on: bool, staff: &Staff, fifths: i8) {
         Effect::PalmMute | Effect::PalmMuteBeat => fx.palm_mute = on,
         Effect::LetRing => fx.let_ring = on,
         Effect::Harmonic(k) => fx.harmonic = on.then(|| k.harmonic()),
-        // With the next note of the key (#385), in sixteenths: the speed
-        // every format keeps (a .gp file holds no other); the Note tab
-        // changes both.
+        // With the next note of the key, in thirty-seconds: sixteenths
+        // alternate only twice in a quarter note, too slow to sound like a
+        // trill (Mateus, #385). A .gp file holds only sixteenths and names
+        // the faster ones as a loss; the Note tab changes both.
         Effect::Trill => {
             fx.trill = on.then_some(partner).flatten().map(|fret| Trill {
                 fret,
-                speed: NoteValue::Sixteenth,
+                speed: NoteValue::ThirtySecond,
             });
         }
         _ => {}
@@ -1164,7 +1165,7 @@ mod tests {
         fx(&mut s, &mut h, at(1, 3), None, Effect::Trill);
         let t = beat(&s, 1).notes[0].effects.trill.unwrap();
         // D on the G string: E, the next note of C major (#385), not E flat.
-        assert_eq!((t.fret, t.speed), (9, NoteValue::Sixteenth));
+        assert_eq!((t.fret, t.speed), (9, NoteValue::ThirtySecond));
         fx(
             &mut s,
             &mut h,
