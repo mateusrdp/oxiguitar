@@ -12,4 +12,3 @@
 - [ ] Docs, CHANGELOG.md and ROADMAP.md updated where relevant
 - [ ] CREDITS.md updated for anything ported or newly depended on
 - [ ] No test-corpus files added; no network use outside user-started downloads
-- [ ] Commits signed off (`git commit -s`), unless made by the Claude app

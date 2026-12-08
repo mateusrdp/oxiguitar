@@ -701,17 +701,18 @@ jobs:
         if: github.ref_type == 'tag'
         run: |
           # Which files to take (scripts/package/release-notes.md), then the
-          # version's section of CHANGELOG.md, without its heading.
+          # version's section of CHANGELOG.md, without its heading. The
+          # section may be empty: a release doesn't need a CHANGELOG entry.
           sed "s/@VERSION@/$VERSION/g" scripts/package/release-notes.md > notes.md
+          if ! grep -qF "## [$VERSION]" CHANGELOG.md; then
+            echo "CHANGELOG.md has no section \"## [$VERSION]\"" >&2
+            exit 1
+          fi
           awk -v v="$VERSION" '
             index($0, "## [" v "]") == 1 { on = 1; next }
             on && /^## / { exit }
             on { print }
           ' CHANGELOG.md > changes.md
-          if ! grep -q '[^[:space:]]' changes.md; then
-            echo "CHANGELOG.md has no section \"## [$VERSION]\"" >&2
-            exit 1
-          fi
           cat changes.md >> notes.md
           # The software centres' list of releases names this one first.
           newest="$(grep -m 1 -oP '<release version="\K[^"]+' assets/linux/io.github.mateusrdp.OxiGuitar.metainfo.xml)"

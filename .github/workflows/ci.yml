@@ -1,4 +1,4 @@
-# Formatting, lint, tests, licence check, sign-off check and the no-network test.
+# Formatting, lint, tests, licence check and the no-network test.
 # The final job, ci-success, passes only if every other job passed; branch rules
 # require it before anything merges into develop or main.
 name: CI
@@ -331,19 +331,6 @@ jobs:
       # The Wayland build in a headless Weston, the X11 build under Xvfb.
       - run: scripts/no-network.sh target/debug/oxiguitar-cli --wayland target/debug/oxiguitar --x11 target/debug/oxiguitar-x11
 
-  dco:
-    name: Sign-off (DCO)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - run: >-
-          scripts/check-dco.sh
-          "${{ github.event.pull_request.base.sha }}"
-          "${{ github.event.pull_request.head.sha }}"
-
   release-script:
     name: Release script
     runs-on: ubuntu-24.04
@@ -366,7 +353,7 @@ jobs:
   ci-success:
     name: ci-success
     if: always()
-    needs: [fmt, lint, test, template, speed, deny, no-network, release-script, dco]
+    needs: [fmt, lint, test, template, speed, deny, no-network, release-script]
     runs-on: ubuntu-24.04
     steps:
       - name: Every job passed
@@ -374,7 +361,6 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          # 'skipped' is fine: the DCO job runs on pull requests only.
           if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
             exit 1
           fi

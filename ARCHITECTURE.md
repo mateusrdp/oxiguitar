@@ -97,7 +97,7 @@ Each of these is a decision, recorded in the roadmap, an ADR or a design documen
 - **Write a plugin** for a format, an effect or a tool we don't have: the [plugin developer guide](https://mateusrdp.github.io/oxiguitar/plugin-guide/) starts from a template, and the SDK is MIT OR Apache-2.0.
 - **Accessibility**: screen-reader support through Slint's AccessKit.
 
-CONTRIBUTING.md has the rules every change follows (tests, the Features page, the sign-off).
+CONTRIBUTING.md has the rules every change follows (tests, the Features page).
 
 ## Where decisions are recorded
 
