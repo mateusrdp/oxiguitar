@@ -11,7 +11,7 @@
 # the core alone (plugins from their zips, by hand). Used by
 # .github/workflows/release.yml; runs on Ubuntu 24.04 (dpkg-deb and
 # dpkg-shlibdeps are there; rpmbuild comes from the "rpm" package, the
-# AppImage needs squashfs-tools and the AppImage runtime, see below).
+# AppImage needs squashfs-tools, zsync and the AppImage runtime, see below).
 #
 # Usage: scripts/package/linux.sh deb|rpm|all|appimage VERSION [wayland|x11]
 #   all      the .deb and the .rpm of one build
@@ -33,7 +33,7 @@
 # Writes: dist/oxiguitar_VERSION_ARCH.deb, dist/oxiguitar-VERSION-1.ARCH.rpm;
 #         for the X11 build dist/oxiguitar-x11_…deb and
 #         dist/oxiguitar-x11-…rpm; for `appimage`
-#         dist/OxiGuitar-VERSION-ARCH.AppImage
+#         dist/OxiGuitar-VERSION-ARCH.AppImage and its .zsync file
 #
 # Only the .deb and the .rpm register the Guitar Pro file types (UI-4); the
 # AppImage registers nothing (the manual shows how to do it by hand).
@@ -350,7 +350,35 @@ build_appimage() {
     local out="$dist/OxiGuitar-$version-$arch.AppImage"
     cat "$runtime" "$work/image.squashfs" > "$out"
     chmod 755 "$out"
-    echo "Built $out"
+    write_update_information "$out"
+    zsyncmake -u "$(basename "$out")" -o "$out.zsync" "$out"
+    echo "Built $out and $out.zsync"
+}
+
+# Update information, so AppImageUpdate and similar tools can update the
+# AppImage by downloading only what changed (the AppImage catalog asks for
+# it): written into the runtime's .upd_info section, as appimagetool -u
+# does, and read back through the runtime. The .zsync file beside the
+# AppImage is what those tools fetch. latest-all takes the newest release or
+# pre-release: every release is a pre-release until v1.0, and `latest`
+# skips pre-releases. OxiGuitar itself never looks for updates.
+write_update_information() {
+    local out="$1"
+    local info="gh-releases-zsync|mateusrdp|oxiguitar|latest-all|OxiGuitar-*-$arch.AppImage.zsync"
+    local offset size
+    read -r offset size < <(readelf -SW "$out" | sed -n \
+        's/^ *\[ *[0-9]*\] *\.upd_info  *[A-Z]*  *[0-9a-f]*  *\([0-9a-f]*\)  *\([0-9a-f]*\) .*/\1 \2/p') || true
+    if [ -z "$offset" ] || [ "${#info}" -ge "$((16#$size))" ]; then
+        echo "the runtime has no .upd_info section that holds \"$info\"" >&2
+        exit 1
+    fi
+    printf '%s' "$info" | dd of="$out" bs=1 seek="$((16#$offset))" conv=notrunc status=none
+    local written
+    written="$("$out" --appimage-updateinformation)"
+    if [ "$written" != "$info" ]; then
+        echo "the AppImage's update information reads \"$written\", not \"$info\"" >&2
+        exit 1
+    fi
 }
 
 case "$what" in
