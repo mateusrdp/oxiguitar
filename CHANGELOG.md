@@ -6,7 +6,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Security
 
-- **serde 1.0.230 and owned_ttf_parser 0.25.3**: the versions we used (serde 1.0.229, owned_ttf_parser 0.25.1) were yanked from crates.io.
+- **serde 1.0.230 and owned_ttf_parser 0.25.3** (with ab_glyph 0.2.33, which needs it): the versions we used (serde 1.0.229, owned_ttf_parser 0.25.1) were yanked from crates.io.
 
 ## [0.29.2] - 2026-12-07
 
