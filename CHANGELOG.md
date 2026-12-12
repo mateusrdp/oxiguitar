@@ -8,6 +8,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **The AppImage can be updated with AppImageUpdate** and similar tools, which download only what changed: it carries update information pointing at the newest release on GitHub (betas included), and each release has a `.zsync` file beside each AppImage. The AppImage catalog asked for it. OxiGuitar itself still never checks for updates.
 
+### Security
+
+- **serde 1.0.230 and owned_ttf_parser 0.25.3** (with ab_glyph 0.2.33, which needs it): the versions we used (serde 1.0.229, owned_ttf_parser 0.25.1) were yanked from crates.io.
+
 ## [0.29.2] - 2026-12-07
 
 ### Added
