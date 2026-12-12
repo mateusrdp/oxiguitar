@@ -245,7 +245,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           scripts/apt-install.sh \
-            squashfs-tools xvfb xauth weston libxkbcommon-x11-0 libgl1-mesa-dri libegl1
+            squashfs-tools zsync xvfb xauth weston libxkbcommon-x11-0 libgl1-mesa-dri libegl1
       # The latest release of the Guitar Pro plugins, in an OxiGuitar home of
       # its own, so the sample can be opened (the core holds no plugin).
       - name: A released Guitar Pro plugin for the smoke tests
@@ -336,6 +336,15 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: dist/OxiGuitar-[0-9]*.AppImage
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
+      # The AppImage's .zsync file, which update tools read
+      # (scripts/package/linux.sh, write_update_information). An unzipped
+      # artifact holds one file, so it has an upload of its own.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/OxiGuitar-[0-9]*.AppImage.zsync
           archive: false
           retention-days: 14
           if-no-files-found: error
@@ -655,7 +664,7 @@ jobs:
           # are: without it the action unpacks anything that is a zip, so
           # the Windows .zip packages arrived as folders (v0.1.0's first
           # tag build, 18 Oct 2026).
-          pattern: "*.{deb,rpm,AppImage,flatpak,zip,dmg}"
+          pattern: "*.{deb,rpm,AppImage,zsync,flatpak,zip,dmg}"
           path: dist
           merge-multiple: true
           skip-decompress: true
@@ -663,7 +672,7 @@ jobs:
         run: |
           # Each kind of file, by name. For each Linux architecture: a .deb
           # and an .rpm of each build of the core (Wayland, X11) and one
-          # AppImage holding both builds, and a Flatpak bundle. A zip for each Windows architecture
+          # AppImage holding both builds with its .zsync file, and a Flatpak bundle. A zip for each Windows architecture
           # and the universal .dmg. No plugin anywhere: they have releases of
           # their own (#165).
           find dist -mindepth 1 -maxdepth 1 -printf '%y %s %f\n' | sort -k3
@@ -685,11 +694,12 @@ jobs:
           expect 2 'oxiguitar-x11-*.rpm' 'X11 core .rpm'
           expect 2 'OxiGuitar-[0-9]*.AppImage' 'AppImage'
           expect 0 'OxiGuitar-x11-*.AppImage' 'X11 AppImage (the AppImage holds both builds)'
+          expect 2 'OxiGuitar-[0-9]*.AppImage.zsync' "AppImage's .zsync file"
           expect 2 'OxiGuitar-[0-9]*.flatpak' 'Flatpak bundle'
           expect 2 'OxiGuitar-[0-9]*-windows-*.zip' 'Windows zip'
           expect 1 '*.dmg' '.dmg'
           expect 0 '*.oxp' 'plugin on its own'
-          expect 15 '*' 'files in all'
+          expect 17 '*' 'files in all'
           for f in dist/OxiGuitar-[0-9]*-windows-*.zip; do
             unzip -tq "$f" > /dev/null || { echo "::error::$f is not a valid zip" >&2; exit 1; }
             unzip -l "$f" | grep -q 'oxiguitar.exe' || { echo "::error::$f has no oxiguitar.exe" >&2; exit 1; }
