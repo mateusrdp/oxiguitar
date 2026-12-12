@@ -10,9 +10,9 @@
 #
 # Usage: scripts/release/bump.sh VERSION [YYYY-MM-DD]
 #
-# Fails, changing nothing, when [Unreleased] is empty, when VERSION is not
-# higher than the current one, or when a file does not hold the version it
-# should (a new place that names the version must be added here).
+# Fails, changing nothing, when VERSION is not higher than the current one,
+# or when a file does not hold the version it should (a new place that names
+# the version must be added here). An empty [Unreleased] still releases.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -79,10 +79,12 @@ replace_once("debian/changelog", r'^(oxiguitar \()' + re.escape(old) + r'(\+ds-\
 # CHANGELOG.md: [Unreleased] becomes the release.
 changelog = read("CHANGELOG.md")
 m = re.search(r"^## \[Unreleased\]\n(.*?)(?=^## \[)", changelog, re.M | re.S)
-if not m or not m.group(1).strip():
-    sys.exit("CHANGELOG.md: nothing under [Unreleased]; write what changed first")
-body = m.group(1).strip("\n")
-put("CHANGELOG.md", changelog[:m.start()] + f"## [Unreleased]\n\n## [{new}] - {date}\n\n{body}\n\n" + changelog[m.end():])
+if not m:
+    sys.exit("CHANGELOG.md: no [Unreleased] section")
+# An empty [Unreleased] still makes a release: its section just has no text.
+body = m.group(1).strip()
+section = f"## [{new}] - {date}\n\n" + (f"{body}\n\n" if body else "")
+put("CHANGELOG.md", changelog[:m.start()] + f"## [Unreleased]\n\n{section}" + changelog[m.end():])
 
 
 def plain(line):
@@ -91,16 +93,17 @@ def plain(line):
     return re.sub(r"\s+", " ", line.removeprefix("- ")).strip()
 
 
-# The AppStream metainfo gets a release entry made from the first line of
-# the section (the release workflow's draft job needs the entry).
+# The AppStream metainfo gets a release entry, described by the first line
+# of the section when it has one (the release workflow's draft job needs the
+# entry; AppStream allows a release without a description).
 first = next((plain(l) for l in body.splitlines() if l.strip() and not l.startswith("#")), "")
 if len(first) > 300:
     first = first[:300].rsplit(" ", 1)[0] + " ..."
-if not first:
-    sys.exit("CHANGELOG.md: the section has no text to describe the release with")
 meta = "assets/linux/io.github.mateusrdp.OxiGuitar.metainfo.xml"
+description = (f"      <description>\n        <p>{html.escape(first, quote=False)}</p>\n      </description>\n"
+               if first else "")
 entry = (f'    <release version="{new}" date="{date}" type="development">\n'
-         f"      <description>\n        <p>{html.escape(first, quote=False)}</p>\n      </description>\n"
+         f"{description}"
          f"      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v{new}</url>\n    </release>\n")
 replace_once(meta, r"(<releases>\n)", lambda m: m.group(1) + entry, "<releases>")
 

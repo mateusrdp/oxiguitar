@@ -240,7 +240,7 @@ Test builds of every change on `develop` (the program for each system, its plugi
 
 ## Contributing
 
-Pull requests are welcome from day one. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers code standards, the sign-off rule and how to add a file format or an effect. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together, what it can't do yet, what is left out on purpose and where help is most wanted, and [docs/adr/](docs/adr/) records why things are the way they are.
+Pull requests are welcome from day one. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers code standards and how to add a file format or an effect. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together, what it can't do yet, what is left out on purpose and where help is most wanted, and [docs/adr/](docs/adr/) records why things are the way they are.
 
 ## Donations
 
