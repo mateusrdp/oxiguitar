@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.29.3] - 2026-12-12
+
 ### Added
 
 - **The AppImage can be updated with AppImageUpdate** and similar tools, which download only what changed: it carries update information pointing at the newest release on GitHub (betas included), and each release has a `.zsync` file beside each AppImage. The AppImage catalog asked for it. OxiGuitar itself still never checks for updates.
