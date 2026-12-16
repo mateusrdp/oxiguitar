@@ -14,6 +14,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **The source package's `debian/control` recommends and suggests what the built packages do**: picking, vibrato, volume and wah suggested, picking no longer recommended.
 - README's status names the current release, and CONTRIBUTING no longer asks to leave out the NAM plugin, which left the core in 0.12.
+- **Plugins' windows, panels, Track-tab sections and export options follow Dark Interface.** OxiGuitar set the colour scheme on a global the plugins' files never export, so the setting never reached their widgets: some, such as the Volume section and the audio export's options, came out light in a dark window. Each plugin file is now compiled together with the style's palette, which the window's scheme then sets.
 
 ## [0.29.3] - 2026-12-12
 
