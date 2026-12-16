@@ -34,11 +34,11 @@ OxiGuitar values your privacy first. It never uploads anything. No telemetry, no
 
 OxiGuitar opens, shows, edits and saves Guitar Pro files and exports them to PDF. It supports pretty much every tool from TuxGuitar at least (more to come!). And it plays them: from the caret or the selection, looping, with a count-in and a metronome (heard, seen, or both), at 25 to 200 % speed, with each track's volume, pan, mute and solo, and a cursor on the very beat you're hearing. It uses the best sound set it finds: yours in the `soundfonts` folder, else the one your system has ([better sounds](https://mateusrdp.github.io/oxiguitar-bettersounds-soundfonts/)). `oxiguitar-cli play` plays a score from the terminal too. Built for v1.0: guitars and basses through **amp models** (Neural Amp Modeler captures) and cabinets, picked per track in its Properties ([the NAM plugin's manual](https://mateusrdp.github.io/oxiguitar-nam/)), and **File → Export Audio…**, the whole song or some bars, as written or at your practice speed ([the audio export plugin's manual](https://mateusrdp.github.io/oxiguitar-export/)). See [ROADMAP.md](ROADMAP.md) for what is done and what comes next, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
-<p align="center"><img src="docs/readme/playing.png" alt="OxiGuitar paused while playing an eight-track song: the blue cursor on the beat being heard, the Player controls above, each track's mixer and its overview below" width="800"></p>
+<p align="center"><img src="docs/readme/window.png" alt="OxiGuitar with an eight-track song open: the lead guitar in notation and tablature, the Player controls above, the palette on the left, the Inspector on the right, each track's mixer and its overview below" width="800"></p>
 
 <p align="center">
 <img src="docs/readme/editing.png" alt="Editing: a bend selected on the tablature, the palette of tools on the left, the Note tab showing the note on the right" width="395">
-<img src="docs/readme/light.png" alt="The light interface, with lyrics under a melody" width="395">
+<img src="docs/readme/lyrics.png" alt="Lyrics under a melody, each syllable on its note" width="395">
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ OxiGuitar opens, shows, edits and saves Guitar Pro files and exports them to PDF
 
 **Drums** are written on the drum staff, a key per kit piece as in Guitar Pro 8, or as their General MIDI numbers on drum tablature ([Drums](https://mateusrdp.github.io/oxiguitar/editing.html#drums)).
 
-<p align="center"><img src="docs/readme/drums.png" alt="A drum track on the drum staff and, below it, its drum tablature: hi-hats as 42, the snare as 38, toms, the bass drum as 36 and cymbals as 49 and 51" width="800"></p>
+<p align="center"><img src="docs/readme/drums.png" alt="A drum track on the drum staff: hi-hats and cymbals as crosses above the staff, the snare and toms in the middle, the bass drum below" width="800"></p>
 
 **Hear it:** a band with recorded guitars, bass and drums, the bass and the drum kit alone, guitar techniques, bends and strums, played by OxiGuitar with free sound sets, on the sound sets' [Hear it](https://mateusrdp.github.io/oxiguitar-bettersounds-soundfonts/hear-it.html) page. Amp modelling (NAM) examples come with v1.0.
 
