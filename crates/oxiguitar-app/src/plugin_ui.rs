@@ -470,7 +470,7 @@ fn make_factory(
         return ComponentFactory::default();
     };
     if definition(&id.plugin, &component).is_none() {
-        let (id, track) = (id.clone(), track.clone());
+        let (id, track) = (id.clone(), track);
         when_compiled(&id.plugin.clone(), move || {
             if spec_of(&id)
                 .and_then(|(c, _)| definition(&id.plugin, &c))

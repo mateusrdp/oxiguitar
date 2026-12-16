@@ -60,4 +60,4 @@ Link to a page you keep up to date, and say in the text what to do there: the pa
 
 ## Which interface
 
-Advice came with interface 1.4, and every plugin of interface 2.0 has it. See [Interface versions](versions.md).
+Every plugin of interface 3 can give advice. See [Interface versions](versions.md).

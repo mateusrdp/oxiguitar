@@ -1587,7 +1587,7 @@ mod tests {
         );
         // Saved as another file, the opened one keeps them.
         let other = scratch("save-elsewhere").join("other.gp");
-        let gp = prepared.format.clone();
+        let gp = prepared.format;
         let elsewhere = doc
             .prepare_save(crate::test_plugins(), Some((other, gp)))
             .unwrap();

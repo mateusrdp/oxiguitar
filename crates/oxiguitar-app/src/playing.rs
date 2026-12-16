@@ -615,7 +615,7 @@ pub(crate) fn notation_clicked(app: &Shared, sheet: usize, x: f32, y: f32) {
         let Some(tl) = s.player.timeline().cloned() else {
             return;
         };
-        let Some(score) = s.editing.score().clone() else {
+        let Some(score) = s.editing.score() else {
             return;
         };
         let hits = s.editing.hits().clone();
@@ -681,11 +681,7 @@ pub(crate) fn output_chosen(app: &Shared, index: usize) {
     let Some(name) = s.outputs.get(index).cloned() else {
         return;
     };
-    s.output = if index == 0 {
-        String::new()
-    } else {
-        name.clone()
-    };
+    s.output = if index == 0 { String::new() } else { name };
     let value = serde_json::json!({ "output": s.output });
     if let Err(e) = s.stored.set(KEY, value) {
         s.footer.push(Level::Error, e);

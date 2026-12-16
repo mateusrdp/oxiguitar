@@ -803,7 +803,7 @@ mod tests {
         assert_eq!(h.undo_label(), Some("Paste"));
         h.undo(&mut s);
         // Past the end of the song: a bar is added for what is left.
-        run(&mut s, &mut h, at(2, 1), None, paste(clip.clone())).unwrap();
+        run(&mut s, &mut h, at(2, 1), None, paste(clip)).unwrap();
         assert_eq!(s.bar_count(), 4);
         s.check_structure().unwrap();
         assert_eq!(frets(&s, 0, 2), [8, 1, 2, 3].map(Some));

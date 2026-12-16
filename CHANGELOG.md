@@ -4,6 +4,17 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed
+
+- **Slint 1.19.1** (from 1.19.0): its fixes for two-way bindings to model fields named with `_` (plugin windows use them), femtovg text drawn a pixel off, and a software-renderer panic on tall clips. Cargo.lock holds swash, polling, async-signal and jni at their previous versions, which keeps skrifa, windows-sys and windows-link to the copies they had (recorded in Cargo.toml).
+- **The plugin guide and its template build for the newest SDK** (v0.29.3, interface 3.3): the template asks for 3.3 and drops serde_json, which the SDK already hands it (`oxiguitar_plugin::serde_json`); the guide's pages no longer teach the SDK of v0.11.0 and interface 1.x.
+- **Engraving allocates less**: a staff no longer collects its voices only to count them, and needless clones are gone from the editor, the plugin host's sidecar and the app.
+
+### Fixed
+
+- **The source package's `debian/control` recommends and suggests what the built packages do**: picking, vibrato, volume and wah suggested, picking no longer recommended.
+- README's status names the current release, and CONTRIBUTING no longer asks to leave out the NAM plugin, which left the core in 0.12.
+
 ## [0.29.3] - 2026-12-12
 
 ### Added
