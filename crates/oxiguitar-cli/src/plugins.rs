@@ -146,7 +146,8 @@ pub(crate) fn level_word(level: PluginLevel) -> &'static str {
 }
 
 /// Gives `score` what the file beside `path` keeps (FILE.oxg): the tracks'
-/// plugin settings and effect order, played chords, and what plugins keep on
+/// plugin settings and effect order, played chords, the instrument chosen
+/// to play each track, and what plugins keep on
 /// the score, its bars, beats and notes, as the window reads them. The error
 /// is a sentence.
 pub(crate) fn apply_sidecar(path: &str, score: &mut Score) -> Result<(), String> {
@@ -159,6 +160,9 @@ pub(crate) fn apply_sidecar(path: &str, score: &mut Score) -> Result<(), String>
         track.plugins = entry.plugins;
         track.effects = entry.effects;
         track.play_chords = entry.chords;
+        track.played_by = entry
+            .instrument
+            .map(|(plugin, instrument)| oxiguitar_model::PlayedBy { plugin, instrument });
         for kept in entry.kept {
             track.keep(
                 &kept.at,

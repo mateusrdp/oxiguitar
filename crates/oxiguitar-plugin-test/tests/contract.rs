@@ -130,12 +130,12 @@ fn the_test_plugin_passes_the_contract() {
     let report = oxiguitar_plugin_test::check(test_oxp());
     assert!(report.ok(), "failed: {:#?}", report.failed);
     // 12 for formats and services; its .slint file compiling and its 7 views'
-    // components and showing them; 3 kinds of event; 6 tools; 2 instruments, 4 real-time checks each, and an effect
+    // components and showing them; 3 kinds of event; 6 tools; 3 instruments, 4 real-time checks each, and an effect
     // with those and its 3 checks of an update; the exporter's 3 checks; its
     // drawing and its playing of a track.
     assert_eq!(
         report.passed.len(),
-        12 + 1 + 7 * 2 + 3 + 6 + 4 * 2 + 4 + 3 + 3 + 1 + 1,
+        12 + 1 + 7 * 2 + 3 + 6 + 4 * 3 + 4 + 3 + 3 + 1 + 1,
         "{:#?}",
         report.passed
     );
@@ -509,14 +509,19 @@ fn instruments_are_offered_by_class() {
             .map(|i| i.spec.name.clone())
             .collect()
     };
-    assert_eq!(names(InstrumentClass::Drums), ["Test drums"]);
+    // In manifest order, the player's (the first plays a track nobody
+    // chose an instrument for, #424); "Test every class" plays them all.
+    assert_eq!(
+        names(InstrumentClass::Drums),
+        ["Test drums", "Test every class"]
+    );
     assert_eq!(
         names(InstrumentClass::Fretted),
-        ["Test everything but drums"]
+        ["Test everything but drums", "Test every class"]
     );
     assert_eq!(
         names(InstrumentClass::of(25, false)),
-        ["Test everything but drums"]
+        ["Test everything but drums", "Test every class"]
     );
     assert!(!plugins.found()[0].is_loaded());
 }
@@ -1315,7 +1320,7 @@ fn the_real_time_checks_catch_allocations_system_calls_and_late_notes() {
     assert!(fine.ok(), "{:#?}", fine.failed);
     // Four checks for each instrument and the effect, and three of the
     // effect's taking an update.
-    assert_eq!(fine.passed.len(), 3 * 4 + 3, "{:#?}", fine.passed);
+    assert_eq!(fine.passed.len(), 4 * 4 + 3, "{:#?}", fine.passed);
 
     // Allocating and yielding its thread on every render: both are caught.
     let bad = oxiguitar_plugin_test::check_realtime(&plugins, r#"{"misbehave": true}"#);
@@ -1666,6 +1671,72 @@ fn the_player_puts_each_track_s_effects_after_its_instrument() {
         changed.groups[0].effects[0][0].settings,
         r#"{"gain": true}"#
     );
+}
+
+/// Each track plays on the instrument chosen for it (#424), else on the
+/// first installed one for its class; a choice that can't play the track
+/// (another class's, or a plugin not installed) falls back to the first,
+/// and the player says so.
+#[test]
+fn each_track_plays_on_the_instrument_chosen_for_it() {
+    use oxiguitar_model::PlayedBy;
+    use oxiguitar_play::plugin_source::{Plan, plan, prepare};
+
+    let dir = folder("chosen", &["test.oxp"]);
+    let (plugins, _) = discover(std::slice::from_ref(&dir), SharedSettings::default());
+    let song =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/gp/oxiguitar-test-song.gp5");
+    let mut score =
+        oxiguitar_plugin_test::released::guitar_pro::read(&std::fs::read(song).unwrap())
+            .unwrap()
+            .score;
+    let t = score
+        .tracks
+        .iter()
+        .position(|tr| !tr.instrument.percussion)
+        .unwrap();
+    let on = |p: &Plan, t: usize| {
+        p.groups
+            .iter()
+            .find(|g| g.tracks.contains(&t))
+            .map(|g| (g.plugin.clone(), g.instrument.clone()))
+    };
+    let test = |id: &str| Some(("oxiguitar.test".to_owned(), id.to_owned()));
+    // Nobody chose: the first instrument for the class, in manifest order.
+    let first = plan(&plugins, &score);
+    assert_eq!(on(&first, t), test("no-drums"));
+    assert!(first.missing.is_empty());
+    // Chosen: that one, and the other tracks as they were.
+    score.tracks[t].played_by = Some(PlayedBy {
+        plugin: "oxiguitar.test".into(),
+        instrument: "every".into(),
+    });
+    let chosen = plan(&plugins, &score);
+    assert_eq!(on(&chosen, t), test("every"));
+    assert!(chosen.missing.is_empty());
+    assert_ne!(chosen, first, "a new choice is a new plan, prepared again");
+    for other in (0..score.tracks.len()).filter(|&o| o != t) {
+        assert_eq!(on(&chosen, other), on(&first, other));
+    }
+    // A choice that can't play the track: the first, and a sentence.
+    for (plugin, instrument) in [("oxiguitar.test", "drums"), ("me.gone", "guitar")] {
+        score.tracks[t].played_by = Some(PlayedBy {
+            plugin: plugin.into(),
+            instrument: instrument.into(),
+        });
+        let fallen = plan(&plugins, &score);
+        assert_eq!(on(&fallen, t), test("no-drums"));
+        assert_eq!(fallen.missing, [t]);
+        let said = prepare(&plugins, &score, &fallen, 48_000, 512)
+            .unwrap()
+            .silent;
+        assert!(
+            said.iter()
+                .any(|s| s.contains(&format!("({plugin}/{instrument})"))
+                    && s.ends_with("so it plays on Test everything but drums.")),
+            "{said:?}"
+        );
+    }
 }
 
 /// The window: a score plugins change, and what they ask it to show.
@@ -3011,6 +3082,7 @@ fn only_the_checked_plugin_is_checked_beside_the_ones_it_needs() {
         [
             "instrument drums",
             "instrument no-drums",
+            "instrument every",
             "effect gain",
             "its .slint file",
             "view panel",

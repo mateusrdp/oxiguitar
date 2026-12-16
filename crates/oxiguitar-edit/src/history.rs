@@ -136,6 +136,7 @@ fn settings_of(track: &Track) -> Track {
         plugins,
         effects,
         play_chords,
+        played_by,
         layout,
         chords_from,
         chords_voice_index,
@@ -156,6 +157,8 @@ fn settings_of(track: &Track) -> Track {
         effects: effects.clone(),
         // And whether its chords are played.
         play_chords: *play_chords,
+        // And the instrument chosen to play it (#424).
+        played_by: played_by.clone(),
         // And its systems on the page (Design Mode).
         layout: layout.clone(),
         // Cross-referenced chords are not part of settings: keep the original.
