@@ -12,9 +12,11 @@ A plugin that follows what the user does subscribes to events: OxiGuitar pushes 
 | --- | --- | --- |
 | `score` | `ScoreOpened { revision }`, `ScoreChanged { revision }`, `ScoreClosed` | Yes |
 | `selection` | `Selection(Some(selection))`, the caret, a run of beats or whole bars as the editor has them, or `Selection(None)` when no score is open ([Tools and changes](tools.md#the-selection)) | From the editor (OxiGuitar 0.5) |
-| `playback` | `Playback(Playback { playing, at, seconds })`: playback started or stopped, the cursor reached another beat, or it jumped | From the player (OxiGuitar 1.0) |
+| `playback` | `Playback(Playback { playing, at, seconds })`: playback started or stopped (a pause stops it), or the cursor reached another beat while it plays | Yes |
 
-Positions are a bar and a beat of a voice, both from 0; tracks are numbered from 0. A score's `revision` is a number that changes with every score opened or changed in the session.
+Positions are a bar and a beat of a voice, both from 0; tracks are numbered from 0. A score's `revision` is a number that changes with every score opened or changed in the session. The window holds one score at a time, so a score that replaces another comes as `ScoreOpened`, with no `ScoreClosed` before it.
+
+Playback events come only from playback heard live, a note's preview included. An audio export renders the song on its own and sends none, and the two never overlap: an export stops the song, and Play waits until it is done. So an instrument that only sounds live, such as one that sends MIDI to another program, plays while the last `Playback` it heard says `playing` and stays silent otherwise. The event can reach it a moment after the first notes are rendered: hold them briefly rather than drop them.
 
 ## Receiving
 

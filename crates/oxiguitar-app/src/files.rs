@@ -425,6 +425,7 @@ pub(crate) fn export_audio_chosen(app: &Shared, ok: bool) {
         };
         (job, name, s.folder.clone())
     };
+    crate::playing::stop_for_export(app);
     match options {
         // The plugin is told first; once it has kept the options, the
         // export goes on (`export_options_closed`).
