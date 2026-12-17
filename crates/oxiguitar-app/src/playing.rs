@@ -7,13 +7,14 @@
 //! [`crate::player`] and the thread in [`crate::sound`]; this joins them
 //! to the window.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use oxiguitar_host::Level;
+use oxiguitar_host::api::event::{Event as PluginEvent, Playback, Position};
 use slint::{ModelRc, SharedString, VecModel};
 
 use oxiguitar_edit::onsets;
-use oxiguitar_model::Ratio;
+use oxiguitar_model::{Ratio, Score};
 
 use crate::player::{Do, Place, State, span_of};
 use crate::sound::{FromSound, ToSound};
@@ -140,9 +141,12 @@ pub(crate) fn sync(app: &Shared) {
     let s = app.borrow();
     let p = &s.player;
     let has_score = s.track_count > 0;
-    let available = has_score && s.outputs_available && p.can_play();
+    let exporting = s.export_cancel.is_some();
+    let available = has_score && s.outputs_available && p.can_play() && !exporting;
     let why = if !has_score {
         " (open a score first)".to_owned()
+    } else if exporting {
+        " (an audio export is running)".to_owned()
     } else if !s.outputs_available {
         " (no audio output plugin: see the footer)".to_owned()
     } else if p.unplayable().is_some() {
@@ -189,6 +193,7 @@ pub(crate) fn sync(app: &Shared) {
     // settings, #232): what couldn't follow then is prepared now.
     let again = !p.refuses_edits() && s.changed_while_playing;
     drop(s);
+    tell_playback(&mut app.borrow_mut());
     if again {
         let mut s = app.borrow_mut();
         s.changed_while_playing = false;
@@ -331,6 +336,9 @@ fn loop_span(s: &crate::App) -> Option<(Place, Place)> {
 
 fn play(app: &Shared, selection: bool) -> Vec<Do> {
     let mut s = app.borrow_mut();
+    if s.export_cancel.is_some() {
+        return Vec::new();
+    }
     let (Some(score), Some(caret)) = (s.editing.score(), s.editing.caret()) else {
         return Vec::new();
     };
@@ -385,6 +393,111 @@ pub(crate) fn caret_moved(app: &Shared) {
     sync(app);
 }
 
+/// An audio export starts: the song stops as Stop stops it, and Play
+/// waits until the export is done. Playback and an export never overlap,
+/// so a plugin that only sounds live (MIDI sent to another program) tells
+/// an export's render from playback by the playback events it hears.
+pub(crate) fn stop_for_export(app: &Shared) {
+    let dos = stop(app);
+    act(app, dos);
+    sync(app);
+}
+
+/// What plugins last heard of playback, and when.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Told {
+    playing: bool,
+    at: Position,
+    seconds: f64,
+    when: Instant,
+}
+
+/// The player's top speed: heard time never moves faster than this while
+/// it plays on, so moving faster is a jump.
+const TOP_SPEED: f64 = 2.0;
+/// Room for the audio clock's steps when telling a jump from playing on.
+const JUMP_SLACK: f64 = 0.05;
+
+/// Tells the plugins that listen (`Event::Playback`) when playback starts
+/// or stops, when its cursor reaches another beat, when it jumps (a seek,
+/// a loop going round, even within one beat), and when the place moves
+/// while it is stopped or paused. A note's preview counts, as it is heard
+/// live; an export's render sends nothing. Called as the player's state
+/// is shown and with each frame drawn while the sound runs.
+fn tell_playback(s: &mut crate::App) {
+    let p = &s.player;
+    let playing = matches!(p.state(), State::Starting | State::Playing);
+    let (Some(tl), Some(score)) = (p.timeline(), s.editing.score()) else {
+        return;
+    };
+    // Where the sound is; before it is heard, where Play starts (the caret).
+    let seconds = p.heard().or_else(|| {
+        let c = s.editing.caret()?;
+        crate::player::time_of(tl, Place::of_caret(c, &score), 0).map(|(_, t)| t)
+    });
+    let at = seconds
+        .and_then(|t| crate::player::place_at(tl, t.min(tl.length() - 1e-6).max(0.0)))
+        .map_or_else(Position::default, |place| position(&score, place));
+    let now = Told {
+        playing,
+        at,
+        seconds: seconds.unwrap_or(0.0),
+        when: Instant::now(),
+    };
+    if !playback_news(s.told_playback, &now) {
+        return;
+    }
+    s.told_playback = Some(now);
+    s.plugins.push(PluginEvent::Playback(Playback {
+        playing,
+        at,
+        seconds: now.seconds,
+    }));
+}
+
+/// Whether plugins hear of playback `now`, having last heard `told`:
+/// playing started or stopped; while it plays, another beat or a jump
+/// (heard time going back, or on faster than the top speed allows since
+/// they last heard); while it doesn't, any move. Nothing before anything
+/// has played.
+fn playback_news(told: Option<Told>, now: &Told) -> bool {
+    let Some(t) = told else {
+        return now.playing;
+    };
+    if t.playing != now.playing || t.at != now.at {
+        return true;
+    }
+    let moved = now.seconds - t.seconds;
+    if !now.playing {
+        return moved.abs() > 1e-9;
+    }
+    let ran = now.when.saturating_duration_since(t.when).as_secs_f64();
+    moved < -1e-6 || moved > ran * TOP_SPEED + JUMP_SLACK
+}
+
+/// The playback cursor's beat at `place`: the beat of the first voice of
+/// the first track's first staff that sounds there, as the event's
+/// `Position` counts beats.
+fn position(score: &Score, place: Place) -> Position {
+    let beat = score
+        .tracks
+        .first()
+        .and_then(|t| t.staves.first())
+        .and_then(|s| s.bars.get(place.bar))
+        .and_then(|b| b.voices.first())
+        .map_or(0, |v| {
+            onsets(v)
+                .iter()
+                .take_while(|&&o| o <= place.offset)
+                .count()
+                .saturating_sub(1)
+        });
+    Position {
+        bar: place.bar as u32,
+        beat: beat as u32,
+    }
+}
+
 fn stop(app: &Shared) -> Vec<Do> {
     let (dos, back) = {
         let mut s = app.borrow_mut();
@@ -419,6 +532,10 @@ pub(crate) fn end_preview(app: &Shared) {
 /// Play `count` beats starting at the caret as a preview (#246).
 pub(crate) fn play_beats(app: &Shared, count: usize) -> Vec<Do> {
     let mut s = app.borrow_mut();
+    // A preview is heard live too: it waits for the export, as Play does.
+    if s.export_cancel.is_some() {
+        return Vec::new();
+    }
     let (Some(score), Some(caret)) = (s.editing.score(), s.editing.caret()) else {
         return Vec::new();
     };
@@ -485,6 +602,7 @@ pub(crate) fn frame(app: &Shared) -> PlayFrame {
         Some(t) => shown_at(&s, t, true),
         None => PlayFrame::default(),
     };
+    tell_playback(&mut s);
     // A new line or system: turn the page if the cursor nears its edge.
     let turn = out.shown && (s.followed != Some((out.top as i32, out.x as i32 / 64)));
     if turn {
@@ -702,7 +820,10 @@ pub(crate) fn output_chosen(app: &Shared, index: usize) {
 
 #[cfg(test)]
 mod tests {
+    use oxiguitar_host::api::event::Position;
     use oxiguitar_host::api::manifest::Manifest;
+
+    use super::playback_news;
 
     fn manifest(extra: &str) -> Manifest {
         serde_json::from_str(&format!(
@@ -721,5 +842,86 @@ mod tests {
             r#", "effects": [{"id": "e", "name": "E"}]"#
         )));
         assert!(!super::sounds(&manifest("")));
+    }
+
+    fn at(bar: u32, beat: u32) -> Position {
+        Position { bar, beat }
+    }
+
+    #[test]
+    fn plugins_hear_playback_start_stop_each_new_beat_jumps_and_moves() {
+        use super::Told;
+        use std::time::{Duration, Instant};
+        let start = Instant::now();
+        let told = |playing, at: Position, seconds, after: f64| Told {
+            playing,
+            at,
+            seconds,
+            when: start + Duration::from_secs_f64(after),
+        };
+        let news = |before: Told, now: Told| playback_news(Some(before), &now);
+        // Nothing to say before anything plays.
+        assert!(!playback_news(None, &told(false, at(0, 0), 0.0, 0.0)));
+        assert!(playback_news(None, &told(true, at(0, 0), 0.0, 0.0)));
+        let playing = told(true, at(0, 0), 1.0, 0.0);
+        // Playing on within a beat: nothing new; the next beat: news.
+        assert!(!news(playing, told(true, at(0, 0), 1.1, 0.1)));
+        assert!(
+            !news(playing, told(true, at(0, 0), 1.2, 0.1)),
+            "at twice the speed"
+        );
+        assert!(news(playing, told(true, at(0, 1), 1.1, 0.1)));
+        // Jumps within the beat: back (a seek, a one-beat loop), or ahead
+        // faster than playing can go.
+        assert!(news(playing, told(true, at(0, 0), 0.9, 0.1)));
+        assert!(news(playing, told(true, at(0, 0), 1.4, 0.1)));
+        // Stopping is news, and so is any move while stopped or paused.
+        assert!(news(playing, told(false, at(0, 0), 1.1, 0.1)));
+        let paused = told(false, at(2, 1), 5.0, 0.0);
+        assert!(!news(paused, told(false, at(2, 1), 5.0, 3.0)));
+        assert!(news(paused, told(false, at(5, 0), 9.0, 3.0)));
+        assert!(news(paused, told(false, at(2, 1), 5.1, 3.0)));
+    }
+
+    #[test]
+    fn the_playback_cursors_beat_is_the_first_voices_beat_sounding_there() {
+        use crate::player::Place;
+        use oxiguitar_model::{
+            Bar, Beat, Duration, MasterBar, Note, NoteValue, Ratio, Score, Staff, Track, Voice,
+        };
+        // One bar: a half note, then two quarters.
+        let beat = |v| Beat {
+            duration: Duration::new(v),
+            notes: vec![Note::fretted(1, 0)],
+            ..Beat::default()
+        };
+        let score = Score {
+            master_bars: vec![MasterBar::default()],
+            tracks: vec![Track {
+                staves: vec![Staff {
+                    bars: vec![Bar {
+                        voices: vec![Voice {
+                            beats: vec![
+                                beat(NoteValue::Half),
+                                beat(NoteValue::Quarter),
+                                beat(NoteValue::Quarter),
+                            ],
+                        }],
+                        ..Bar::default()
+                    }],
+                    ..Staff::default()
+                }],
+                ..Track::default()
+            }],
+            ..Score::new()
+        };
+        let place = |n: i64, d: i64| Place {
+            bar: 0,
+            offset: Ratio::new(n, d).unwrap(),
+        };
+        assert_eq!(super::position(&score, place(0, 1)), at(0, 0));
+        assert_eq!(super::position(&score, place(1, 4)), at(0, 0));
+        assert_eq!(super::position(&score, place(1, 2)), at(0, 1));
+        assert_eq!(super::position(&score, place(7, 8)), at(0, 2));
     }
 }

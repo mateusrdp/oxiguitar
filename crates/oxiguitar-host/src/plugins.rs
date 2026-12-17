@@ -1864,8 +1864,9 @@ impl Plugins {
     }
 
     /// Waits until every event pushed so far has been delivered: for tests,
-    /// and for a program that wants its plugins told before it ends. Never
-    /// call it from a plugin's own event handler.
+    /// for a program that wants its plugins told before it ends, and before
+    /// an audio export renders. Never call it from a plugin's own event
+    /// handler.
     pub fn wait_for_events(&self) {
         self.0.events.wait_idle();
     }
