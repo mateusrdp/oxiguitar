@@ -47,6 +47,10 @@ pub struct Track {
     /// copy of its instrument and effects, as a voice of its own (#151).
     /// Saved beside the score with [`Track::plugins`].
     pub play_chords: bool,
+    /// The instrument chosen to play it (#424); `None` for the first
+    /// installed instrument for its class. Saved beside the score with
+    /// [`Track::plugins`].
+    pub played_by: Option<PlayedBy>,
     /// Bars per system on the page when this track is shown alone, from
     /// the first system on (Design Mode); empty, or past its end, for the
     /// automatic layout.
@@ -61,6 +65,18 @@ pub struct Track {
     /// `score.tracks.len() + track_index` when a chord voice exists.
     /// Persisted for round-trip compatibility with older files.
     pub chords_voice_index: usize,
+}
+
+/// The instrument chosen to play a track (#424): a plugin's id and the
+/// id of one of its manifest's instruments. Ids, not names, so the choice
+/// holds while a plugin's names change; the core names no plugin (ADR
+/// 0012), it only keeps what the user picked.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PlayedBy {
+    /// The plugin's id.
+    pub plugin: String,
+    /// The instrument's id in the plugin's manifest.
+    pub instrument: String,
 }
 
 /// What a track sounds like through General MIDI.
@@ -86,6 +102,7 @@ impl Default for Track {
             plugins: BTreeMap::new(),
             effects: Vec::new(),
             play_chords: false,
+            played_by: None,
             layout: Vec::new(),
             chords_from: usize::MAX,
             chords_voice_index: usize::MAX,

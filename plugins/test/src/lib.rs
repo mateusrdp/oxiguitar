@@ -801,7 +801,7 @@ impl Plugin for TestPlugin {
     }
 
     fn instrument(&self, id: &str) -> Option<&dyn oxiguitar_plugin::Instrument> {
-        matches!(id, "drums" | "no-drums")
+        matches!(id, "drums" | "no-drums" | "every")
             .then_some(&sine::Sine as &dyn oxiguitar_plugin::Instrument)
     }
 

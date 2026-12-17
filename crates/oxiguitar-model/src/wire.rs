@@ -398,10 +398,12 @@ fn track_to(t: &Track) -> w::Track {
         lyrics,
         // Plugins' settings for the track stay in the core: saved beside
         // the score (FILE.oxg), handed to a plugin only with its own
-        // requests; the order of the track's effects too.
+        // requests; the order of the track's effects and the instrument
+        // chosen to play it too.
         plugins: _,
         effects: _,
         play_chords: _,
+        played_by: _,
         layout,
         chords_from,
         chords_voice_index,
@@ -508,6 +510,7 @@ fn track_from(t: w::Track) -> Result<Track, String> {
         plugins: Default::default(),
         effects: Vec::new(),
         play_chords: false,
+        played_by: None,
         layout,
         chords_from: chords_from.map_or(usize::MAX, index_from),
         chords_voice_index: chords_voice.map_or(usize::MAX, index_from),

@@ -7,7 +7,7 @@
 //! number or by name; absent, the caret's.
 
 use oxiguitar_edit::{Caret, Command, TrackSettings};
-use oxiguitar_model::{Mix, Pitch};
+use oxiguitar_model::{Mix, Pitch, PlayedBy};
 use serde_json::{Map, Value, json};
 
 use crate::opts::Opts;
@@ -31,6 +31,7 @@ const FIELDS: &[&str] = &[
     "solo",
     "effects",
     "play_chords",
+    "played_by",
 ];
 
 pub(crate) fn schema() -> Value {
@@ -54,7 +55,17 @@ pub(crate) fn schema() -> Value {
             "mute": {"type": "boolean"},
             "solo": {"type": "boolean"},
             "effects": {"type": "array", "items": {"type": "string"}, "description": "The order of the track's effects, by plugin id; empty for the default"},
-            "play_chords": {"type": "boolean", "description": "Whether its chord diagrams are played"}
+            "play_chords": {"type": "boolean", "description": "Whether its chord diagrams are played"},
+            "played_by": {
+                "type": ["object", "null"],
+                "properties": {
+                    "plugin": {"type": "string", "description": "The plugin's id"},
+                    "instrument": {"type": "string", "description": "The instrument's id in that plugin's manifest"}
+                },
+                "required": ["plugin", "instrument"],
+                "additionalProperties": false,
+                "description": "The installed instrument that plays the track, as the Track tab's Played by picks it; null for the first installed one for its class. One that isn't installed, or doesn't play the track, plays as the first, and the player says so"
+            }
         },
         "additionalProperties": false
     })
@@ -174,6 +185,8 @@ struct Fields {
     solo: Option<bool>,
     effects: Option<Vec<String>>,
     play_chords: Option<bool>,
+    /// Given: the instrument chosen, or none for the first installed one.
+    played_by: Option<Option<PlayedBy>>,
 }
 
 impl Fields {
@@ -203,6 +216,30 @@ impl Fields {
             ),
             Some(_) => return Err("\"effects\" is a list of plugin ids".to_owned()),
         };
+        // Ids as the manifests have them, unchecked as "effects" are: the
+        // automation knows no installed plugin, and the player falls back
+        // to the first instrument and says so (#424).
+        let played_by = match o.get("played_by") {
+            None => None,
+            Some(Value::Null) => Some(None),
+            Some(Value::Object(m))
+                if m.len() == 2
+                    && m.get("plugin").is_some_and(Value::is_string)
+                    && m.get("instrument").is_some_and(Value::is_string) =>
+            {
+                let id = |key: &str| m[key].as_str().unwrap_or_default().to_owned();
+                Some(Some(PlayedBy {
+                    plugin: id("plugin"),
+                    instrument: id("instrument"),
+                }))
+            }
+            Some(_) => {
+                return Err(
+                    "\"played_by\" is {\"plugin\": id, \"instrument\": id}, or null for the first installed instrument"
+                        .to_owned(),
+                );
+            }
+        };
         Ok(Fields {
             name: o.text("name")?.map(str::to_owned),
             short_name: o.text("short_name")?.map(str::to_owned),
@@ -218,6 +255,7 @@ impl Fields {
             solo: o.bool("solo")?,
             effects,
             play_chords: o.bool("play_chords")?,
+            played_by,
         })
     }
 
@@ -249,6 +287,9 @@ impl Fields {
         }
         if let Some(v) = self.play_chords {
             s.play_chords = v;
+        }
+        if let Some(v) = &self.played_by {
+            s.played_by.clone_from(v);
         }
     }
 
