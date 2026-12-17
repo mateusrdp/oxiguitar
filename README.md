@@ -42,7 +42,7 @@ OxiGuitar opens, shows, edits and saves Guitar Pro files and exports them to PDF
 </p>
 
 <p align="center">
-<img src="docs/readme/amp.png" alt="A bass track's Properties: its Amp (NAM) section plays it through a Darkglass Microtubes 900 capture, with the cabinet, input and output levels" width="395">
+<img src="docs/readme/amp.png" alt="A bass track on the page and, on the Track tab, its Amp Model section: the amp on, a model, the EVH 5150 III built-in cabinet, and the input and output levels" width="395">
 <img src="docs/readme/export.png" alt="File, Export Audio: the format, the whole song or the selected bars, as written or at the practice speed, with or without the metronome" width="395">
 </p>
 
