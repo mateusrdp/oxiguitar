@@ -152,6 +152,10 @@ fn write(
     part: &Path,
     progress: &mut dyn FnMut(f64) -> bool,
 ) -> Result<Exported, Failure> {
+    // Every event pushed before the export (the Stop that starting one
+    // sends) reaches its plugins before any instrument renders for it, so a
+    // plugin that sounds only live never takes the render for playback.
+    plugins.wait_for_events();
     let name = &exporter.spec.name;
     let mut export = plugins
         .start_audio_export(exporter)

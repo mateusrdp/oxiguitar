@@ -6,7 +6,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Fixed
 
-- **Plugins that listen to playback now hear it.** The plugin interface has always offered playback events (playing or stopped, the beat, the time), but the window never sent them. Now it does when playback starts, pauses or stops and on every new beat. An audio export sends none and no longer overlaps playback: starting one stops the song, and Play waits until it's done. That lets a plugin that only sounds live, such as one sending MIDI to another program, tell playback from an export.
+- **Plugins that listen to playback now hear it.** The plugin interface has always offered playback events (playing or stopped, the beat, the time), but the window never sent them. Now it does when playback starts, pauses or stops and on every new beat. An audio export sends none and no longer overlaps playback: starting one stops the song, and Play waits until it's done. Starting and stopping always reach a plugin, however slow it is to answer, and an export waits until plugins have heard the Stop. Jumps (a seek, a loop going round) and moves while stopped or paused are sent too. That lets a plugin that only sounds live, such as one sending MIDI to another program, tell playback from an export and follow seeks.
 
 ## [0.29.3] - 2026-12-12
 
