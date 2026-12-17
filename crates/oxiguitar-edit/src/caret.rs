@@ -811,7 +811,7 @@ pub(crate) mod tests {
         );
         assert!(far.clamp(&Score::new()).is_none());
         // A rest still counts as a place.
-        let mut r = s.clone();
+        let mut r = s;
         r.tracks[0].staves[0].bars[1].voices[0].beats[0].kind = BeatKind::Rest;
         assert_eq!(
             Caret {

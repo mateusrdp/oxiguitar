@@ -140,9 +140,20 @@ pub(crate) fn spec_of(id: &ViewId) -> Option<(String, Place)> {
     })
 }
 
+/// The name of the source [`compile`] writes beside a plugin's file (in
+/// memory only): a name no plugin's file has, as it starts with a dot.
+const PALETTE_SOURCE: &str = ".oxiguitar-palette.slint";
+
 /// Compiles a plugin's `.slint` file with the window's style: a file in the
 /// folder the plugin was unpacked in, which finds its imports and pictures
 /// beside it.
+///
+/// The file is compiled through a two-line source beside it that exports
+/// everything the file does and the style's `Palette`. The interpreter
+/// sets only the globals a compilation exports, and a plugin's file
+/// exports none, so without it `Palette.color-scheme` (Dark Interface,
+/// [`wire`], [`dark`]) never reached a plugin's widgets: they followed
+/// the system's scheme instead, light in a dark window.
 fn compile(file: PathBuf) -> Result<CompilationResult, String> {
     let mut compiler = slint_interpreter::Compiler::default();
     compiler.set_style(STYLE.into());
@@ -151,7 +162,15 @@ fn compile(file: PathBuf) -> Result<CompilationResult, String> {
     compiler
         .compiler_configuration(i_slint_core::InternalToken)
         .components_to_generate = i_slint_compiler::ComponentSelection::AllExported;
-    let result = spin_on(compiler.build_from_path(file));
+    let name = file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| format!("{} has no usable name", file.display()))?;
+    let source = format!(
+        "export * from \"{}\";\nexport {{ Palette }} from \"std-widgets.slint\";\n",
+        name.replace('\\', "\\\\").replace('"', "\\\"")
+    );
+    let result = spin_on(compiler.build_from_source(source, file.with_file_name(PALETTE_SOURCE)));
     let errors: Vec<String> = result
         .diagnostics()
         .filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error)
@@ -470,7 +489,7 @@ fn make_factory(
         return ComponentFactory::default();
     };
     if definition(&id.plugin, &component).is_none() {
-        let (id, track) = (id.clone(), track.clone());
+        let (id, track) = (id.clone(), track);
         when_compiled(&id.plugin.clone(), move || {
             if spec_of(&id)
                 .and_then(|(c, _)| definition(&id.plugin, &c))
@@ -664,6 +683,31 @@ mod tests {
         std::fs::write(&file, "export component Panel { Nope { } }").unwrap();
         let wrong = compile(file).unwrap_err();
         assert!(wrong.starts_with("line 1, column"), "{wrong}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_plugin_s_widgets_take_the_window_s_colour_scheme() {
+        // A plugin's file exports no global; the window's Dark Interface
+        // reaches its widgets only through the style's Palette, which the
+        // compilation exports for it.
+        let dir = std::env::temp_dir().join(format!("oxiguitar-ui-scheme-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("section.slint");
+        std::fs::write(
+            &file,
+            r#"import { ComboBox } from "std-widgets.slint";
+            export component Section { ComboBox { model: ["Off"]; } }"#,
+        )
+        .unwrap();
+        let ok = compile(file).unwrap();
+        let def = ok.component("Section").unwrap();
+        assert_eq!(def.globals().collect::<Vec<_>>(), ["Palette"]);
+        assert!(
+            def.global_properties("Palette")
+                .unwrap()
+                .any(|(name, _)| name == "color-scheme")
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

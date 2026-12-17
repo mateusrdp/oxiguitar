@@ -1,8 +1,8 @@
 # Interface versions
 
-The plugin interface has a major and a minor version, `MAJOR.MINOR`. A plugin's manifest says which it was built for (`"interface": "3.0"`), and the SDK it was built with knows that version.
+The plugin interface has a major and a minor version, `MAJOR.MINOR`. A plugin's manifest says which it was built for (`"interface": "3.3"`), and the SDK it was built with knows that version.
 
-**Interface 3 is the current major version**, and it has one version of everything: one score, one reader and one writer trait, one of each message. Nothing in it exists only so that older plugins keep working. A plugin built for interface 1 or 2 doesn't load in an OxiGuitar with interface 3 (Tools → Plugins says it needs updating): rebuild it with the SDK of interface 3 and ask for `"interface": "3.0"`. The entry point is `oxiguitar_plugin_v3`.
+**Interface 3 is the current major version**, and it has one version of everything: one score, one reader and one writer trait, one of each message. Nothing in it exists only so that older plugins keep working. A plugin built for interface 1 or 2 doesn't load in an OxiGuitar with interface 3 (Tools → Plugins says it needs updating): rebuild it with the newest SDK and ask for `"interface": "3.3"`. The entry point is `oxiguitar_plugin_v3`.
 
 ## How it grows
 
@@ -24,6 +24,6 @@ The score crosses the interface as its own types (`oxiguitar_plugin::score`), wh
 | 3.2 | OxiGuitar 0.27 | Automation tools: a tool's `hidden`, for a tool other plugins and the command line run with options, in no menu, palette or toolbar; `HostRequest::TrackSettings` and `SetTrackSettingsOf` (`Host::track_settings`, `Host::set_track_settings_of`), a plugin's own settings of any track |
 | 3.3 | OxiGuitar 0.29 | Manuals: the manifest's `manual`, where a plugin's manual is on the web; `HostRequest::Packages` (`Host::packages`), OxiGuitar and every plugin in use with their homepages and manuals, for the AI assistant (oxiguitar-ai#29) |
 
-**Interface 3.0 is the one to build for** (OxiGuitar 0.25 and later): depend on the SDK at the tag `v0.25.0` or a later one, and ask for `"interface": "3.0"`. A plugin that sets or reads how notes are struck needs 3.1 (OxiGuitar 0.26): its SDK, and `"interface": "3.1"`. A plugin with hidden automation tools needs 3.2 (OxiGuitar 0.27): its SDK, and `"interface": "3.2"`. A plugin that lists what is installed needs 3.3 (OxiGuitar 0.29): its SDK, and `"interface": "3.3"`. The `manual` key needs nothing: an older OxiGuitar ignores it. New messages come at the ends of their lists ([How it grows](#how-it-grows)).
+**Build for the newest interface, 3.3** (OxiGuitar 0.29 and later): depend on the SDK at the tag of the newest OxiGuitar release (`v0.29.3`) and ask for `"interface": "3.3"`, as the template does. The table says what each minor version added. New messages come at the ends of their lists ([How it grows](#how-it-grows)).
 
 If your plugin needs something the interface doesn't have, [open an issue](https://github.com/mateusrdp/oxiguitar/issues/new) saying what.

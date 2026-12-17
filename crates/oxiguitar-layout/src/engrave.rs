@@ -1220,14 +1220,13 @@ impl Ctx<'_> {
         let p = self.p;
         let sp = self.sp();
         let y = |step: i32| step_y(top, sp, step);
-        let filled: Vec<usize> = plan
+        // More than one voice with music: stems then go by voice.
+        let multi = plan
             .voices
             .iter()
-            .enumerate()
-            .filter(|(_, v)| v.iter().any(|b| b.kind != BeatKind::Empty))
-            .map(|(i, _)| i)
-            .collect();
-        let multi = filled.len() > 1;
+            .filter(|v| v.iter().any(|b| b.kind != BeatKind::Empty))
+            .nth(1)
+            .is_some();
         let hw = p.width(glyphs::NOTEHEAD_BLACK);
         let stem_t = p.ed().stem_thickness * sp;
 
@@ -1694,7 +1693,7 @@ impl Ctx<'_> {
     ) {
         let p = self.p;
         let sp = self.sp();
-        let members: Vec<usize> = range.clone().collect();
+        let members: Vec<usize> = range.collect();
         let (Some(&a), Some(&b)) = (members.first(), members.last()) else {
             return;
         };

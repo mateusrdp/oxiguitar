@@ -546,7 +546,7 @@ mod tests {
         fret(&mut s, &mut h, 0, 1, 6, 5); // A on the low string
         let drop_d = tuning(Pattern::Drop, 2, 6, false).unwrap();
         let mut to = TrackSettings::of(&s.tracks[0]);
-        to.tuning = drop_d.clone();
+        to.tuning = drop_d;
         // Keeping pitches: low E is fret 2 on the D string; A fret 7.
         assert_eq!(notes_lost(&s, 0, &to), 0);
         run(
@@ -587,7 +587,7 @@ mod tests {
             &mut h,
             at(0),
             None,
-            Command::TrackProperties(Box::new(to.clone())),
+            Command::TrackProperties(Box::new(to)),
         )
         .unwrap();
         let beats = &s.tracks[0].staves[0].bars[0].voices[0].beats;

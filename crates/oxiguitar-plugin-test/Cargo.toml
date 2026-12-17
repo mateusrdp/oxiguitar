@@ -25,7 +25,7 @@ oxiguitar-model = { workspace = true, features = ["wire"], optional = true }
 # Slint's compiler alone, at the app's version, with no UI runtime (no
 # system libraries for a plugin's tests). Its compiler configuration keeps
 # every exported component.
-i-slint-compiler = { version = "=1.19.0", default-features = false, features = ["std"] }
+i-slint-compiler = { version = "=1.19.1", default-features = false, features = ["std"] }
 
 # Catching system calls while a plugin renders (src/syscalls.rs): fork,
 # seccomp and a signal handler.

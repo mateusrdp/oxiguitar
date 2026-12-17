@@ -1520,7 +1520,7 @@ mod tests {
         let json = r#"{"id": "kit", "name": "Kit", "plays": ["drums"]}"#;
         assert_eq!(
             serde_json::from_str::<InstrumentSpec>(json).unwrap(),
-            drums.clone().with_id("kit", "Kit")
+            drums.with_id("kit", "Kit")
         );
     }
 
