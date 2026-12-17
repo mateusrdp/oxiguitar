@@ -318,9 +318,8 @@ struct App {
     followed: Option<(i32, i32)>,
     /// Where Pause put the caret: moved from there, the pause ends.
     paused_at: Option<oxiguitar_edit::Caret>,
-    /// What plugins were last told of playback: whether it played and
-    /// the beat it was on (`playing::tell_playback`).
-    told_playback: Option<(bool, oxiguitar_host::api::event::Position)>,
+    /// What plugins were last told of playback (`playing::tell_playback`).
+    told_playback: Option<playing::Told>,
     /// File → Export Audio…'s exporters; the one picked while its dialog is
     /// open, and its options shown there; the export waiting for its options
     /// to be kept before its file is asked for; the stop switch of the export
