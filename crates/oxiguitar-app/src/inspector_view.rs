@@ -389,17 +389,19 @@ pub(crate) fn track_changed(app: &Shared, id: &str, value: i32, text: &str) {
     }
     let mut form = track_form::TrackForm::of(track);
     form.keep_pitches = keep;
+    let plugins = app.borrow().plugins.clone();
+    let before = track_form::players(&plugins, form.instrument());
     track_form::changed(&mut form, id, value, text);
     // "Played by" picks among the instruments for the track's class as
     // the fields now give it; another class drops a choice it can't keep.
-    let players = track_form::players(&app.borrow().plugins, form.instrument());
+    let players = track_form::players(&plugins, form.instrument());
     if id == "played-by" {
         form.played_by = usize::try_from(value)
             .ok()
             .and_then(|i| players.get(i))
             .map(|p| p.choice.clone());
     }
-    track_form::settle_player(&mut form, &players);
+    track_form::settle_player(&mut form, &before, &players);
     let settings = match form.to_settings() {
         Ok(s) => s,
         Err(e) => {

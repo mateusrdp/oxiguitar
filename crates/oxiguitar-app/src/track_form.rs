@@ -343,13 +343,18 @@ pub(crate) fn players(plugins: &Plugins, instrument: Instrument) -> Vec<Player> 
         .collect()
 }
 
-/// The choice `f` keeps once its instrument may have changed: kept while
-/// one of `players` (those for its class now) is it, else none, so a
-/// track moved to another class plays on that class's first instrument.
-pub(crate) fn settle_player(f: &mut TrackForm, players: &[Player]) {
+/// The choice `f` keeps after an edit that may have moved the track to
+/// another class: dropped only when `before` (the instruments for its
+/// class before the edit) offered it and `after` doesn't, so the track
+/// plays on its new class's first instrument. A choice that isn't
+/// installed here offers nothing either way and stays in the file, for
+/// where it is (discussion #417): editing a track's name on a machine
+/// without that plugin keeps it.
+pub(crate) fn settle_player(f: &mut TrackForm, before: &[Player], after: &[Player]) {
+    let offered = |players: &[Player], c: &PlayedBy| players.iter().any(|p| p.choice == *c);
     if f.played_by
         .as_ref()
-        .is_some_and(|c| !players.iter().any(|p| p.choice == *c))
+        .is_some_and(|c| offered(before, c) && !offered(after, c))
     {
         f.played_by = None;
     }
@@ -688,11 +693,17 @@ mod tests {
             f.to_settings().unwrap().played_by,
             Some(two[1].choice.clone())
         );
-        // Kept while offered; dropped once the class's list lacks it.
-        settle_player(&mut f, &two);
+        // Kept while offered; dropped when the track's new class lacks it.
+        settle_player(&mut f, &two, &two);
         assert!(f.played_by.is_some());
-        settle_player(&mut f, &two[..1]);
+        settle_player(&mut f, &two, &two[..1]);
         assert_eq!(f.played_by, None);
+        // Not installed here: offered neither before nor after, so any edit
+        // keeps it for the machine that has it.
+        f.played_by = Some(two[1].choice.clone());
+        settle_player(&mut f, &two[..1], &two[..1]);
+        settle_player(&mut f, &[], &two[..1]);
+        assert_eq!(f.played_by, Some(two[1].choice.clone()));
     }
 
     #[test]
