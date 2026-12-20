@@ -56,17 +56,21 @@ pub struct Caret {
 /// beat takes no time: it starts where the next main beat does. A beat
 /// whose duration can't be measured counts as taking no time.
 pub fn onsets(voice: &Voice) -> Vec<Ratio> {
-    let mut out = Vec::with_capacity(voice.beats.len());
-    let mut at = Ratio::ZERO;
-    for b in &voice.beats {
-        out.push(at);
+    onsets_of(voice).collect()
+}
+
+/// [`onsets`] one at a time, for a caller that walks them once and needs
+/// no list (the playback cursor's beat, each frame).
+pub fn onsets_of(voice: &Voice) -> impl Iterator<Item = Ratio> + '_ {
+    voice.beats.iter().scan(Ratio::ZERO, |at, b| {
+        let start = *at;
         if b.grace.is_none() {
-            at = at
+            *at = at
                 .checked_add(b.duration.length().unwrap_or(Ratio::ZERO))
-                .unwrap_or(at);
+                .unwrap_or(*at);
         }
-    }
-    out
+        Some(start)
+    })
 }
 
 /// The beat of `voice` sounding at `onset`: the last main beat starting at
@@ -811,7 +815,7 @@ pub(crate) mod tests {
         );
         assert!(far.clamp(&Score::new()).is_none());
         // A rest still counts as a place.
-        let mut r = s.clone();
+        let mut r = s;
         r.tracks[0].staves[0].bars[1].voices[0].beats[0].kind = BeatKind::Rest;
         assert_eq!(
             Caret {

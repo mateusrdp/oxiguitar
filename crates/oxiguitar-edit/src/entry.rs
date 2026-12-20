@@ -1136,7 +1136,7 @@ fn plan(score: &Score, c: Caret, selection: Option<Selection>, command: Command)
             let source = bar.voices.get_mut(c.voice)?.beats.get_mut(c.beat)?;
             *source = Beat {
                 kind: BeatKind::Rest,
-                duration: beat.duration.clone(),
+                duration: beat.duration,
                 ..Beat::default()
             };
             one(

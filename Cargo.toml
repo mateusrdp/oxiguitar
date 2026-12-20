@@ -8,7 +8,7 @@ members = ["crates/*", "plugins/*"]
 exclude = ["spikes", "fuzz", "docs/plugins/template"]
 
 [workspace.package]
-version = "0.29.3"
+version = "0.29.4"
 edition = "2024"
 # Rust from rustup, raised only when something needs it, so Debian unstable
 # can catch up before an upload (CONTRIBUTING.md, "Minimum Rust version").
@@ -20,6 +20,14 @@ homepage = "https://github.com/mateusrdp/oxiguitar"
 publish = false
 
 [workspace.dependencies]
+# Holds in Cargo.lock on crates no Cargo.toml names, each keeping a crate to
+# one copy fewer (a plain `cargo update` undoes them: use `--precise`).
+# Upstream (swash 0.2.10): 0.2.11, through Slint's femtovg renderer, takes
+# skrifa 0.50, a third copy beside krilla's 0.42 and Slint's 0.44. On update:
+# move when Slint's skrifa does. Upstream (polling 3.11.0), (async-signal
+# 0.2.14) and (jni 0.22.4): their next releases, through zbus and winit on
+# Windows and Android, take windows-sys 0.101 and windows-link 0.100 and
+# 0.101, copies of their own. On update: move when winit's windows-sys does.
 oxiguitar-model = { path = "crates/oxiguitar-model" }
 oxiguitar-display = { path = "crates/oxiguitar-display" }
 oxiguitar-layout = { path = "crates/oxiguitar-layout" }

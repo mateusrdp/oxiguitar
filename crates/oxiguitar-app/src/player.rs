@@ -235,6 +235,8 @@ pub(crate) struct Player {
     /// Why nothing can play, if so.
     unplayable: Option<String>,
     asked: Option<Asked>,
+    /// The score time the sound was last sent to start from (Play).
+    sent_from: Option<f64>,
     /// Where the current playing began, for Stop.
     began: Option<Place>,
     /// The loop's span in the score, when Loop is on (`None`: the song).
@@ -262,6 +264,7 @@ impl Player {
             waiting: None,
             unplayable: None,
             asked: None,
+            sent_from: None,
             began: None,
             looping: false,
             loop_span: None,
@@ -303,6 +306,17 @@ impl Player {
     }
 
     /// The timeline of the score the engine plays.
+    /// Where the current Play starts: the asked place's time while the
+    /// sound gets ready, then the time it was sent to start from. Not the
+    /// clock, which still shows the sound before it until the new sound
+    /// reaches the speaker.
+    pub(crate) fn start_time(&self) -> Option<f64> {
+        match self.asked {
+            Some(a) => time_of(self.timeline()?, a.from, 0).map(|(_, t)| t),
+            None => self.sent_from,
+        }
+    }
+
     pub(crate) fn timeline(&self) -> Option<&Arc<Timeline>> {
         self.ready.as_ref().map(|(_, t, _)| t)
     }
@@ -491,6 +505,7 @@ impl Player {
         self.control.set_speed(f64::from(self.speed) / 100.0);
         self.control.set_metronome(self.metronome);
         self.control.play_until(from, until, self.count_in);
+        self.sent_from = Some(from);
         self.asked = None;
         self.state = State::Playing;
         Vec::new()

@@ -1,6 +1,6 @@
 {
   "scriptCompleted": true,
-  "contentDigest": "a8c0f1fbf234933436a22522abe60cde007fc0482b304096ecda6b286e373747",
+  "contentDigest": "094899463351f99a568c6df194752c22461551c539793151297bcb65eaa345d5",
   "files": [
     {
       "path": ".cargo/config.toml",
@@ -23,7 +23,7 @@
     {
       "path": ".github/pull_request_template.md",
       "language": "markdown",
-      "sizeLines": 15,
+      "sizeLines": 14,
       "fileCategory": "docs"
     },
     {
@@ -35,7 +35,7 @@
     {
       "path": ".github/workflows/ci.yml",
       "language": "yaml",
-      "sizeLines": 380,
+      "sizeLines": 366,
       "fileCategory": "infra"
     },
     {
@@ -65,7 +65,7 @@
     {
       "path": ".github/workflows/release.yml",
       "language": "yaml",
-      "sizeLines": 727,
+      "sizeLines": 739,
       "fileCategory": "infra"
     },
     {
@@ -75,27 +75,9 @@
       "fileCategory": "infra"
     },
     {
-      "path": ".ua/intermediate/scan-result.json",
-      "language": "json",
-      "sizeLines": 4104,
-      "fileCategory": "config"
-    },
-    {
-      "path": ".ua/knowledge-graph.json",
-      "language": "json",
-      "sizeLines": 17829,
-      "fileCategory": "config"
-    },
-    {
-      "path": ".ua/meta.json",
-      "language": "json",
-      "sizeLines": 25,
-      "fileCategory": "config"
-    },
-    {
       "path": "AGENTS.md",
       "language": "markdown",
-      "sizeLines": 102,
+      "sizeLines": 101,
       "fileCategory": "docs"
     },
     {
@@ -107,25 +89,25 @@
     {
       "path": "CHANGELOG.md",
       "language": "markdown",
-      "sizeLines": 683,
+      "sizeLines": 850,
       "fileCategory": "docs"
     },
     {
       "path": "CONTRIBUTING.md",
       "language": "markdown",
-      "sizeLines": 147,
+      "sizeLines": 135,
       "fileCategory": "docs"
     },
     {
       "path": "CREDITS.md",
       "language": "markdown",
-      "sizeLines": 76,
+      "sizeLines": 78,
       "fileCategory": "docs"
     },
     {
       "path": "Cargo.toml",
       "language": "toml",
-      "sizeLines": 111,
+      "sizeLines": 116,
       "fileCategory": "config"
     },
     {
@@ -191,7 +173,7 @@
     {
       "path": "assets/linux/io.github.mateusrdp.OxiGuitar.metainfo.xml",
       "language": "xml",
-      "sizeLines": 287,
+      "sizeLines": 365,
       "fileCategory": "config"
     },
     {
@@ -239,7 +221,7 @@
     {
       "path": "crates/oxiguitar-app/Cargo.toml",
       "language": "toml",
-      "sizeLines": 110,
+      "sizeLines": 119,
       "fileCategory": "config"
     },
     {
@@ -257,19 +239,19 @@
     {
       "path": "crates/oxiguitar-app/src/audio_export.rs",
       "language": "rust",
-      "sizeLines": 281,
+      "sizeLines": 280,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/automation.rs",
       "language": "rust",
-      "sizeLines": 319,
+      "sizeLines": 42,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/bar_form.rs",
       "language": "rust",
-      "sizeLines": 637,
+      "sizeLines": 713,
       "fileCategory": "code"
     },
     {
@@ -305,7 +287,7 @@
     {
       "path": "crates/oxiguitar-app/src/chrome.rs",
       "language": "rust",
-      "sizeLines": 321,
+      "sizeLines": 329,
       "fileCategory": "code"
     },
     {
@@ -317,73 +299,85 @@
     {
       "path": "crates/oxiguitar-app/src/dialogs.rs",
       "language": "rust",
-      "sizeLines": 469,
+      "sizeLines": 462,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/document.rs",
       "language": "rust",
-      "sizeLines": 1530,
+      "sizeLines": 1596,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/drawings.rs",
       "language": "rust",
-      "sizeLines": 350,
+      "sizeLines": 348,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/editing.rs",
       "language": "rust",
-      "sizeLines": 2681,
+      "sizeLines": 2572,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/effect_form.rs",
       "language": "rust",
-      "sizeLines": 956,
+      "sizeLines": 1064,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/engraving.rs",
       "language": "rust",
-      "sizeLines": 118,
+      "sizeLines": 117,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-app/src/faces.rs",
+      "language": "rust",
+      "sizeLines": 214,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/files.rs",
       "language": "rust",
-      "sizeLines": 590,
+      "sizeLines": 546,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-app/src/folds.rs",
+      "language": "rust",
+      "sizeLines": 133,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/footer.rs",
       "language": "rust",
-      "sizeLines": 162,
+      "sizeLines": 203,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/host_core.rs",
       "language": "rust",
-      "sizeLines": 412,
+      "sizeLines": 446,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/icons.rs",
       "language": "rust",
-      "sizeLines": 623,
+      "sizeLines": 644,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/inspector.rs",
       "language": "rust",
-      "sizeLines": 379,
+      "sizeLines": 354,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/inspector_view.rs",
       "language": "rust",
-      "sizeLines": 679,
+      "sizeLines": 694,
       "fileCategory": "code"
     },
     {
@@ -395,13 +389,13 @@
     {
       "path": "crates/oxiguitar-app/src/main.rs",
       "language": "rust",
-      "sizeLines": 1989,
+      "sizeLines": 1986,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/manager.rs",
       "language": "rust",
-      "sizeLines": 350,
+      "sizeLines": 351,
       "fileCategory": "code"
     },
     {
@@ -413,19 +407,25 @@
     {
       "path": "crates/oxiguitar-app/src/page.rs",
       "language": "rust",
-      "sizeLines": 260,
+      "sizeLines": 266,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-app/src/page_text.rs",
+      "language": "rust",
+      "sizeLines": 340,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/palette.rs",
       "language": "rust",
-      "sizeLines": 1728,
+      "sizeLines": 1293,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/palette_view.rs",
       "language": "rust",
-      "sizeLines": 217,
+      "sizeLines": 218,
       "fileCategory": "code"
     },
     {
@@ -437,31 +437,37 @@
     {
       "path": "crates/oxiguitar-app/src/playing.rs",
       "language": "rust",
-      "sizeLines": 693,
+      "sizeLines": 725,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/plugin_tabs.rs",
       "language": "rust",
-      "sizeLines": 924,
+      "sizeLines": 83,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/plugin_ui.rs",
       "language": "rust",
-      "sizeLines": 704,
+      "sizeLines": 699,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/plugin_view.rs",
       "language": "rust",
-      "sizeLines": 731,
+      "sizeLines": 71,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/prefs.rs",
       "language": "rust",
-      "sizeLines": 214,
+      "sizeLines": 263,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-app/src/settings_view.rs",
+      "language": "rust",
+      "sizeLines": 132,
       "fileCategory": "code"
     },
     {
@@ -491,7 +497,7 @@
     {
       "path": "crates/oxiguitar-app/src/test_support.rs",
       "language": "rust",
-      "sizeLines": 141,
+      "sizeLines": 146,
       "fileCategory": "code"
     },
     {
@@ -503,13 +509,13 @@
     {
       "path": "crates/oxiguitar-app/src/track_form.rs",
       "language": "rust",
-      "sizeLines": 606,
+      "sizeLines": 629,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/track_sections.rs",
       "language": "rust",
-      "sizeLines": 395,
+      "sizeLines": 277,
       "fileCategory": "code"
     },
     {
@@ -521,13 +527,13 @@
     {
       "path": "crates/oxiguitar-app/src/window_events.rs",
       "language": "rust",
-      "sizeLines": 250,
+      "sizeLines": 248,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/src/worker.rs",
       "language": "rust",
-      "sizeLines": 1809,
+      "sizeLines": 1878,
       "fileCategory": "code"
     },
     {
@@ -539,13 +545,19 @@
     {
       "path": "crates/oxiguitar-app/ui/app.slint",
       "language": "slint",
-      "sizeLines": 3153,
+      "sizeLines": 3322,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-app/ui/bar_dialog.slint",
       "language": "slint",
-      "sizeLines": 1058,
+      "sizeLines": 1289,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-app/ui/colour_picker.slint",
+      "language": "slint",
+      "sizeLines": 164,
       "fileCategory": "code"
     },
     {
@@ -555,21 +567,87 @@
       "fileCategory": "code"
     },
     {
-      "path": "crates/oxiguitar-app/ui/plugin_tab.slint",
+      "path": "crates/oxiguitar-app/ui/plugin_section.slint",
       "language": "slint",
-      "sizeLines": 407,
+      "sizeLines": 25,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/Cargo.toml",
+      "language": "toml",
+      "sizeLines": 19,
+      "fileCategory": "config"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/bar.rs",
+      "language": "rust",
+      "sizeLines": 483,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/beat.rs",
+      "language": "rust",
+      "sizeLines": 305,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/lib.rs",
+      "language": "rust",
+      "sizeLines": 513,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/note.rs",
+      "language": "rust",
+      "sizeLines": 234,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/opts.rs",
+      "language": "rust",
+      "sizeLines": 109,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/palette.rs",
+      "language": "rust",
+      "sizeLines": 524,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/song.rs",
+      "language": "rust",
+      "sizeLines": 105,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/target.rs",
+      "language": "rust",
+      "sizeLines": 498,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/tests.rs",
+      "language": "rust",
+      "sizeLines": 376,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-automation/src/track.rs",
+      "language": "rust",
+      "sizeLines": 269,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-cli/Cargo.toml",
       "language": "toml",
-      "sizeLines": 30,
+      "sizeLines": 32,
       "fileCategory": "config"
     },
     {
       "path": "crates/oxiguitar-cli/src/convert.rs",
       "language": "rust",
-      "sizeLines": 120,
+      "sizeLines": 131,
       "fileCategory": "code"
     },
     {
@@ -581,7 +659,7 @@
     {
       "path": "crates/oxiguitar-cli/src/export.rs",
       "language": "rust",
-      "sizeLines": 185,
+      "sizeLines": 184,
       "fileCategory": "code"
     },
     {
@@ -593,7 +671,7 @@
     {
       "path": "crates/oxiguitar-cli/src/main.rs",
       "language": "rust",
-      "sizeLines": 113,
+      "sizeLines": 125,
       "fileCategory": "code"
     },
     {
@@ -605,13 +683,19 @@
     {
       "path": "crates/oxiguitar-cli/src/plugins.rs",
       "language": "rust",
-      "sizeLines": 184,
+      "sizeLines": 183,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-cli/src/render.rs",
       "language": "rust",
       "sizeLines": 280,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-cli/src/run.rs",
+      "language": "rust",
+      "sizeLines": 74,
       "fileCategory": "code"
     },
     {
@@ -623,13 +707,13 @@
     {
       "path": "crates/oxiguitar-cli/src/tools.rs",
       "language": "rust",
-      "sizeLines": 26,
+      "sizeLines": 28,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-cli/tests/cli.rs",
       "language": "rust",
-      "sizeLines": 556,
+      "sizeLines": 604,
       "fileCategory": "code"
     },
     {
@@ -641,7 +725,7 @@
     {
       "path": "crates/oxiguitar-display/src/fonts.rs",
       "language": "rust",
-      "sizeLines": 317,
+      "sizeLines": 405,
       "fileCategory": "code"
     },
     {
@@ -671,7 +755,7 @@
     {
       "path": "crates/oxiguitar-display/src/wire.rs",
       "language": "rust",
-      "sizeLines": 246,
+      "sizeLines": 231,
       "fileCategory": "code"
     },
     {
@@ -683,7 +767,7 @@
     {
       "path": "crates/oxiguitar-edit/src/bars.rs",
       "language": "rust",
-      "sizeLines": 984,
+      "sizeLines": 1225,
       "fileCategory": "code"
     },
     {
@@ -707,19 +791,19 @@
     {
       "path": "crates/oxiguitar-edit/src/clip.rs",
       "language": "rust",
-      "sizeLines": 1063,
+      "sizeLines": 1068,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-edit/src/effects.rs",
       "language": "rust",
-      "sizeLines": 1439,
+      "sizeLines": 1523,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-edit/src/entry.rs",
       "language": "rust",
-      "sizeLines": 1979,
+      "sizeLines": 2033,
       "fileCategory": "code"
     },
     {
@@ -731,7 +815,7 @@
     {
       "path": "crates/oxiguitar-edit/src/fit.rs",
       "language": "rust",
-      "sizeLines": 1509,
+      "sizeLines": 1512,
       "fileCategory": "code"
     },
     {
@@ -773,13 +857,13 @@
     {
       "path": "crates/oxiguitar-edit/src/marks.rs",
       "language": "rust",
-      "sizeLines": 728,
+      "sizeLines": 730,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-edit/src/merge.rs",
       "language": "rust",
-      "sizeLines": 1074,
+      "sizeLines": 1066,
       "fileCategory": "code"
     },
     {
@@ -815,7 +899,7 @@
     {
       "path": "crates/oxiguitar-edit/tests/entry.rs",
       "language": "rust",
-      "sizeLines": 874,
+      "sizeLines": 869,
       "fileCategory": "code"
     },
     {
@@ -857,13 +941,13 @@
     {
       "path": "crates/oxiguitar-host/src/events.rs",
       "language": "rust",
-      "sizeLines": 192,
+      "sizeLines": 177,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-host/src/folders.rs",
       "language": "rust",
-      "sizeLines": 596,
+      "sizeLines": 595,
       "fileCategory": "code"
     },
     {
@@ -875,13 +959,13 @@
     {
       "path": "crates/oxiguitar-host/src/lib.rs",
       "language": "rust",
-      "sizeLines": 451,
+      "sizeLines": 445,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-host/src/loader.rs",
       "language": "rust",
-      "sizeLines": 425,
+      "sizeLines": 428,
       "fileCategory": "code"
     },
     {
@@ -893,13 +977,13 @@
     {
       "path": "crates/oxiguitar-host/src/plugins.rs",
       "language": "rust",
-      "sizeLines": 3803,
+      "sizeLines": 3118,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-host/src/realtime.rs",
       "language": "rust",
-      "sizeLines": 342,
+      "sizeLines": 332,
       "fileCategory": "code"
     },
     {
@@ -911,7 +995,7 @@
     {
       "path": "crates/oxiguitar-host/src/sidecar.rs",
       "language": "rust",
-      "sizeLines": 959,
+      "sizeLines": 902,
       "fileCategory": "code"
     },
     {
@@ -923,7 +1007,7 @@
     {
       "path": "crates/oxiguitar-layout/src/draw.rs",
       "language": "rust",
-      "sizeLines": 591,
+      "sizeLines": 707,
       "fileCategory": "code"
     },
     {
@@ -935,13 +1019,13 @@
     {
       "path": "crates/oxiguitar-layout/src/effects.rs",
       "language": "rust",
-      "sizeLines": 1271,
+      "sizeLines": 1396,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-layout/src/engrave.rs",
       "language": "rust",
-      "sizeLines": 2535,
+      "sizeLines": 2588,
       "fileCategory": "code"
     },
     {
@@ -965,13 +1049,13 @@
     {
       "path": "crates/oxiguitar-layout/src/lib.rs",
       "language": "rust",
-      "sizeLines": 355,
+      "sizeLines": 389,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-layout/src/page.rs",
       "language": "rust",
-      "sizeLines": 420,
+      "sizeLines": 464,
       "fileCategory": "code"
     },
     {
@@ -983,7 +1067,7 @@
     {
       "path": "crates/oxiguitar-layout/src/plan.rs",
       "language": "rust",
-      "sizeLines": 1061,
+      "sizeLines": 1063,
       "fileCategory": "code"
     },
     {
@@ -999,9 +1083,15 @@
       "fileCategory": "code"
     },
     {
+      "path": "crates/oxiguitar-layout/src/text.rs",
+      "language": "rust",
+      "sizeLines": 244,
+      "fileCategory": "code"
+    },
+    {
       "path": "crates/oxiguitar-layout/tests/engrave.rs",
       "language": "rust",
-      "sizeLines": 1393,
+      "sizeLines": 1709,
       "fileCategory": "code"
     },
     {
@@ -1013,7 +1103,7 @@
     {
       "path": "crates/oxiguitar-model/src/bar.rs",
       "language": "rust",
-      "sizeLines": 478,
+      "sizeLines": 486,
       "fileCategory": "code"
     },
     {
@@ -1043,7 +1133,7 @@
     {
       "path": "crates/oxiguitar-model/src/note.rs",
       "language": "rust",
-      "sizeLines": 403,
+      "sizeLines": 437,
       "fileCategory": "code"
     },
     {
@@ -1055,13 +1145,13 @@
     {
       "path": "crates/oxiguitar-model/src/score.rs",
       "language": "rust",
-      "sizeLines": 549,
+      "sizeLines": 482,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-model/src/track.rs",
       "language": "rust",
-      "sizeLines": 377,
+      "sizeLines": 376,
       "fileCategory": "code"
     },
     {
@@ -1073,7 +1163,7 @@
     {
       "path": "crates/oxiguitar-model/src/wire.rs",
       "language": "rust",
-      "sizeLines": 1670,
+      "sizeLines": 1444,
       "fileCategory": "code"
     },
     {
@@ -1097,7 +1187,7 @@
     {
       "path": "crates/oxiguitar-play/src/events.rs",
       "language": "rust",
-      "sizeLines": 1582,
+      "sizeLines": 1851,
       "fileCategory": "code"
     },
     {
@@ -1121,19 +1211,19 @@
     {
       "path": "crates/oxiguitar-play/src/plugin_source.rs",
       "language": "rust",
-      "sizeLines": 725,
+      "sizeLines": 805,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-play/src/schedule.rs",
       "language": "rust",
-      "sizeLines": 207,
+      "sizeLines": 193,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-play/src/text.rs",
       "language": "rust",
-      "sizeLines": 114,
+      "sizeLines": 131,
       "fileCategory": "code"
     },
     {
@@ -1199,7 +1289,7 @@
     {
       "path": "crates/oxiguitar-plugin-api/src/abi.rs",
       "language": "rust",
-      "sizeLines": 166,
+      "sizeLines": 137,
       "fileCategory": "code"
     },
     {
@@ -1223,67 +1313,55 @@
     {
       "path": "crates/oxiguitar-plugin-api/src/display.rs",
       "language": "rust",
-      "sizeLines": 365,
+      "sizeLines": 364,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/event.rs",
       "language": "rust",
-      "sizeLines": 206,
+      "sizeLines": 186,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/lib.rs",
       "language": "rust",
-      "sizeLines": 165,
+      "sizeLines": 146,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/manifest.rs",
       "language": "rust",
-      "sizeLines": 1819,
+      "sizeLines": 1603,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/message.rs",
       "language": "rust",
-      "sizeLines": 1963,
+      "sizeLines": 1807,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/realtime.rs",
       "language": "rust",
-      "sizeLines": 259,
+      "sizeLines": 326,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/score.rs",
       "language": "rust",
-      "sizeLines": 701,
-      "fileCategory": "code"
-    },
-    {
-      "path": "crates/oxiguitar-plugin-api/src/score2.rs",
-      "language": "rust",
-      "sizeLines": 1095,
+      "sizeLines": 1050,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/signature.rs",
       "language": "rust",
-      "sizeLines": 839,
-      "fileCategory": "code"
-    },
-    {
-      "path": "crates/oxiguitar-plugin-api/src/tab.rs",
-      "language": "rust",
-      "sizeLines": 695,
+      "sizeLines": 838,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin-api/src/view.rs",
       "language": "rust",
-      "sizeLines": 186,
+      "sizeLines": 206,
       "fileCategory": "code"
     },
     {
@@ -1295,7 +1373,7 @@
     {
       "path": "crates/oxiguitar-plugin-test/src/lib.rs",
       "language": "rust",
-      "sizeLines": 1385,
+      "sizeLines": 1196,
       "fileCategory": "code"
     },
     {
@@ -1313,7 +1391,7 @@
     {
       "path": "crates/oxiguitar-plugin-test/src/syscalls.rs",
       "language": "rust",
-      "sizeLines": 313,
+      "sizeLines": 320,
       "fileCategory": "code"
     },
     {
@@ -1325,7 +1403,7 @@
     {
       "path": "crates/oxiguitar-plugin-test/tests/contract.rs",
       "language": "rust",
-      "sizeLines": 3118,
+      "sizeLines": 3031,
       "fileCategory": "code"
     },
     {
@@ -1355,19 +1433,25 @@
     {
       "path": "crates/oxiguitar-plugin/src/audio.rs",
       "language": "rust",
-      "sizeLines": 318,
+      "sizeLines": 303,
+      "fileCategory": "code"
+    },
+    {
+      "path": "crates/oxiguitar-plugin/src/automation.rs",
+      "language": "rust",
+      "sizeLines": 451,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin/src/glue.rs",
       "language": "rust",
-      "sizeLines": 737,
+      "sizeLines": 734,
       "fileCategory": "code"
     },
     {
       "path": "crates/oxiguitar-plugin/src/lib.rs",
       "language": "rust",
-      "sizeLines": 2140,
+      "sizeLines": 1695,
       "fileCategory": "code"
     },
     {
@@ -1391,7 +1475,7 @@
     {
       "path": "crates/oxiguitar-render/src/raster.rs",
       "language": "rust",
-      "sizeLines": 420,
+      "sizeLines": 463,
       "fileCategory": "code"
     },
     {
@@ -1493,7 +1577,7 @@
     {
       "path": "debian/control",
       "language": "unknown",
-      "sizeLines": 58,
+      "sizeLines": 62,
       "fileCategory": "code"
     },
     {
@@ -1641,6 +1725,18 @@
       "fileCategory": "docs"
     },
     {
+      "path": "docs/adr/0015-interface-2.md",
+      "language": "markdown",
+      "sizeLines": 26,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/adr/0016-interface-3.md",
+      "language": "markdown",
+      "sizeLines": 28,
+      "fileCategory": "docs"
+    },
+    {
       "path": "docs/debian.md",
       "language": "markdown",
       "sizeLines": 40,
@@ -1697,19 +1793,19 @@
     {
       "path": "docs/design/palette.md",
       "language": "markdown",
-      "sizeLines": 111,
+      "sizeLines": 124,
       "fileCategory": "docs"
     },
     {
       "path": "docs/design/player.md",
       "language": "markdown",
-      "sizeLines": 259,
+      "sizeLines": 265,
       "fileCategory": "docs"
     },
     {
       "path": "docs/design/plugins.md",
       "language": "markdown",
-      "sizeLines": 367,
+      "sizeLines": 419,
       "fileCategory": "docs"
     },
     {
@@ -1721,7 +1817,7 @@
     {
       "path": "docs/design/ui.md",
       "language": "markdown",
-      "sizeLines": 102,
+      "sizeLines": 104,
       "fileCategory": "docs"
     },
     {
@@ -1775,19 +1871,19 @@
     {
       "path": "docs/manual/src/editing.md",
       "language": "markdown",
-      "sizeLines": 341,
+      "sizeLines": 345,
       "fileCategory": "docs"
     },
     {
       "path": "docs/manual/src/features.md",
       "language": "markdown",
-      "sizeLines": 124,
+      "sizeLines": 129,
       "fileCategory": "docs"
     },
     {
       "path": "docs/manual/src/install-linux.md",
       "language": "markdown",
-      "sizeLines": 23,
+      "sizeLines": 25,
       "fileCategory": "docs"
     },
     {
@@ -1871,13 +1967,13 @@
     {
       "path": "docs/manual/src/tracks.md",
       "language": "markdown",
-      "sizeLines": 62,
+      "sizeLines": 63,
       "fileCategory": "docs"
     },
     {
       "path": "docs/manual/src/view.md",
       "language": "markdown",
-      "sizeLines": 9,
+      "sizeLines": 23,
       "fileCategory": "docs"
     },
     {
@@ -1907,13 +2003,13 @@
     {
       "path": "docs/plugins/src/README.md",
       "language": "markdown",
-      "sizeLines": 32,
+      "sizeLines": 31,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/SUMMARY.md",
       "language": "markdown",
-      "sizeLines": 25,
+      "sizeLines": 24,
       "fileCategory": "docs"
     },
     {
@@ -1931,7 +2027,7 @@
     {
       "path": "docs/plugins/src/drawing.md",
       "language": "markdown",
-      "sizeLines": 76,
+      "sizeLines": 97,
       "fileCategory": "docs"
     },
     {
@@ -1943,13 +2039,13 @@
     {
       "path": "docs/plugins/src/exporters.md",
       "language": "markdown",
-      "sizeLines": 49,
+      "sizeLines": 46,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/formats.md",
       "language": "markdown",
-      "sizeLines": 128,
+      "sizeLines": 126,
       "fileCategory": "docs"
     },
     {
@@ -1961,25 +2057,25 @@
     {
       "path": "docs/plugins/src/instruments.md",
       "language": "markdown",
-      "sizeLines": 105,
+      "sizeLines": 103,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/manifest.md",
       "language": "markdown",
-      "sizeLines": 119,
+      "sizeLines": 106,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/playing.md",
       "language": "markdown",
-      "sizeLines": 48,
+      "sizeLines": 55,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/sdk.md",
       "language": "markdown",
-      "sizeLines": 94,
+      "sizeLines": 93,
       "fileCategory": "docs"
     },
     {
@@ -1991,13 +2087,7 @@
     {
       "path": "docs/plugins/src/settings.md",
       "language": "markdown",
-      "sizeLines": 88,
-      "fileCategory": "docs"
-    },
-    {
-      "path": "docs/plugins/src/tabs.md",
-      "language": "markdown",
-      "sizeLines": 160,
+      "sizeLines": 93,
       "fileCategory": "docs"
     },
     {
@@ -2015,25 +2105,25 @@
     {
       "path": "docs/plugins/src/tools.md",
       "language": "markdown",
-      "sizeLines": 113,
+      "sizeLines": 132,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/track-sections.md",
       "language": "markdown",
-      "sizeLines": 22,
+      "sizeLines": 21,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/ui.md",
       "language": "markdown",
-      "sizeLines": 112,
+      "sizeLines": 110,
       "fileCategory": "docs"
     },
     {
       "path": "docs/plugins/src/versions.md",
       "language": "markdown",
-      "sizeLines": 52,
+      "sizeLines": 29,
       "fileCategory": "docs"
     },
     {
@@ -2069,7 +2159,7 @@
     {
       "path": "docs/plugins/template/manifest.json",
       "language": "json",
-      "sizeLines": 27,
+      "sizeLines": 29,
       "fileCategory": "config"
     },
     {
@@ -2081,13 +2171,13 @@
     {
       "path": "docs/plugins/template/src/format.rs",
       "language": "rust",
-      "sizeLines": 490,
+      "sizeLines": 483,
       "fileCategory": "code"
     },
     {
       "path": "docs/plugins/template/src/lib.rs",
       "language": "rust",
-      "sizeLines": 66,
+      "sizeLines": 67,
       "fileCategory": "code"
     },
     {
@@ -2105,13 +2195,19 @@
     {
       "path": "docs/plugins/template/src/statistics.rs",
       "language": "rust",
-      "sizeLines": 403,
+      "sizeLines": 368,
       "fileCategory": "code"
     },
     {
       "path": "docs/plugins/template/tests/contract.rs",
       "language": "rust",
       "sizeLines": 23,
+      "fileCategory": "code"
+    },
+    {
+      "path": "docs/plugins/template/ui/example.slint",
+      "language": "slint",
+      "sizeLines": 76,
       "fileCategory": "code"
     },
     {
@@ -2135,7 +2231,7 @@
     {
       "path": "fixtures/README.md",
       "language": "markdown",
-      "sizeLines": 35,
+      "sizeLines": 37,
       "fileCategory": "docs"
     },
     {
@@ -2465,7 +2561,7 @@
     {
       "path": "fixtures/events/vibrato-and-trill.gp.events",
       "language": "events",
-      "sizeLines": 37,
+      "sizeLines": 53,
       "fileCategory": "code"
     },
     {
@@ -3029,7 +3125,7 @@
     {
       "path": "fixtures/guitar-pro-check/sections-and-directions.gp",
       "language": "gp",
-      "sizeLines": 14,
+      "sizeLines": 15,
       "fileCategory": "code"
     },
     {
@@ -3273,7 +3369,19 @@
       "fileCategory": "code"
     },
     {
-      "path": "fixtures/plugin/panel.answer",
+      "path": "fixtures/plugin/hair.answer",
+      "language": "answer",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "fixtures/plugin/stamp.answer",
+      "language": "answer",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "fixtures/plugin/vanishing-stroke.answer",
       "language": "answer",
       "sizeLines": 0,
       "fileCategory": "code"
@@ -3503,7 +3611,7 @@
     {
       "path": "fixtures/reference/sections-and-directions.gp",
       "language": "gp",
-      "sizeLines": 14,
+      "sizeLines": 18,
       "fileCategory": "code"
     },
     {
@@ -3603,9 +3711,9 @@
       "fileCategory": "docs"
     },
     {
-      "path": "fuzz/fuzz_targets/plugin_tab.rs",
+      "path": "fuzz/fuzz_targets/plugin_drawing.rs",
       "language": "rust",
-      "sizeLines": 43,
+      "sizeLines": 41,
       "fileCategory": "code"
     },
     {
@@ -3635,7 +3743,7 @@
     {
       "path": "plugins/test-second/src/lib.rs",
       "language": "rust",
-      "sizeLines": 65,
+      "sizeLines": 63,
       "fileCategory": "code"
     },
     {
@@ -3653,7 +3761,7 @@
     {
       "path": "plugins/test/manifest.json",
       "language": "json",
-      "sizeLines": 68,
+      "sizeLines": 64,
       "fileCategory": "config"
     },
     {
@@ -3665,19 +3773,19 @@
     {
       "path": "plugins/test/src/lib.rs",
       "language": "rust",
-      "sizeLines": 1611,
+      "sizeLines": 1276,
       "fileCategory": "code"
     },
     {
       "path": "plugins/test/src/sine.rs",
       "language": "rust",
-      "sizeLines": 306,
+      "sizeLines": 297,
       "fileCategory": "code"
     },
     {
       "path": "plugins/test/ui/test.slint",
       "language": "slint",
-      "sizeLines": 47,
+      "sizeLines": 121,
       "fileCategory": "code"
     },
     {
@@ -3690,12 +3798,6 @@
       "path": "scripts/apt-install.sh",
       "language": "shell",
       "sizeLines": 140,
-      "fileCategory": "script"
-    },
-    {
-      "path": "scripts/check-dco.sh",
-      "language": "shell",
-      "sizeLines": 70,
       "fileCategory": "script"
     },
     {
@@ -3749,7 +3851,7 @@
     {
       "path": "scripts/new-repo.sh",
       "language": "shell",
-      "sizeLines": 1028,
+      "sizeLines": 990,
       "fileCategory": "script"
     },
     {
@@ -3815,7 +3917,7 @@
     {
       "path": "scripts/package/linux.sh",
       "language": "shell",
-      "sizeLines": 354,
+      "sizeLines": 390,
       "fileCategory": "script"
     },
     {
@@ -3845,13 +3947,13 @@
     {
       "path": "scripts/release/bump.sh",
       "language": "shell",
-      "sizeLines": 118,
+      "sizeLines": 121,
       "fileCategory": "script"
     },
     {
       "path": "scripts/released-plugins.sh",
       "language": "shell",
-      "sizeLines": 114,
+      "sizeLines": 147,
       "fileCategory": "script"
     },
     {
@@ -4059,36 +4161,36 @@
       "fileCategory": "code"
     }
   ],
-  "totalFiles": 676,
+  "totalFiles": 693,
   "filteredByIgnore": 0,
   "estimatedComplexity": "very-large",
   "failures": [],
   "stats": {
-    "filesScanned": 676,
+    "filesScanned": 693,
     "byCategory": {
-      "config": 50,
-      "code": 485,
-      "docs": 107,
+      "config": 48,
+      "code": 504,
+      "docs": 108,
       "infra": 8,
-      "script": 26
+      "script": 25
     },
     "byLanguage": {
       "1": 2,
-      "toml": 35,
+      "toml": 36,
       "unknown": 15,
       "yaml": 11,
-      "markdown": 102,
-      "json": 9,
+      "markdown": 103,
+      "json": 6,
       "otf": 1,
       "txt": 5,
       "desktop": 1,
       "xml": 3,
-      "rust": 212,
-      "slint": 6,
+      "rust": 227,
+      "slint": 8,
       "sf2": 1,
       "docs": 1,
       "manpages": 1,
-      "shell": 26,
+      "shell": 25,
       "extab": 1,
       "events": 56,
       "gp": 110,
@@ -4097,7 +4199,7 @@
       "gp5": 57,
       "gpx": 1,
       "gpif": 10,
-      "answer": 2,
+      "answer": 4,
       "python": 5,
       "hbs": 1
     }

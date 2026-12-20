@@ -43,7 +43,7 @@ OxiGuitar draws nothing of a plugin's settings: the plugin shows them itself, in
 - The window's callbacks change a **draft** the plugin keeps, not settings.json. Give it OK and Cancel buttons of its own: OK writes the draft with `set_settings` and closes the window (`host.close_view`); Cancel, or the user closing the window (`Ui::closed`), forgets it. Start each opening from what is saved. The test plugin's `TestUi` does exactly this.
 - When `set_settings` changes what a plugin that plays sound had saved, OxiGuitar stops the song and prepares its instruments and effects again, so the next Play uses the new settings. Writing only on OK means that happens once, when the user has decided.
 
-OxiGuitar 0.9 to 0.20 drew a settings window for a manifest with `"settings_window": true`, and interface 1 had dialogs of widget rows OxiGuitar drew; interface 2.0 retired them (Mateus, 17 and 25 Nov 2026): the core owns nothing of a plugin.
+OxiGuitar draws no settings window or dialog for a plugin: the core owns nothing of a plugin (Mateus, 17 and 25 Nov 2026).
 
 ## Folders
 

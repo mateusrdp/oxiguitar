@@ -9,6 +9,9 @@
 //! something is now (the selection, the playback position, the score's
 //! revision) replace one of the same kind still waiting at the end of the
 //! queue: a plugin that is slow to answer gets the latest, not a backlog.
+//! Playback starting or stopping is never replaced, only positions within
+//! the same state: a plugin that sounds only live must hear every Play and
+//! Stop (discussion #417).
 
 use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
@@ -35,14 +38,16 @@ struct State {
 }
 
 /// Whether `newer` replaces `older` while both wait: both say where
-/// something is now.
+/// something is now, and neither starts or stops playback.
 fn replaces(older: &Event, newer: &Event) -> bool {
-    matches!(
-        (older, newer),
-        (Event::ScoreChanged { .. }, Event::ScoreChanged { .. })
-            | (Event::Selection(_), Event::Selection(_))
-            | (Event::Playback(_), Event::Playback(_))
-    )
+    match (older, newer) {
+        (Event::Playback(a), Event::Playback(b)) => a.playing == b.playing,
+        _ => matches!(
+            (older, newer),
+            (Event::ScoreChanged { .. }, Event::ScoreChanged { .. })
+                | (Event::Selection(_), Event::Selection(_))
+        ),
+    }
 }
 
 impl Queue {
@@ -151,6 +156,29 @@ mod tests {
                 playing(3),
             ]
         );
+    }
+
+    #[test]
+    fn playback_starting_and_stopping_is_never_replaced() {
+        let stopped = |bar: u32| {
+            Event::Playback(Playback {
+                playing: false,
+                at: Position { bar, beat: 0 },
+                seconds: f64::from(bar),
+            })
+        };
+        let q = Queue::default();
+        q.push(playing(1));
+        q.push(playing(2));
+        q.push(stopped(2));
+        q.push(stopped(5));
+        q.push(playing(5));
+        let mut got = Vec::new();
+        while q.lock().waiting.front().is_some() {
+            got.push(q.next().unwrap());
+            q.done();
+        }
+        assert_eq!(got, [playing(2), stopped(5), playing(5)]);
     }
 
     #[test]

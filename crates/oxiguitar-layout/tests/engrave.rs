@@ -169,7 +169,7 @@ fn tablature_only_shows_rhythm() {
     let voice_1 = score.tracks[0].staves[0]
         .bars
         .iter()
-        .flat_map(|b| b.voices.first())
+        .filter_map(|b| b.voices.first())
         .flat_map(|v| &v.beats)
         .filter(|b| !b.notes.is_empty() && b.duration.value >= NoteValue::Half && b.grace.is_none())
         .count();

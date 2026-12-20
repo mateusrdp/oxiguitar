@@ -426,6 +426,13 @@ impl Document {
                     track.effects = entry.effects;
                     track.play_chords = entry.chords;
                     track.chords_from = entry.chords_from.unwrap_or(usize::MAX);
+                    track.played_by =
+                        entry
+                            .instrument
+                            .map(|(plugin, instrument)| oxiguitar_model::PlayedBy {
+                                plugin,
+                                instrument,
+                            });
                     // What plugins keep on bars, beats and notes; a place
                     // no longer there takes nothing.
                     for kept in entry.kept {
@@ -891,6 +898,10 @@ impl Document {
                     plugins: t.plugins.clone(),
                     effects: t.effects.clone(),
                     chords: t.play_chords,
+                    instrument: t
+                        .played_by
+                        .as_ref()
+                        .map(|p| (p.plugin.clone(), p.instrument.clone())),
                     chords_from: if t.chords_from == usize::MAX {
                         None
                     } else {
@@ -1587,7 +1598,7 @@ mod tests {
         );
         // Saved as another file, the opened one keeps them.
         let other = scratch("save-elsewhere").join("other.gp");
-        let gp = prepared.format.clone();
+        let gp = prepared.format;
         let elsewhere = doc
             .prepare_save(crate::test_plugins(), Some((other, gp)))
             .unwrap();
