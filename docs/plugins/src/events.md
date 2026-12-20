@@ -18,6 +18,8 @@ Positions are a bar and a beat of a voice, both from 0; tracks are numbered from
 
 Playback events come only from playback heard live, a note's preview included. An audio export renders the song on its own and sends none, and the two never overlap: an export stops the song, and Play waits until it is done. So an instrument that only sounds live, such as one that sends MIDI to another program, plays while the last `Playback` it heard says `playing` and stays silent otherwise. Starting and stopping are never merged away in the queue, even for a plugin slow to answer (only positions within the same state are), and an export waits until every event sent before it has been delivered, so the plugin has heard Stop before the export's render begins. The Play event can still reach it a moment after the first notes are rendered: hold them briefly rather than drop them.
 
+`seconds` is score time at 100 % speed, repeats unrolled. When playback starts, and when the user seeks while it plays, the event carries the time the sound was sent to, at once; the clock reaches it only after the sound already on its way to the speaker has played, and that lag is not reported as a move.
+
 ## Receiving
 
 ```rust,ignore

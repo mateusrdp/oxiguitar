@@ -318,8 +318,8 @@ struct App {
     followed: Option<(i32, i32)>,
     /// Where Pause put the caret: moved from there, the pause ends.
     paused_at: Option<oxiguitar_edit::Caret>,
-    /// What plugins were last told of playback (`playing::tell_playback`).
-    told_playback: Option<playing::Told>,
+    /// What plugins heard of playback (`playing::tell_playback`).
+    playback_heard: playing::Heard,
     /// File → Export Audio…'s exporters; the one picked while its dialog is
     /// open, and its options shown there; the export waiting for its options
     /// to be kept before its file is asked for; the stop switch of the export
@@ -554,7 +554,7 @@ fn main() -> Result<(), slint::PlatformError> {
         visual: false,
         followed: None,
         paused_at: None,
-        told_playback: None,
+        playback_heard: playing::Heard::default(),
         exporters: audio_export::targets(&startup.plugins),
         export_with: None,
         export_options: None,
