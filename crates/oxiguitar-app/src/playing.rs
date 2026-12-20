@@ -15,6 +15,7 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use oxiguitar_edit::onsets;
 use oxiguitar_model::{Ratio, Score};
+use oxiguitar_play::Timeline;
 
 use crate::player::{Do, Place, State, span_of};
 use crate::sound::{FromSound, ToSound};
@@ -403,76 +404,158 @@ pub(crate) fn stop_for_export(app: &Shared) {
     sync(app);
 }
 
-/// What plugins last heard of playback, and when.
-#[derive(Clone, Copy, Debug)]
+/// What plugins were told of playback: playing or not, the beat, the time.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Told {
     playing: bool,
     at: Position,
     seconds: f64,
-    when: Instant,
 }
 
-/// The player's top speed: heard time never moves faster than this while
+/// What plugins heard of playback, and the sound's clock as last seen
+/// (`tell_playback`).
+#[derive(Debug, Default)]
+pub(crate) struct Heard {
+    told: Option<Told>,
+    /// The clock's time at the last frame or change, and when.
+    seen: Option<(f64, Instant)>,
+    /// A time the sound was sent to (Play's start, a seek) that the clock
+    /// hasn't shown yet, and when. Until it does, the clock still shows the
+    /// sound already on its way to the speaker, the old place, which is
+    /// not news (discussion #417: a first Play event at the paused place).
+    toward: Option<(f64, Instant)>,
+}
+
+/// The player's top speed: the clock never moves faster than this while
 /// it plays on, so moving faster is a jump.
 const TOP_SPEED: f64 = 2.0;
-/// Room for the audio clock's steps when telling a jump from playing on.
+/// Room for the clock's steps when telling a jump from playing on.
 const JUMP_SLACK: f64 = 0.05;
 
+impl Heard {
+    fn playing(&self) -> bool {
+        self.told.is_some_and(|t| t.playing)
+    }
+
+    /// The sound was sent to `told.seconds` (Play's start, a seek while it
+    /// plays): news now, wherever the clock still is; nothing when that is
+    /// what plugins heard last (Play shown again while it gets ready).
+    fn sent(&mut self, told: Told, now: Instant) -> Option<Told> {
+        if self.told == Some(told) {
+            return None;
+        }
+        self.told = Some(told);
+        self.seen = None;
+        self.toward = told.playing.then_some((told.seconds, now));
+        Some(told)
+    }
+
+    /// What the player shows `now` (playing or not, and the clock's place):
+    /// the news plugins hear, if any. Starting or stopping; while it plays,
+    /// another beat or a jump (the clock going back, or on faster than the
+    /// top speed allows since the last frame: a loop going round); while
+    /// it doesn't, any move. Nothing before anything has played.
+    fn shown(&mut self, shown: Told, now: Instant) -> Option<Told> {
+        if shown.playing
+            && let Some((target, sent)) = self.toward
+        {
+            let since = now.saturating_duration_since(sent).as_secs_f64();
+            let reached = shown.seconds >= target - 1e-3
+                && shown.seconds <= target + since * TOP_SPEED + JUMP_SLACK;
+            if !reached {
+                return None;
+            }
+            self.toward = None;
+        }
+        if !shown.playing {
+            self.toward = None;
+        }
+        let seen = self.seen.replace((shown.seconds, now));
+        let told = self.told?;
+        let news = if told.playing != shown.playing || told.at != shown.at {
+            true
+        } else if !shown.playing {
+            (shown.seconds - told.seconds).abs() > 1e-9
+        } else {
+            seen.is_some_and(|(seconds, at)| {
+                let moved = shown.seconds - seconds;
+                let ran = now.saturating_duration_since(at).as_secs_f64();
+                moved < -1e-6 || moved > ran * TOP_SPEED + JUMP_SLACK
+            })
+        };
+        news.then(|| {
+            self.told = Some(shown);
+            shown
+        })
+    }
+}
+
 /// Tells the plugins that listen (`Event::Playback`) when playback starts
-/// or stops, when its cursor reaches another beat, when it jumps (a seek,
-/// a loop going round, even within one beat), and when the place moves
-/// while it is stopped or paused. A note's preview counts, as it is heard
-/// live; an export's render sends nothing. Called as the player's state
-/// is shown and with each frame drawn while the sound runs.
+/// (at the time it starts from) or stops, when its cursor reaches another
+/// beat, when it jumps (a seek, at the time sent to; a loop going round,
+/// even within one beat), and when the place moves while it is stopped or
+/// paused. A note's preview counts, as it is heard live; an export's
+/// render sends nothing. Called as the player's state is shown and with
+/// each frame drawn while the sound runs.
 fn tell_playback(s: &mut crate::App) {
     let p = &s.player;
     let playing = matches!(p.state(), State::Starting | State::Playing);
     let (Some(tl), Some(score)) = (p.timeline(), s.editing.score()) else {
         return;
     };
-    // Where the sound is; before it is heard, where Play starts (the caret).
-    let seconds = p.heard().or_else(|| {
+    // Play, from stopped or again while it plays (it starts again from the
+    // caret): the time it starts from is the news, not the clock.
+    let starting = playing && (p.state() == State::Starting || !s.playback_heard.playing());
+    // Where the sound is, or starts from; stopped, where Play would start.
+    let seconds = if starting { p.start_time() } else { p.heard() }.or_else(|| {
         let c = s.editing.caret()?;
         crate::player::time_of(tl, Place::of_caret(c, &score), 0).map(|(_, t)| t)
     });
-    let at = seconds
-        .and_then(|t| crate::player::place_at(tl, t.min(tl.length() - 1e-6).max(0.0)))
-        .map_or_else(Position::default, |place| position(&score, place));
-    let now = Told {
+    let told = Told {
         playing,
-        at,
+        at: seconds.map_or_else(Position::default, |t| position_at(tl, &score, t)),
         seconds: seconds.unwrap_or(0.0),
-        when: Instant::now(),
     };
-    if !playback_news(s.told_playback, &now) {
-        return;
+    let now = Instant::now();
+    let news = if starting {
+        s.playback_heard.sent(told, now)
+    } else {
+        s.playback_heard.shown(told, now)
+    };
+    if let Some(t) = news {
+        push_playback(s, t);
     }
-    s.told_playback = Some(now);
+}
+
+/// A seek while the sound plays, to `seconds`: plugins hear it at once, at
+/// the time sent to, as the clock reaches it only once the sound already
+/// on its way to the speaker has played.
+fn tell_seek(s: &mut crate::App, seconds: f64) {
+    let (Some(tl), Some(score)) = (s.player.timeline(), s.editing.score()) else {
+        return;
+    };
+    let told = Told {
+        playing: true,
+        at: position_at(tl, &score, seconds),
+        seconds,
+    };
+    if let Some(t) = s.playback_heard.sent(told, Instant::now()) {
+        push_playback(s, t);
+    }
+}
+
+fn push_playback(s: &crate::App, t: Told) {
     s.plugins.push(PluginEvent::Playback(Playback {
-        playing,
-        at,
-        seconds: now.seconds,
+        playing: t.playing,
+        at: t.at,
+        seconds: t.seconds,
     }));
 }
 
-/// Whether plugins hear of playback `now`, having last heard `told`:
-/// playing started or stopped; while it plays, another beat or a jump
-/// (heard time going back, or on faster than the top speed allows since
-/// they last heard); while it doesn't, any move. Nothing before anything
-/// has played.
-fn playback_news(told: Option<Told>, now: &Told) -> bool {
-    let Some(t) = told else {
-        return now.playing;
-    };
-    if t.playing != now.playing || t.at != now.at {
-        return true;
-    }
-    let moved = now.seconds - t.seconds;
-    if !now.playing {
-        return moved.abs() > 1e-9;
-    }
-    let ran = now.when.saturating_duration_since(t.when).as_secs_f64();
-    moved < -1e-6 || moved > ran * TOP_SPEED + JUMP_SLACK
+/// The event's `Position` at score time `seconds`.
+fn position_at(tl: &Timeline, score: &Score, seconds: f64) -> Position {
+    crate::player::place_at(tl, seconds.min(tl.length() - 1e-6).max(0.0))
+        .map_or_else(Position::default, |place| position(score, place))
 }
 
 /// The playback cursor's beat at `place`: the beat of the first voice of
@@ -715,7 +798,9 @@ pub(crate) fn overview_clicked(app: &Shared, fraction: f32) {
             return;
         };
         let t = f64::from(fraction.clamp(0.0, 1.0)) * tl.length();
-        s.player.seek(t);
+        if s.player.seek(t) {
+            tell_seek(&mut s, t);
+        }
         crate::player::place_at(&tl, t.min(tl.length() - 1e-6).max(0.0))
     };
     if let Some(p) = place {
@@ -783,7 +868,9 @@ pub(crate) fn notation_clicked(app: &Shared, sheet: usize, x: f32, y: f32) {
         let Some((_, t)) = crate::player::time_of(&tl, place, 0) else {
             return;
         };
-        s.player.seek(t);
+        if s.player.seek(t) {
+            tell_seek(&mut s, t);
+        }
         crate::player::place_at(&tl, t.min(tl.length() - 1e-6).max(0.0))
     };
     if let Some(p) = place {
@@ -823,8 +910,6 @@ mod tests {
     use oxiguitar_host::api::event::Position;
     use oxiguitar_host::api::manifest::Manifest;
 
-    use super::playback_news;
-
     fn manifest(extra: &str) -> Manifest {
         serde_json::from_str(&format!(
             r#"{{"interface": "3.1", "id": "me.it", "name": "It", "version": "0.1.0"{extra}}}"#
@@ -850,37 +935,52 @@ mod tests {
 
     #[test]
     fn plugins_hear_playback_start_stop_each_new_beat_jumps_and_moves() {
-        use super::Told;
+        use super::{Heard, Told};
         use std::time::{Duration, Instant};
         let start = Instant::now();
-        let told = |playing, at: Position, seconds, after: f64| Told {
+        let after = |s: f64| start + Duration::from_secs_f64(s);
+        let told = |playing, at: Position, seconds| Told {
             playing,
             at,
             seconds,
-            when: start + Duration::from_secs_f64(after),
         };
-        let news = |before: Told, now: Told| playback_news(Some(before), &now);
         // Nothing to say before anything plays.
-        assert!(!playback_news(None, &told(false, at(0, 0), 0.0, 0.0)));
-        assert!(playback_news(None, &told(true, at(0, 0), 0.0, 0.0)));
-        let playing = told(true, at(0, 0), 1.0, 0.0);
-        // Playing on within a beat: nothing new; the next beat: news.
-        assert!(!news(playing, told(true, at(0, 0), 1.1, 0.1)));
-        assert!(
-            !news(playing, told(true, at(0, 0), 1.2, 0.1)),
-            "at twice the speed"
-        );
-        assert!(news(playing, told(true, at(0, 1), 1.1, 0.1)));
-        // Jumps within the beat: back (a seek, a one-beat loop), or ahead
-        // faster than playing can go.
-        assert!(news(playing, told(true, at(0, 0), 0.9, 0.1)));
-        assert!(news(playing, told(true, at(0, 0), 1.4, 0.1)));
+        let mut h = Heard::default();
+        assert_eq!(h.shown(told(false, at(0, 0), 0.0), after(0.0)), None);
+        // Play from 2.0 s: news at once, at the start, though the clock
+        // still shows the paused place (3.19 s) until the new sound is heard.
+        let begin = told(true, at(1, 0), 2.0);
+        assert_eq!(h.sent(begin, after(0.0)), Some(begin));
+        assert_eq!(h.sent(begin, after(0.005)), None, "Play shown again");
+        assert_eq!(h.shown(told(true, at(1, 2), 3.19), after(0.01)), None);
+        assert_eq!(h.shown(told(true, at(1, 0), 2.03), after(0.05)), None);
+        // Playing on within a beat, at up to twice the speed: nothing new.
+        assert_eq!(h.shown(told(true, at(1, 0), 2.10), after(0.10)), None);
+        assert_eq!(h.shown(told(true, at(1, 0), 2.18), after(0.14)), None);
+        // The next beat: news.
+        let beat = told(true, at(1, 1), 2.25);
+        assert_eq!(h.shown(beat, after(0.18)), Some(beat));
+        // A small jump ahead within the beat, long after the last event
+        // (discussion #417: 0.33 s to 0.58 s went unseen): judged against
+        // the last frame, not the last event.
+        assert_eq!(h.shown(told(true, at(1, 1), 2.27), after(2.0)), None);
+        let ahead = told(true, at(1, 1), 2.52);
+        assert_eq!(h.shown(ahead, after(2.016)), Some(ahead));
+        // Back within the beat (a loop going round): news.
+        let back = told(true, at(1, 1), 2.26);
+        assert_eq!(h.shown(back, after(2.032)), Some(back));
+        // A seek, sent: news at its target; the clock's old place after it
+        // is not, the target once reached is not either.
+        let seek = told(true, at(1, 1), 2.40);
+        assert_eq!(h.sent(seek, after(2.05)), Some(seek));
+        assert_eq!(h.shown(told(true, at(1, 1), 2.27), after(2.06)), None);
+        assert_eq!(h.shown(told(true, at(1, 1), 2.41), after(2.08)), None);
         // Stopping is news, and so is any move while stopped or paused.
-        assert!(news(playing, told(false, at(0, 0), 1.1, 0.1)));
-        let paused = told(false, at(2, 1), 5.0, 0.0);
-        assert!(!news(paused, told(false, at(2, 1), 5.0, 3.0)));
-        assert!(news(paused, told(false, at(5, 0), 9.0, 3.0)));
-        assert!(news(paused, told(false, at(2, 1), 5.1, 3.0)));
+        let paused = told(false, at(1, 1), 2.45);
+        assert_eq!(h.shown(paused, after(2.1)), Some(paused));
+        assert_eq!(h.shown(paused, after(5.0)), None);
+        let moved = told(false, at(4, 0), 6.0);
+        assert_eq!(h.shown(moved, after(5.1)), Some(moved));
     }
 
     #[test]
