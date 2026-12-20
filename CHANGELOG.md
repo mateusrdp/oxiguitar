@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [0.29.4] - 2026-12-20
+
 ### Added
 
 - **Choose which instrument plays each track** (#424). When more than one installed instrument plugin can play a track, the Track tab shows **Played by** to pick one, for example a SoundFont player for the drums and a plugin that sends the guitars to another program. A track you never set plays on the first one, as before. The choice is kept beside the score, in `FILE.oxg`. If that plugin isn't installed where the file is opened, the track plays on the first one and the footer says so, and editing the track there keeps the choice for the computer that has it. Plugins and the command line can set it too, with the `track` tool's `played_by` option.

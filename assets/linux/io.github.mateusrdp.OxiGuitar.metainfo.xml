@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.29.4" date="2026-12-20" type="development">
+      <description>
+        <p>Choose which instrument plays each track (#424). When more than one installed instrument plugin can play a track, the Track tab shows Played by to pick one, for example a SoundFont player for the drums and a plugin that sends the guitars to another program. A track you never set plays on the first ...</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v0.29.4</url>
+    </release>
     <release version="0.29.3" date="2026-12-12" type="development">
       <description>
         <p>The AppImage can be updated with AppImageUpdate and similar tools, which download only what changed: it carries update information pointing at the newest release on GitHub (betas included), and each release has a .zsync file beside each AppImage. The AppImage catalog asked for it. OxiGuitar itself ...</p>
