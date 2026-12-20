@@ -626,7 +626,7 @@ mod tests {
         assert!(matches!(read.kept_score(b"shorter"), Kept::Stale));
         assert!(matches!(Sidecar::default().kept_score(file), Kept::None));
         // A score this OxiGuitar can't read says why.
-        let mut odd = read.clone();
+        let mut odd = read;
         odd.score.as_mut().unwrap().is = serde_json::json!({ "info": 7 });
         assert!(matches!(odd.kept_score(file), Kept::Unreadable(_)));
         assert_eq!(mark_of(b""), "cbf29ce484222325");
@@ -668,7 +668,7 @@ mod tests {
                 ..Default::default()
             },
             Sidecar {
-                bars: sidecar.bars.clone(),
+                bars: sidecar.bars,
                 ..Default::default()
             },
         ] {
@@ -823,7 +823,7 @@ mod tests {
         let mut track = entry("Lead", &[]);
         track.chords_from = Some(1);
         let s = Sidecar {
-            tracks: vec![track.clone(), entry("Rhythm", &[])],
+            tracks: vec![track, entry("Rhythm", &[])],
             ..Default::default()
         };
         let text = s.to_text();

@@ -509,7 +509,7 @@ fn main() -> Result<(), slint::PlatformError> {
         open_extensions,
         shell,
         icons: toolbar_icons,
-        plugin_keys: plugin_keys.clone(),
+        plugin_keys,
         footer: Footer::default(),
         stored: oxiguitar_host::SharedSettings::default(),
         prefs: ViewPrefs::default(),
@@ -1378,7 +1378,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     // Advice plugins asked for while the window was still being made.
-    let a = app.clone();
+    let a = app;
     slint::Timer::single_shot(Duration::ZERO, move || show_advice(&a));
 
     ui.run()?;

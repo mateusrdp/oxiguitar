@@ -496,9 +496,7 @@ mod tests {
             staves: vec![Staff {
                 bars: vec![
                     oxiguitar_model::Bar {
-                        voices: vec![Voice {
-                            beats: beats.clone()
-                        }],
+                        voices: vec![Voice { beats }],
                         ..oxiguitar_model::Bar::default()
                     };
                     2

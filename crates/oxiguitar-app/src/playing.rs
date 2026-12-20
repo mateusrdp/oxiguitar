@@ -13,7 +13,7 @@ use oxiguitar_host::Level;
 use oxiguitar_host::api::event::{Event as PluginEvent, Playback, Position};
 use slint::{ModelRc, SharedString, VecModel};
 
-use oxiguitar_edit::onsets;
+use oxiguitar_edit::{onsets, onsets_of};
 use oxiguitar_model::{Ratio, Score};
 use oxiguitar_play::Timeline;
 
@@ -426,9 +426,11 @@ pub(crate) struct Heard {
     toward: Option<(f64, Instant)>,
 }
 
-/// The player's top speed: the clock never moves faster than this while
-/// it plays on, so moving faster is a jump.
-const TOP_SPEED: f64 = 2.0;
+/// The player's top speed, the Speed control's highest: the clock never
+/// moves faster than this while it plays on, so moving faster is a jump.
+/// Taken from the control's range, so raising it can't turn playing on
+/// into a jump on every frame.
+const TOP_SPEED: f64 = crate::player::SPEEDS.1 as f64 / 100.0;
 /// Room for the clock's steps when telling a jump from playing on.
 const JUMP_SLACK: f64 = 0.05;
 
@@ -569,9 +571,9 @@ fn position(score: &Score, place: Place) -> Position {
         .and_then(|s| s.bars.get(place.bar))
         .and_then(|b| b.voices.first())
         .map_or(0, |v| {
-            onsets(v)
-                .iter()
-                .take_while(|&&o| o <= place.offset)
+            // Each frame while playing: counted as they come, no list.
+            onsets_of(v)
+                .take_while(|&o| o <= place.offset)
                 .count()
                 .saturating_sub(1)
         });
@@ -818,7 +820,7 @@ pub(crate) fn notation_clicked(app: &Shared, sheet: usize, x: f32, y: f32) {
         let Some(tl) = s.player.timeline().cloned() else {
             return;
         };
-        let Some(score) = s.editing.score().clone() else {
+        let Some(score) = s.editing.score() else {
             return;
         };
         let hits = s.editing.hits().clone();
@@ -886,11 +888,7 @@ pub(crate) fn output_chosen(app: &Shared, index: usize) {
     let Some(name) = s.outputs.get(index).cloned() else {
         return;
     };
-    s.output = if index == 0 {
-        String::new()
-    } else {
-        name.clone()
-    };
+    s.output = if index == 0 { String::new() } else { name };
     let value = serde_json::json!({ "output": s.output });
     if let Err(e) = s.stored.set(KEY, value) {
         s.footer.push(Level::Error, e);

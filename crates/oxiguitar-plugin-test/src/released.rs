@@ -141,7 +141,7 @@ pub mod guitar_pro {
         let read = plugins.read(format, data).map_err(|e| {
             let text = e.to_string();
             text.strip_prefix(&prefix)
-                .map_or(text.clone(), str::to_owned)
+                .map_or_else(|| text.clone(), str::to_owned)
         })?;
         let score = oxiguitar_model::wire::from_wire(read.score)?;
         Ok(Imported {

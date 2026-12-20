@@ -530,7 +530,7 @@ fn instruments_are_offered_by_class() {
 fn one_file_per_plugin_disabled_ones_are_never_loaded() {
     let a = linked("copies-a", &["test.oxp", "test-again.oxp"]);
     let b = linked("copies-b", &["test.oxp"]);
-    let (plugins, _) = discover(&[a.clone(), b.clone()], SharedSettings::default());
+    let (plugins, _) = discover(&[a, b.clone()], SharedSettings::default());
     let states: Vec<&State> = plugins.found().iter().map(|f| &f.state).collect();
     // Same version and build everywhere: the latest folder (the user's
     // over the system's), then in one folder the earliest name.
@@ -1066,7 +1066,7 @@ fn tools_edit_the_score_and_plugins_hear_the_selection() {
 
     // Writing: free time and every other mark reach the plugin.
     let format = plugins.writers()[0];
-    let mut free = score.clone();
+    let mut free = score;
     free.master_bars
         .push(oxiguitar_host::api::score::MasterBar {
             free_time: true,
@@ -1182,7 +1182,7 @@ fn track_sections_footer_links_and_folders() {
     plugins.view_shown(
         &view,
         Some(oxiguitar_host::api::view::TrackView {
-            track: track.clone(),
+            track,
             settings: "{}".into(),
         }),
     );
@@ -2443,7 +2443,7 @@ fn an_audio_export_writes_the_song_through_the_exporter() {
         until: Some(timeline.length() / 2.0),
         speed: 0.5,
         metronome: true,
-        ..plan.clone()
+        ..plan
     };
     let half = dir.join("half.oxgraw");
     let made = export::export(&plugins, exporters[0], &score, &part, &half, &mut |_| true).unwrap();
@@ -2761,7 +2761,7 @@ fn a_plugin_file_is_unpacked_and_kept() {
     // loaded again: one process loads one library once).
     std::fs::write(unpacked.join("mark"), b"").unwrap();
     let (again, _) = discover(std::slice::from_ref(&dir), SharedSettings::default());
-    again.use_folders(folders.clone());
+    again.use_folders(folders);
     assert_eq!(
         again.ui_file("oxiguitar.test").unwrap(),
         unpacked.join("ui").join("test.slint")

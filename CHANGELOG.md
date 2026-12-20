@@ -8,9 +8,20 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **Choose which instrument plays each track** (#424). When more than one installed instrument plugin can play a track, the Track tab shows **Played by** to pick one, for example a SoundFont player for the drums and a plugin that sends the guitars to another program. A track you never set plays on the first one, as before. The choice is kept beside the score, in `FILE.oxg`. If that plugin isn't installed where the file is opened, the track plays on the first one and the footer says so, and editing the track there keeps the choice for the computer that has it. Plugins and the command line can set it too, with the `track` tool's `played_by` option.
 
+### Changed
+
+- **Slint 1.19.1** (from 1.19.0): its fixes for two-way bindings to model fields named with `_` (plugin windows use them), femtovg text drawn a pixel off, and a software-renderer panic on tall clips. Cargo.lock holds swash, polling, async-signal and jni at their previous versions, which keeps skrifa, windows-sys and windows-link to the copies they had (recorded in Cargo.toml).
+- **The plugin guide and its template build for the newest SDK** (v0.29.3, interface 3.3): the template asks for 3.3 and drops serde_json, which the SDK already hands it (`oxiguitar_plugin::serde_json`); the guide's pages no longer teach the SDK of v0.11.0 and interface 1.x.
+- **Engraving allocates less**: a staff no longer collects its voices only to count them, and needless clones are gone from the editor, the plugin host's sidecar and the app.
+- **Screenshots in the dark theme**, with the current window: the README's window, editing, amp, lyrics (in place of the light interface), drums and Export Audio pictures, and the manual's window, Player row, File and Tools menus, Plugins dialog and Track tab.
+- **Playback events cost less while playing**: the cursor's beat is counted without building a list each frame, and the speed above which the clock counts as a jump is the Speed control's own top, so raising it can't flood plugins with jumps.
+
 ### Fixed
 
 - **Plugins that listen to playback now hear it.** The plugin interface has always offered playback events (playing or stopped, the beat, the time), but the window never sent them. Now it does when playback starts, pauses or stops and on every new beat. An audio export sends none and no longer overlaps playback: starting one stops the song, and Play waits until it's done. Starting and stopping always reach a plugin, however slow it is to answer, and an export waits until plugins have heard the Stop. Jumps (a seek, a loop going round) and moves while stopped or paused are sent too; Play and a seek report the time the sound goes to straight away, not the clock's old place. That lets a plugin that only sounds live, such as one sending MIDI to another program, tell playback from an export and follow seeks.
+- **The source package's `debian/control` recommends and suggests what the built packages do**: picking, vibrato, volume and wah suggested, picking no longer recommended.
+- README's status names the current release, and CONTRIBUTING no longer asks to leave out the NAM plugin, which left the core in 0.12.
+- **Plugins' windows, panels, Track-tab sections and export options follow Dark Interface.** OxiGuitar set the colour scheme on a global the plugins' files never export, so the setting never reached their widgets: some, such as the Volume section and the audio export's options, came out light in a dark window. Each plugin file is now compiled together with the style's palette, which the window's scheme then sets.
 
 ## [0.29.3] - 2026-12-12
 

@@ -844,7 +844,7 @@ mod tests {
         let mut d = vec![b(Half, &[(1, 0)]), b(Half, &[])];
         d[0].notes[0].place = NotePlace::Pitched(Pitch(59));
         d[1].kind = BeatKind::Rest;
-        let mut s = two(r.clone(), d);
+        let mut s = two(r, d);
         s.tracks[0].staves[0].bars[0].voices[0].beats[1].kind = BeatKind::Rest;
         let mut h = History::new();
         let m = into_first(&[(0, 0)], false);
