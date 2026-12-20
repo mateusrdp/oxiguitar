@@ -9,7 +9,9 @@
 //! free) or their frets (the music changes with the tuning); a note that
 //! can't be kept goes, and [`notes_lost`] says how many first.
 
-use oxiguitar_model::{Bar, Instrument, Note, NotePlace, Pitch, Score, Staff, Track, Voice};
+use oxiguitar_model::{
+    Bar, Instrument, Note, NotePlace, Pitch, PlayedBy, Score, Staff, Track, Voice,
+};
 
 use crate::{Caret, Command, Edited, History, Region};
 
@@ -40,6 +42,9 @@ pub struct TrackSettings {
     pub effects: Vec<String>,
     /// Whether the track's chord diagrams are played (#151).
     pub play_chords: bool,
+    /// The instrument chosen to play the track; `None` for the first
+    /// installed one for its class (#424).
+    pub played_by: Option<PlayedBy>,
 }
 
 impl TrackSettings {
@@ -57,6 +62,7 @@ impl TrackSettings {
             plugins: track.plugins.clone(),
             effects: track.effects.clone(),
             play_chords: track.play_chords,
+            played_by: track.played_by.clone(),
         }
     }
 }
@@ -267,6 +273,7 @@ fn properties(
     track.plugins.clone_from(&to.plugins);
     track.effects.clone_from(&to.effects);
     track.play_chords = to.play_chords;
+    track.played_by.clone_from(&to.played_by);
     restring(&mut track, to);
     let mut regions = vec![Region::Track(t)];
     let bars = score.bar_count();

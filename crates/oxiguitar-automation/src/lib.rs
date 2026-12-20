@@ -386,7 +386,7 @@ pub fn entries() -> Vec<Entry> {
     out.push(entry(
         TRACK,
         "Track",
-        "Adds, duplicates, deletes or moves a track, or sets its properties as the Track tab and the mixer do: name, instrument, tuning, capo, frets, volume, pan, mute, solo, the order of its effects.",
+        "Adds, duplicates, deletes or moves a track, or sets its properties as the Track tab and the mixer do: name, instrument, the installed instrument that plays it, tuning, capo, frets, volume, pan, mute, solo, the order of its effects, played chords.",
         track::schema(),
     ));
     out.push(entry(

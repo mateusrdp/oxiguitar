@@ -23,7 +23,10 @@
 //! by plugin id (#152; absent for the default order, and ignored by an
 //! older OxiGuitar), and `"chords": true` when its chord diagrams are
 //! played (#151). `"chords_from": N` when chords from another track are
-//! shown above this track (#268; absent for none). `"kept"` lists what
+//! shown above this track (#268; absent for none). `"instrument":
+//! { "plugin": "me.plugin", "id": "guitar" }` when the user chose the
+//! instrument that plays the track (#424; absent for the first installed
+//! one for its class). `"kept"` lists what
 //! plugins keep in the track, which no score format
 //! holds either: `{ "at": [staff, bar, voice, beat], "plugins": {
 //! "oxiguitar.wah": { … } }, "marks": { "me.plugin": "sim." } }`, counted
@@ -85,6 +88,9 @@ pub struct TrackEntry {
     /// Index of another track whose chord diagrams to show above this
     /// track; `None` for none.
     pub chords_from: Option<usize>,
+    /// The instrument chosen to play the track: its plugin's id and its id
+    /// in that plugin's manifest; `None` for the first installed one.
+    pub instrument: Option<(String, String)>,
     /// What plugins keep on the track's bars, beats and notes.
     pub kept: Vec<KeptEntry>,
 }
@@ -336,6 +342,7 @@ impl Sidecar {
                 && t.effects.is_empty()
                 && !t.chords
                 && t.chords_from.is_none()
+                && t.instrument.is_none()
                 && t.kept.is_empty()
         }) && self.score.is_none()
             && self.plugins.is_empty()
@@ -435,6 +442,10 @@ impl Sidecar {
                         .get("chords_from")
                         .and_then(Value::as_u64)
                         .map(|v| v as usize),
+                    instrument: t.get("instrument").and_then(|i| {
+                        let id = |key| i.get(key).and_then(Value::as_str).map(str::to_owned);
+                        Some((id("plugin")?, id("id")?))
+                    }),
                     kept: kept_list(t.get("kept")),
                 }
             })
@@ -474,6 +485,9 @@ impl Sidecar {
                 }
                 if let Some(idx) = t.chords_from {
                     entry["chords_from"] = serde_json::json!(idx);
+                }
+                if let Some((plugin, id)) = &t.instrument {
+                    entry["instrument"] = serde_json::json!({ "plugin": plugin, "id": id });
                 }
                 let kept: Vec<Value> = t.kept.iter().filter_map(KeptEntry::to_value).collect();
                 if !kept.is_empty() {
@@ -579,6 +593,7 @@ mod tests {
             effects: Vec::new(),
             chords: false,
             chords_from: None,
+            instrument: None,
             kept: Vec::new(),
         }
     }
@@ -825,6 +840,34 @@ mod tests {
         // Missing field should parse as None.
         let missing = r#"{"oxiguitar": 1, "tracks": [{"name": "A"}]}"#;
         assert_eq!(Sidecar::parse(missing).unwrap().tracks[0].chords_from, None);
+    }
+
+    #[test]
+    fn the_instrument_chosen_for_a_track_round_trips_and_a_broken_one_is_none() {
+        let mut track = entry("Lead", &[]);
+        track.instrument = Some(("me.daw".into(), "midi-out".into()));
+        let s = Sidecar {
+            tracks: vec![track, entry("Rhythm", &[])],
+            ..Default::default()
+        };
+        let text = s.to_text();
+        assert!(text.contains("\"instrument\""), "{text}");
+        assert_eq!(Sidecar::parse(&text).unwrap(), s);
+        assert!(!s.is_empty());
+        // The first installed instrument (none chosen) writes nothing.
+        let none = Sidecar {
+            tracks: vec![entry("Lead", &[])],
+            ..Default::default()
+        };
+        assert!(!none.to_text().contains("\"instrument\""));
+        assert!(none.is_empty());
+        // Half an instrument, or not an object, is no choice.
+        for odd in [
+            r#"{"oxiguitar": 1, "tracks": [{"name": "A", "instrument": {"plugin": "me.daw"}}]}"#,
+            r#"{"oxiguitar": 1, "tracks": [{"name": "A", "instrument": "midi-out"}]}"#,
+        ] {
+            assert_eq!(Sidecar::parse(odd).unwrap().tracks[0].instrument, None);
+        }
     }
 
     fn colours(all: Vec<Option<Color>>, track: Option<(&str, Vec<Option<Color>>)>) -> BarColours {
