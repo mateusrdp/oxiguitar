@@ -49,4 +49,4 @@ pub use score::{
     Color, Direction, DirectionSign, DirectionWord, Fermata, FermataKind, KeyMode, KeySignature,
     Marker, MasterBar, Score, ScoreInfo, TempoChange, TimeSignature, TripletFeel,
 };
-pub use track::{ChordDiagram, Instrument, Kept, LyricLine, Mix, Staff, Track};
+pub use track::{ChordDiagram, Instrument, Kept, LyricLine, Mix, PlayedBy, Staff, Track};

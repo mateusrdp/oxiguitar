@@ -309,6 +309,7 @@ fn commands() -> Vec<Command> {
             plugins: Default::default(),
             effects: Vec::new(),
             play_chords: false,
+            played_by: None,
         })),
         Command::TrackProperties(Box::new(oxiguitar_edit::TrackSettings {
             name: "Seven".into(),
@@ -330,6 +331,7 @@ fn commands() -> Vec<Command> {
             plugins: Default::default(),
             effects: Vec::new(),
             play_chords: false,
+            played_by: None,
         })),
         Command::Transpose(oxiguitar_edit::Transposition {
             amount: 3,

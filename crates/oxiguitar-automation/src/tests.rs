@@ -221,6 +221,37 @@ fn track_properties_and_mixer() {
     assert!(fails(&s, "track", json!({"action": "delete", "name": "x"})).contains("sets nothing"));
 }
 
+/// The instrument that plays a track, as the Track tab's Played by sets it
+/// (#424): chosen by ids, one undoable change, and null for the first.
+#[test]
+fn the_instrument_that_plays_a_track_is_chosen_and_cleared() {
+    let mut s = song();
+    let chosen = oxiguitar_model::PlayedBy {
+        plugin: "me.daw".into(),
+        instrument: "midi-out".into(),
+    };
+    run(
+        &mut s,
+        "track",
+        json!({"track": "Rhythm", "played_by": {"plugin": "me.daw", "instrument": "midi-out"}}),
+    );
+    assert_eq!(s.tracks[1].played_by, Some(chosen));
+    assert_eq!(s.tracks[0].played_by, None);
+    run(
+        &mut s,
+        "track",
+        json!({"track": "Rhythm", "played_by": null}),
+    );
+    assert_eq!(s.tracks[1].played_by, None);
+    for odd in [
+        json!({"played_by": "midi-out"}),
+        json!({"played_by": {"plugin": "me.daw"}}),
+        json!({"played_by": {"plugin": "me.daw", "instrument": 3}}),
+    ] {
+        assert!(fails(&s, "track", odd).contains("\"played_by\" is"));
+    }
+}
+
 #[test]
 fn song_information() {
     let mut s = song();

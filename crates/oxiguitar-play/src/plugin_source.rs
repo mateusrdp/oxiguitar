@@ -57,8 +57,9 @@ pub struct EffectPick {
 }
 
 /// What a score's instruments are prepared for: each track goes to the
-/// first installed instrument for its class, and the tracks of one
-/// instrument share one prepared instance. Two plans that are equal need
+/// instrument chosen for it (#424), else the first installed instrument
+/// for its class, and the tracks of one instrument share one prepared
+/// instance. Two plans that are equal need
 /// no preparing again (an edit of the notes leaves it as it is).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Plan {
@@ -66,6 +67,9 @@ pub struct Plan {
     pub groups: Vec<Group>,
     /// Tracks no installed instrument plays.
     pub unplayed: Vec<usize>,
+    /// Tracks whose chosen instrument isn't installed, or doesn't play
+    /// their class (#424): they play on the first one that does.
+    pub missing: Vec<usize>,
 }
 
 impl Plan {
@@ -88,11 +92,19 @@ pub fn plan(plugins: &Plugins, score: &Score) -> Plan {
     // score.
     let mut map: Option<TimeMap> = None;
     for t in 0..score.tracks.len() {
-        let Some(i) = plugins
-            .instruments_for(class_of(score, t))
-            .into_iter()
-            .next()
-        else {
+        let candidates = plugins.instruments_for(class_of(score, t));
+        // The instrument chosen for the track, while one plays its class;
+        // a choice that no longer can falls back to the first, and says so.
+        let chosen = score.tracks[t].played_by.as_ref().map(|c| {
+            candidates.iter().position(|i| {
+                i.spec.id == c.instrument
+                    && i.plugin.manifest.as_ref().is_some_and(|m| m.id == c.plugin)
+            })
+        });
+        if chosen == Some(None) && !candidates.is_empty() {
+            out.missing.push(t);
+        }
+        let Some(i) = candidates.into_iter().nth(chosen.flatten().unwrap_or(0)) else {
             out.unplayed.push(t);
             continue;
         };
@@ -271,8 +283,9 @@ pub struct Prepared {
     /// The instruments' names.
     pub names: Vec<String>,
     /// Sentences about tracks left silent (no instrument plays them, or
-    /// theirs couldn't get ready) and about effects that couldn't get
-    /// ready (their tracks play without them).
+    /// theirs couldn't get ready), about tracks played by another than
+    /// their chosen instrument, and about effects that couldn't get ready
+    /// (their tracks play without them).
     pub silent: Vec<String>,
     /// Every effect prepared, to send its track's settings to while the
     /// song plays ([`follow`]).
@@ -386,6 +399,20 @@ pub fn prepare(
             )
         })
         .collect();
+    for &t in &plan.missing {
+        let instead = plugins
+            .instruments_for(class_of(score, t))
+            .first()
+            .map_or_else(String::new, |i| i.spec.name.clone());
+        let chosen = score.tracks[t]
+            .played_by
+            .as_ref()
+            .map_or_else(String::new, |c| format!("{}/{}", c.plugin, c.instrument));
+        silent.push(format!(
+            "The instrument chosen for {} ({chosen}) isn't installed or doesn't play it, so it plays on {instead}.",
+            name_of(t)
+        ));
+    }
     let mut routes = vec![None; score.tracks.len() * 2];
     let mut slots = Vec::new();
     let mut names = Vec::new();

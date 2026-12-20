@@ -22,7 +22,8 @@
   ],
   "instruments": [
     { "id": "drums", "name": "Test drums", "plays": ["drums"] },
-    { "id": "no-drums", "name": "Test everything but drums", "does_not_play": ["drums"] }
+    { "id": "no-drums", "name": "Test everything but drums", "does_not_play": ["drums"] },
+    { "id": "every", "name": "Test every class" }
   ],
   "effects": [
     { "id": "gain", "name": "Test gain (the section's level, half by default; silent under a stamped beat)", "follows_score": true,

@@ -4,6 +4,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- **Choose which instrument plays each track** (#424). When more than one installed instrument plugin can play a track, the Track tab shows **Played by** to pick one, for example a SoundFont player for the drums and a plugin that sends the guitars to another program. A track you never set plays on the first one, as before. The choice is kept beside the score, in `FILE.oxg`. If that plugin isn't installed where the file is opened, the track plays on the first one and the footer says so, and editing the track there keeps the choice for the computer that has it. Plugins and the command line can set it too, with the `track` tool's `played_by` option.
+
 ### Fixed
 
 - **Plugins that listen to playback now hear it.** The plugin interface has always offered playback events (playing or stopped, the beat, the time), but the window never sent them. Now it does when playback starts, pauses or stops and on every new beat. An audio export sends none and no longer overlaps playback: starting one stops the song, and Play waits until it's done. Starting and stopping always reach a plugin, however slow it is to answer, and an export waits until plugins have heard the Stop. Jumps (a seek, a loop going round) and moves while stopped or paused are sent too; Play and a seek report the time the sound goes to straight away, not the clock's old place. That lets a plugin that only sounds live, such as one sending MIDI to another program, tell playback from an export and follow seeks.

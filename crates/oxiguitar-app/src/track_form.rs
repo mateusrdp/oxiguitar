@@ -8,8 +8,10 @@
 
 use crate::effect_form::{self, Field};
 use oxiguitar_edit::{Scope, TrackSettings, Transposition};
+use oxiguitar_host::Plugins;
+use oxiguitar_host::api::class::InstrumentClass;
 use oxiguitar_model::tuning::{self, Pattern};
-use oxiguitar_model::{Instrument, Pitch, Track};
+use oxiguitar_model::{Instrument, Pitch, PlayedBy, Track};
 
 /// The General MIDI instruments, by program, as the dialog lists them;
 /// then the drum kit.
@@ -173,6 +175,9 @@ pub(crate) struct TrackForm {
     pub(crate) effects: Vec<String>,
     /// Play the track's chord diagrams (#151).
     pub(crate) play_chords: bool,
+    /// The instrument chosen to play the track; `None` for the first
+    /// installed one (#424).
+    pub(crate) played_by: Option<PlayedBy>,
     /// The track whose chords show above this one; -1 for none, which the
     /// Chords list shows as the track itself (#353: every track listed,
     /// itself meaning none).
@@ -214,11 +219,13 @@ impl TrackForm {
             plugins: s.plugins,
             effects: s.effects,
             play_chords: s.play_chords,
+            played_by: s.played_by,
             chords_from,
         }
     }
 
-    fn instrument(&self) -> Instrument {
+    /// The General MIDI instrument the fields give.
+    pub(crate) fn instrument(&self) -> Instrument {
         match u8::try_from(self.instrument) {
             Ok(p) if p < 128 => Instrument {
                 midi_program: p,
@@ -291,7 +298,65 @@ impl TrackForm {
             plugins: self.plugins.clone(),
             effects: self.effects.clone(),
             play_chords: self.play_chords,
+            played_by: self.played_by.clone(),
         })
+    }
+}
+
+/// An installed instrument that can play a track (#424), as the Track
+/// tab's "Played by" list shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Player {
+    /// What choosing it keeps in the track.
+    pub(crate) choice: PlayedBy,
+    /// Its name; with its plugin's when another instrument has the same.
+    pub(crate) label: String,
+}
+
+/// The installed instruments that play `instrument`'s class, in the
+/// order the player tries them (the first plays a track nobody chose
+/// for). Ids and names come from the manifests: the core names no
+/// plugin (ADR 0012).
+pub(crate) fn players(plugins: &Plugins, instrument: Instrument) -> Vec<Player> {
+    let found = plugins.instruments_for(InstrumentClass::of(
+        instrument.midi_program,
+        instrument.percussion,
+    ));
+    let named = |name: &str| found.iter().filter(|i| i.spec.name == name).count();
+    found
+        .iter()
+        .filter_map(|i| {
+            let plugin = i.plugin.manifest.as_ref()?;
+            let label = if named(&i.spec.name) > 1 {
+                format!("{} ({})", i.spec.name, i.plugin.name())
+            } else {
+                i.spec.name.clone()
+            };
+            Some(Player {
+                choice: PlayedBy {
+                    plugin: plugin.id.clone(),
+                    instrument: i.spec.id.clone(),
+                },
+                label,
+            })
+        })
+        .collect()
+}
+
+/// The choice `f` keeps after an edit that may have moved the track to
+/// another class: dropped only when `before` (the instruments for its
+/// class before the edit) offered it and `after` doesn't, so the track
+/// plays on its new class's first instrument. A choice that isn't
+/// installed here offers nothing either way and stays in the file, for
+/// where it is (discussion #417): editing a track's name on a machine
+/// without that plugin keeps it.
+pub(crate) fn settle_player(f: &mut TrackForm, before: &[Player], after: &[Player]) {
+    let offered = |players: &[Player], c: &PlayedBy| players.iter().any(|p| p.choice == *c);
+    if f.played_by
+        .as_ref()
+        .is_some_and(|c| offered(before, c) && !offered(after, c))
+    {
+        f.played_by = None;
     }
 }
 
@@ -304,6 +369,7 @@ pub(crate) fn fields(
     error: bool,
     current_track: usize,
     track_names: &[String],
+    players: &[Player],
 ) -> Vec<Field> {
     let pick = |i: i32| usize::try_from(i).unwrap_or(0);
     let list = |id, label, options: Vec<String>, at| Field {
@@ -323,6 +389,23 @@ pub(crate) fn fields(
                 f.instrument,
             )
         },
+    ];
+    // Which installed instrument plays the track: shown only when there
+    // is a choice (#424); a track nobody chose for plays on the first.
+    if players.len() > 1 {
+        let at = f
+            .played_by
+            .as_ref()
+            .and_then(|c| players.iter().position(|p| p.choice == *c))
+            .unwrap_or(0);
+        rows.push(list(
+            "played-by",
+            "Played by",
+            players.iter().map(|p| p.label.clone()).collect(),
+            at as i32,
+        ));
+    }
+    rows.extend([
         list(
             "strings",
             "Strings",
@@ -357,7 +440,7 @@ pub(crate) fn fields(
             Pattern::ALL.iter().map(|p| p.label().to_owned()).collect(),
             f.pattern,
         ),
-    ];
+    ]);
     // Every track, the list's index being the track's; the track itself
     // stands for none (#353).
     let chords_at = usize::try_from(f.chords_from).unwrap_or(current_track);
@@ -504,7 +587,7 @@ mod tests {
     fn the_tab_shows_the_track_and_a_change_is_a_field() {
         let t = guitar();
         let mut f = TrackForm::of(&t);
-        let rows = fields(&f, &f.preview(), false, 0, &[]);
+        let rows = fields(&f, &f.preview(), false, 0, &[], &[]);
         let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap();
         assert_eq!(row("name").text, "Lead");
         assert_eq!((row("instrument").value, row("strings").value), (25, 4));
@@ -530,7 +613,7 @@ mod tests {
 
         changed(&mut f, "pattern", 4, "");
         assert!(
-            fields(&f, "", false, 0, &[])
+            fields(&f, "", false, 0, &[], &[])
                 .iter()
                 .any(|r| r.id == "notes")
         );
@@ -558,7 +641,7 @@ mod tests {
         let mut t = guitar();
         let names = ["A".to_owned(), "B".to_owned(), "C".to_owned()];
         let chords = |t: &Track| {
-            fields(&TrackForm::of(t), "", false, 1, &names)
+            fields(&TrackForm::of(t), "", false, 1, &names, &[])
                 .into_iter()
                 .find(|r| r.id == "chords-from")
                 .unwrap()
@@ -567,13 +650,60 @@ mod tests {
         assert_eq!((none.options.len(), none.value), (3, 1));
         t.chords_from = 2;
         assert_eq!(chords(&t).value, 2);
-        let rows = fields(&TrackForm::of(&t), "x", false, 1, &names);
+        let rows = fields(&TrackForm::of(&t), "x", false, 1, &names, &[]);
         let at = |id: &str| rows.iter().position(|r| r.id == id).unwrap();
         let info = rows
             .iter()
             .position(|r| r.kind == effect_form::Kind::Info)
             .unwrap();
         assert!(info < at("key"));
+    }
+
+    /// "Played by" shows only when more than one installed instrument can
+    /// play the track (#424); a track nobody chose for shows the first, a
+    /// choice is kept in the settings, and a choice the track's class no
+    /// longer offers is dropped.
+    #[test]
+    fn played_by_shows_a_real_choice_and_keeps_it() {
+        let player = |plugin: &str, instrument: &str, label: &str| Player {
+            choice: PlayedBy {
+                plugin: plugin.into(),
+                instrument: instrument.into(),
+            },
+            label: label.into(),
+        };
+        let two = [
+            player("me.sounds", "guitar", "Guitar"),
+            player("me.daw", "midi-out", "MIDI Out"),
+        ];
+        let t = guitar();
+        let row = |f: &TrackForm, players: &[Player]| {
+            fields(f, "", false, 0, &[], players)
+                .into_iter()
+                .find(|r| r.id == "played-by")
+        };
+        let mut f = TrackForm::of(&t);
+        assert!(row(&f, &two[..1]).is_none(), "one instrument: no choice");
+        let shown = row(&f, &two).unwrap();
+        assert_eq!((shown.options.len(), shown.value), (2, 0));
+        assert_eq!(shown.options[1], "MIDI Out");
+        f.played_by = Some(two[1].choice.clone());
+        assert_eq!(row(&f, &two).unwrap().value, 1);
+        assert_eq!(
+            f.to_settings().unwrap().played_by,
+            Some(two[1].choice.clone())
+        );
+        // Kept while offered; dropped when the track's new class lacks it.
+        settle_player(&mut f, &two, &two);
+        assert!(f.played_by.is_some());
+        settle_player(&mut f, &two, &two[..1]);
+        assert_eq!(f.played_by, None);
+        // Not installed here: offered neither before nor after, so any edit
+        // keeps it for the machine that has it.
+        f.played_by = Some(two[1].choice.clone());
+        settle_player(&mut f, &two[..1], &two[..1]);
+        settle_player(&mut f, &[], &two[..1]);
+        assert_eq!(f.played_by, Some(two[1].choice.clone()));
     }
 
     #[test]
