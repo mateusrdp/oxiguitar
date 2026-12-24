@@ -19,7 +19,7 @@ It reads and writes only its own object, through the host:
 {{#include ../template/src/statistics.rs:settings_write}}
 ```
 
-- `settings()` returns the object (empty when there is none). It is a `serde_json::Map`, so add `serde_json = "1"` to your dependencies.
+- `settings()` returns the object (empty when there is none). It is a `serde_json::Map`, which the SDK re-exports (`oxiguitar_plugin::serde_json`).
 - `set_settings(map)` replaces the whole object and saves settings.json at once. Read, change, write: keys you leave out are gone.
 - The app and every plugin write through one shared copy of settings.json, so none overwrites another's keys. A settings.json that couldn't be read when OxiGuitar started is never written, so settings then last for the session only. `set_settings` returns an error when the file can't be written (a full disk, a folder the user can't write to): handle it (the template tells the footer and carries on).
 - **Show them in a window of your own** (below).

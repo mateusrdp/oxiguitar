@@ -33,6 +33,10 @@ You keep the copyright on what you contribute. Your name goes in [CREDITS.md](CR
 - **Edits are commands.** Every change to a score goes through a reversible command, so undo and redo always work.
 - **Privacy.** No telemetry, analytics, crash uploads or background requests, ever, and no downloads: sound sets, models and plugins are files the user places (Mateus, 21 Oct 2026). The only network use planned is an update check the user starts. CI enforces this (NET-5).
 
+## Quirks
+
+[docs/quirks.md](docs/quirks.md) lists what costs time in our libraries, tools and target systems. Read the section you are about to work in, and add what you find in the same pull request.
+
 ## Known platform gaps
 
 Features that don't work on one system because of a library we build on, with the ADR that explains why. They are accepted for good (Mateus, 25 Oct 2026): nothing is planned on a library changing, and no upgrade is checked for them.

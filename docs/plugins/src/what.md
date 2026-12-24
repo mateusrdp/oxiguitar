@@ -4,20 +4,24 @@ A plugin is **one file**, `NAME.oxp`: an archive holding a manifest that says wh
 
 ## What a plugin can add
 
-| Contribution | What it is | Since |
-| --- | --- | --- |
-| [A format](formats.md) | Reads one file format into a score, writes a score into it, or both | 1.0 |
-| [Its own UI](ui.md) | Windows, panels in the window's areas, sections of the Track tab and an export's options, from the plugin's own `.slint` file | 2.0 |
-| [Events](events.md) | Being told when a score is opened, changed or closed, when the selection changes and when playback moves | 1.1 |
-| [A service](services.md) | An implementation of an interface, chosen per system: an audio device, a MIDI device, anything another plugin needs | 1.0 |
-| [An instrument](instruments.md) | Sound for the player's tracks. Declared in 1.0; the interface itself comes with the player | (later) |
+| Contribution | What it is |
+| --- | --- |
+| [A format](formats.md) | Reads one file format into a score, writes a score into it, or both |
+| [Its own UI](ui.md) | Windows, panels in the window's areas, sections of the Track tab and an export's options, from the plugin's own `.slint` file |
+| [Events](events.md) | Being told when a score is opened, changed or closed, when the selection changes and when playback moves |
+| [A service](services.md) | An implementation of an interface, chosen per system: an audio device, a MIDI device, anything another plugin needs |
+| [An instrument](instruments.md) | Sound for the player's tracks, and effects on it |
+| [Tools](tools.md) | Menu entries, palette and toolbar buttons, and automation other plugins can run |
+| [An exporter](exporters.md) | A format in File → Export Audio… |
+| [A performer](playing.md) | Each track's notes played its own way |
+| [Drawings](drawing.md) | Marks on the page where it keeps data |
 
-One plugin can add any mix of these. Tools for the Tools menu, other exports (PNG, SVG, WAV) and toolbar sections join the interface when the first plugin needs them; if you want to write one, [open an issue](https://github.com/mateusrdp/oxiguitar/issues/new) and say what it needs.
+One plugin can add any mix of these. If yours needs something the interface doesn't have, [open an issue](https://github.com/mateusrdp/oxiguitar/issues/new) and say what.
 
 ## What a plugin is not
 
 - **Not sandboxed.** A plugin is native code running inside OxiGuitar, with the user's rights: it can read files, open network connections, start threads. OxiGuitar's privacy promises (no telemetry, never upload, never download) cover the app and the plugins we publish, not yours. Make your own promises, keep them, and say them plainly where people download your plugin.
-- **Not a way to change the score behind the core's back.** A plugin reads the score the core gives it. Edits will go through the core as undoable commands, when the editor comes (OxiGuitar 0.5).
+- **Not a way to change the score behind the core's back.** A plugin reads the score the core gives it. Edits go through the core as undoable commands ([Tools](tools.md)).
 - **Not a script.** It is compiled Rust, built for each system you want to support ([Building for every system](building.md)).
 - **Not unloaded.** Once loaded, it stays in memory until OxiGuitar quits. Disabling it in Tools → Plugins takes effect at the next start.
 

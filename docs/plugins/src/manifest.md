@@ -26,7 +26,7 @@ The template's:
 
 | Key | Required | What it is |
 | --- | --- | --- |
-| `interface` | yes | The interface version the plugin was built for, `"MAJOR.MINOR"`: `"2.0"` ([Interface versions](versions.md)) |
+| `interface` | yes | The interface version the plugin was built for, `"MAJOR.MINOR"`: `"3.3"` ([Interface versions](versions.md)) |
 | `id` | yes | Unique among all plugins: 1 to 64 lowercase letters and digits, in parts joined by single `.` or `-`. Start it with your own name (`jane.chord-finder`); ids starting `oxiguitar.` are ours. Never change it once released: settings and the disabled list refer to it |
 | `name` | yes | What users see, in the plugin manager and in footer messages |
 | `version` | yes | `MAJOR.MINOR.PATCH`, optionally `-PRERELEASE` (`1.2.0-beta.1`), equal to the crate's version. Of two files with the same `id`, the higher version is used |
@@ -34,7 +34,7 @@ The template's:
 | `authors` | no | A list of names |
 | `license` | no | An SPDX expression, such as `"MIT OR Apache-2.0"` |
 | `homepage` | no | Where the plugin comes from, and where its users report problems |
-| `manual` | no | Where its manual is on the web, an `https:` address: the page users and the AI assistant read to learn how to use it. A plugin without one is a plugin the assistant can't explain (interface 3.3) |
+| `manual` | no | Where its manual is on the web, an `https:` address: the page users and the AI assistant read to learn how to use it. A plugin without one is a plugin the assistant can't explain |
 | `conditions` | no | Where it can run (below); it is never loaded elsewhere |
 | `requires` | no | The service interfaces it calls through the host ([Services](services.md)) |
 | `formats` | no | The file formats it reads or writes ([Formats](formats.md)) |
@@ -44,8 +44,8 @@ The template's:
 | `events` | no | The kinds of event it wants: `"score"`, `"selection"`, `"playback"` ([Events](events.md)) |
 | `draws` | no | It draws on the page where it keeps data ([Drawing on the page](drawing.md)) |
 | `performs` | no | It plays each track's notes its own way ([Playing the notes your own way](playing.md)) |
-| `performs_every_beat` | no | With `performs`: it is given every beat of a track, not only the marked ones, to read the rhythm (interface 3.1) |
-| `tools` | no | Its entries in the Tools menu, and in any menu and on the palette. A tool's `options`, a JSON Schema, lets other plugins run it as told, and `hidden` keeps an automation tool out of every menu (interface 3.2) ([Tools](tools.md)) |
+| `performs_every_beat` | no | With `performs`: it is given every beat of a track, not only the marked ones, to read the rhythm |
+| `tools` | no | Its entries in the Tools menu, and in any menu and on the palette. A tool's `options`, a JSON Schema, lets other plugins run it as told, and `hidden` keeps an automation tool out of every menu ([Tools](tools.md)) |
 | `folders` | no | The folders it shares with the user, by name, beside `plugins` in OxiGuitar's folders; OxiGuitar creates the user's at start, and the plugin asks where each is by its name ([Settings](settings.md#shared-folders)) |
 | `exporters` | no | Its formats in File → Export Audio… ([Exporters](exporters.md)) |
 | `needs` | no | The plugins it can't work without, each `{"id": …, "version": …}` with the lowest version that will do |
@@ -101,6 +101,6 @@ OxiGuitar refuses a manifest that breaks these, and Tools → Plugins names the 
 
 `cargo test` also checks what only the code can tell:
 
-- the manifest asks for an interface this SDK has (2.0 or an earlier 2.x), and its version is the crate's;
-- it has no key the SDK doesn't know (a plugin of interface 1 that still declares `tabs` is told so);
+- the manifest asks for an interface this SDK has (3.3 or an earlier 3.x), and its version is the crate's;
+- it has no key the SDK doesn't know;
 - every format, service, tool and view declared is implemented, and every track section has its view.
