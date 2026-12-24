@@ -805,7 +805,7 @@ impl Host {
     }
 
     /// The plugin's own settings for track `track` (from 0), as its Track
-    /// tab section keeps them (interface 3.2): for an automation tool that
+    /// tab section keeps them: for an automation tool that
     /// works on any track. Empty when the track has none.
     pub fn track_settings(
         &self,
@@ -821,7 +821,7 @@ impl Host {
     }
 
     /// The plugin's own settings for track `track` (from 0) set, as one
-    /// change the user can undo (interface 3.2): what its section would set,
+    /// change the user can undo: what its section would set,
     /// for any track. Answers once the change is made.
     pub fn set_track_settings_of(
         &self,
@@ -851,7 +851,7 @@ impl Host {
         }
     }
 
-    /// What is installed and in use (interface 3.3): OxiGuitar itself
+    /// What is installed and in use: OxiGuitar itself
     /// first, then every plugin it uses, each with its homepage and where
     /// its manual is on the web.
     pub fn packages(&self) -> Result<Vec<Package>, Error> {

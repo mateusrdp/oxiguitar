@@ -82,7 +82,7 @@ pub trait Keeper {
 /// What an effect made of its track's new settings, off the audio thread
 /// ([`Effect::update`]), for its processor to take on the audio thread
 /// ([`Processor::apply`]): whatever the effect needs, such as filter
-/// coefficients or gains. Interface 1.5.
+/// coefficients or gains.
 pub struct Update(Box<dyn Any + Send>);
 
 impl Update {

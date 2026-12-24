@@ -65,9 +65,9 @@ Crates marked with a later milestone do not exist yet. Throwaway experiments liv
 
 ## Current limitations
 
-What the core can't do yet, as of v0.21. [docs/parity.md](docs/parity.md) compares it, feature by feature, with Guitar Pro 8, TuxGuitar, alphaTab and Power Tab Editor.
+What the core can't do yet, as of v1.0. [docs/parity.md](docs/parity.md) compares it, feature by feature, with Guitar Pro 8, TuxGuitar, alphaTab and Power Tab Editor.
 
-- **Not v1.0 yet.** Every release is a pre-release. The plugin interface is still growing (by additions only, at the ends of enums), and the maintainer tests by hand on x86_64 Debian sid only: Windows, macOS, other distributions and ARM64 are built and tested by CI, not by a person.
+- **Tested by hand on one system.** The maintainer tests by hand on x86_64 Debian sid only: Windows, macOS, other distributions and ARM64 are built and tested by CI, not by a person.
 - **No automations.** Volume, pan and instrument changes in the middle of a song aren't in the model.
 - **No instrument views** (fretboard, keyboard), **no speed trainer**, **no image export** from the window: placed after v1.0 by Mateus (17 Nov 2026).
 - **No audio tracks or line-in** (M9, #240), **no external MIDI devices** (M9).

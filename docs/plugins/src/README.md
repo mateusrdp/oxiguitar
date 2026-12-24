@@ -7,7 +7,7 @@ This guide shows how to write one, in Rust, with the SDK (`oxiguitar-plugin`). T
 ## What you need
 
 - Rust 1.99 or later, from [rustup](https://rustup.rs).
-- OxiGuitar 0.29 or later (interface 3.3), to try your plugin in the app ([the user manual](https://mateusrdp.github.io/oxiguitar/installing.html)).
+- OxiGuitar 1.0 or later, to try your plugin in the app ([the user manual](https://mateusrdp.github.io/oxiguitar/installing.html)).
 - Nothing else: the SDK and the contract suite come through Cargo, and you write no `unsafe` code.
 
 ## The pages

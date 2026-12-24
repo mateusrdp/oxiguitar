@@ -627,22 +627,17 @@ def version_key(tag):
 
 
 def latest_core_tag(out):
-    """The tag of the newest published release of the core (pre-releases
-    count: every release is one until v1.0)."""
+    """The tag of the core's latest stable release."""
     req = urllib.request.Request(
-        "https://api.github.com/repos/%s/releases?per_page=20" % CORE_REPO,
+        "https://api.github.com/repos/%s/releases/latest" % CORE_REPO,
         headers={"Accept": "application/vnd.github+json", "User-Agent": "oxiguitar-test-all"})
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token:
         req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            releases = json.load(r)
-        tags = [x["tag_name"] for x in releases if not x.get("draft")]
-        if tags:
-            return max(tags, key=version_key)
-        out.logline("GitHub lists no published release of the core")
-    except (urllib.error.URLError, OSError, ValueError) as e:
+            return json.load(r)["tag_name"]
+    except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
         out.logline("GitHub's API did not answer (%s); asking git for the tags instead" % e)
     code, text = run_capture(["git", "ls-remote", "--tags", "--refs", CORE_URL + ".git", "v*"], timeout=120)
     tags = [l.split("refs/tags/")[1] for l in text.splitlines() if "refs/tags/" in l] if code == 0 else []
@@ -735,17 +730,6 @@ def prepare_core(args, out, env):
             "checker": bins / exe("oxiguitar-plugin-test")}, "OxiGuitar %s" % tag
 
 
-def core_reads_archives(core):
-    """Whether the core at `core` reads plugin files as tar archives
-    (mateusrdp/oxiguitar#347, OxiGuitar 0.23); older cores read the bare
-    library."""
-    api = Path(core["path"]) / "crates" / "oxiguitar-plugin-api" / "src" / "lib.rs"
-    try:
-        return "pub mod oxp" in api.read_text(encoding="utf-8")
-    except OSError:
-        return True
-
-
 def pack_plugin(library, manifest, folder, file):
     """The plugin file `file` (mateusrdp/oxiguitar#347): an uncompressed tar
     archive of `manifest` as manifest.json, then `library` as plugin.so,
@@ -770,10 +754,9 @@ def pack_plugin(library, manifest, folder, file):
                     add(tar, path, path.relative_to(folder).as_posix(), 0o644)
 
 
-def build_plugin_files(suite, args, out, env, dest, archives=True):
+def build_plugin_files(suite, args, out, env, dest):
     """This repository's plugins as .oxp files for this system, in `dest`:
-    archives (`archives`, for a core that reads them), or the bare library
-    for an older core. Returns (paths, note)."""
+    archives, as `build-oxp.sh` packs them. Returns (paths, note)."""
     out.section("Plugin files")
     dest.mkdir(parents=True, exist_ok=True)
     target = cargo_target_dir(ROOT, env)
@@ -790,11 +773,8 @@ def build_plugin_files(suite, args, out, env, dest, archives=True):
         if status != 0 or not built.exists():
             return made, "%s.oxp did not build (exit status %d)" % (p["name"], status)
         file = dest / ("%s.oxp" % p["name"])
-        if archives:
-            manifest = ROOT / p.get("manifest", "manifest.json")
-            pack_plugin(built, manifest, manifest.parent, file)
-        else:
-            shutil.copyfile(str(built), str(file))
+        manifest = ROOT / p.get("manifest", "manifest.json")
+        pack_plugin(built, manifest, manifest.parent, file)
         made.append(file)
     return made, "%d plugin file(s)" % len(made)
 
@@ -805,13 +785,8 @@ def run_contract(core, files, out, env, needed=()):
     out.section("Contract: oxiguitar-plugin-test (%s)" % core["tag"])
     fails = []
     extra = []
-    if needed:
-        _, usage = run_capture([str(core["checker"]), "--help"], env=env)
-        if "--with" not in usage:
-            return ("skipped", "%s's oxiguitar-plugin-test can't load the plugins this one needs "
-                    "(its --with option comes in a later release)" % core["tag"], [])
-        for n in needed:
-            extra += ["--with", str(n)]
+    for n in needed:
+        extra += ["--with", str(n)]
 
     def on_line(line):
         if line.strip().startswith("FAIL"):
@@ -1168,7 +1143,7 @@ def main():
                     help="pass --ignore-rust-version to cargo (a Rust older than rust-version)")
     ap.add_argument("--core", metavar="DIR",
                     help="plugins: test against this checkout of the core instead of its newest release")
-    ap.add_argument("--core-version", metavar="TAG", help="plugins: test against this release of the core (v0.21.5)")
+    ap.add_argument("--core-version", metavar="TAG", help="plugins: test against this release of the core (v1.0.0)")
     ap.add_argument("--features-only", action="store_true",
                     help="only check the features page against the tests (what CI runs)")
     ap.add_argument("--out", metavar="DIR", help="where to write the results (default target/test-all/<time>)")
@@ -1292,8 +1267,7 @@ def main():
         if core:
             info["core"] = core["tag"]
             plugin_dir = out_dir / "plugins"
-            made, note = build_plugin_files({"plugins": plugins}, args, out, env, plugin_dir,
-                                            core_reads_archives(core))
+            made, note = build_plugin_files({"plugins": plugins}, args, out, env, plugin_dir)
             ok = len(made) == len(plugins)
             stages["plugin files"] = {"status": "passed" if ok else "failed", "note": note}
             out.say("  plugin files: %s (%s)" % (stages["plugin files"]["status"], note), "ok" if ok else "bad")

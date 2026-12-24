@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! The rest of the palette (v0.17, docs/design/palette.md): the marks that
+//! The rest of the palette (docs/design/palette.md): the marks that
 //! are not switched on and off like an effect.
 //!
 //! - [`Command::Fermata`]: a fermata at the caret beat's moment in its

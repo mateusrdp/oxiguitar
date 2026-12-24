@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! Helpers for a plugin's automation tools (interface 3.2): naming places
+//! Helpers for a plugin's automation tools: naming places
 //! the way the core's own tools name them, so a caller learns one way.
 //!
 //! Numbers count from 1, as people count tracks, bars, beats and voices; a

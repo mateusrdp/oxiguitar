@@ -247,7 +247,7 @@ The palette's **dynamics**, ppp to fff, set the dynamic of the caret's beat, or 
 
 ### The rest of Guitar Pro 8's notation
 
-Every other tool of the palette works too (v0.17); they have no keys, as in Guitar Pro, and the palette's search finds them ("mordent", "8va", "barre"). Like the effects, each goes on the caret's note or beat, or on every one selected, and a second press takes it off.
+Every other tool of the palette works too; they have no keys, as in Guitar Pro, and the palette's search finds them ("mordent", "8va", "barre"). Like the effects, each goes on the caret's note or beat, or on every one selected, and a second press takes it off.
 
 - **Over several beats**: **Crescendo** and **Decrescendo**, the **8va**, **8vb**, **15ma** and **15mb** lines, **Extended Barre** (at the lowest fret the notes use; the Note tab changes the fret and makes it a half barre), **Slash** notation and **Force Groups** (equal tuplets bracketed as one group). How a beat's beam joins the next (automatic, forced, broken, or its secondary beams broken) is the Note tab's **Beaming**. A slur that a file brings is drawn and kept.
 - **On a note**: **Ornament**, **String Number**. **Left-Hand Fingering** steps through the fingers, one press each (the Note tab picks one directly). The pick strokes and the right-hand fingers' buttons (p, i, m, a) come with the picking plugin, which also plays them; without it, Shift + D, Shift + U and the Note tab still write them.

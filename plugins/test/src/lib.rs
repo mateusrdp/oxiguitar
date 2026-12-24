@@ -467,7 +467,7 @@ impl Tool for Mark {
     }
 }
 
-/// The hidden tool `tag-track` (interface 3.2): counts up `tag` in this
+/// The hidden tool `tag-track`: counts up `tag` in this
 /// plugin's settings of the track its options name, any track, through the
 /// host's track settings.
 #[derive(Debug)]
@@ -896,7 +896,7 @@ impl Service for TestPlugin {
     fn call(&self, method: &str, input: &[u8]) -> Result<Vec<u8>, Error> {
         match method {
             "echo" => Ok(input.to_vec()),
-            // Interface 1.14: every tool, one `owner/id` a line, with ` *`
+            // Every tool, one `owner/id` a line, with ` *`
             // after one that has options.
             "tools" => Ok(self
                 .host
