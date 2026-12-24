@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
 The first public, stable release. OxiGuitar 1.0 and its official plugins at 1.0.0 are the baseline everything later builds on; the versions before them were for testers and aren't supported.
 
 ### Changed
