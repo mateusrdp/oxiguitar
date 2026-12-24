@@ -897,7 +897,7 @@ impl Core for Editor {
     }
 }
 
-/// A hidden tool (interface 3.2) is listed and runs with options, is in no
+/// A hidden tool is listed and runs with options, is in no
 /// menu, and reads and sets its plugin's settings of any track.
 #[test]
 fn hidden_tools_run_with_options_and_set_any_tracks_settings() {
@@ -944,7 +944,7 @@ fn hidden_tools_run_with_options_and_set_any_tracks_settings() {
     assert!(run(5).is_err());
 }
 
-/// Interface 3.3 (oxiguitar-ai#29): a plugin lists what is installed,
+/// A plugin lists what is installed,
 /// OxiGuitar first, each with its manual; a plugin that names none (the
 /// second test plugin) has none.
 #[test]
@@ -1556,7 +1556,7 @@ fn a_plugin_plays_the_notes_its_own_way_and_isnt_asked_twice_about_the_same() {
     assert!(stamped.notes.iter().filter(|n| up(n)).count() > 0);
     // Only the changed track was asked again.
     assert_eq!(asked(), before + tracks + 1);
-    // Interface 1.12: the track's settings for the plugin, and its strings.
+    // The track's settings for the plugin, and its strings.
     // Fretted notes are detuned by the track's `detune` plus the plugin's
     // own `perform-detune`; open strings aren't (the stamped beat, whose
     // keys the plugin moves, is left out).
@@ -1822,7 +1822,7 @@ impl Window {
     }
 }
 
-/// Interface 1.9: a plugin shows its settings in a window of its own,
+/// A plugin shows its settings in a window of its own,
 /// opened by a tool that doesn't edit the score; the window keeps them
 /// with OK and forgets them with Cancel, and the window hears when they
 /// changed (to prepare the sound again).
@@ -1897,7 +1897,7 @@ fn a_plugins_settings_window() {
     assert_eq!(core.changed.lock().unwrap().len(), 1);
 }
 
-/// Interface 1.8 (#250, #293): tools in the palette and in any menu,
+/// Tools in the palette and in any menu,
 /// dialogs, a tab brought to the front, what a plugin keeps on a beat, and
 /// an effect that follows the score.
 #[test]
@@ -2146,7 +2146,7 @@ fn palette_tools_menus_dialogs_beat_data_and_following_effects() {
     );
 }
 
-/// Interface 1.5 (#232): an effect follows its track's new settings
+/// An effect follows its track's new settings
 /// while it runs, from its next call, ramping to them; the instance stays
 /// alive while an updater holds it.
 #[test]
@@ -2455,7 +2455,7 @@ fn an_audio_export_writes_the_song_through_the_exporter() {
     );
 }
 
-/// Interface 1.11: an export's options are one of its plugin's views.
+/// An export's options are one of its plugin's views.
 /// What they show changes a draft; closed with OK before the export
 /// starts, they are what the export uses, and Cancel forgets them.
 #[test]
@@ -2642,7 +2642,7 @@ impl Core for Saved {
     }
 }
 
-/// Interface 1.13: a plugin asks for the open score's file, for paths kept
+/// A plugin asks for the open score's file, for paths kept
 /// relative to it; a core without one answers none.
 #[test]
 fn the_score_s_file() {
@@ -2669,7 +2669,7 @@ fn the_score_s_file() {
     );
 }
 
-/// Interface 1.15: a plugin lists every plugin file found, with its
+/// A plugin lists every plugin file found, with its
 /// folder's kind and whether it is used, and the user's plugin folder.
 #[test]
 fn the_plugin_files() {
@@ -2724,7 +2724,7 @@ fn the_plugin_files() {
     );
 }
 
-/// Interface 1.16 (#347): a plugin file is an archive, unpacked once into
+/// A plugin file is an archive, unpacked once into
 /// the user's folder with everything packed in it, which the plugin reads
 /// and its `.slint` file is compiled from; a later start uses what is
 /// there.
@@ -2816,7 +2816,7 @@ impl Core for Viewing {
     }
 }
 
-/// Interface 1.15: a plugin's own UI in Slint. Its file is asked for; its
+/// A plugin's own UI in Slint. Its file is asked for; its
 /// views are shown, set and closed through the core; it hears them made,
 /// their callbacks and their closing; a track section's view hands back
 /// the track's settings; and only its own views can be named.
@@ -2994,7 +2994,7 @@ impl Core for Automated {
     }
 }
 
-/// Interface 1.14: a plugin lists every tool and runs them, the core's and
+/// A plugin lists every tool and runs them, the core's and
 /// other plugins' (with options as told), measures text, copies and
 /// selects.
 #[test]

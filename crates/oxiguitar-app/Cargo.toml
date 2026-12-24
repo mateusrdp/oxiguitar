@@ -66,7 +66,7 @@ slint = { version = "=1.19.1", default-features = false, features = [
 # systems. Pinned with Slint (Slint itself pins it to its own exact
 # version). No features of its own: the build's feature picks the backend.
 i-slint-backend-winit = { version = "=1.19.1", default-features = false }
-# Plugins' own UI (#346, plugin interface 1.15): their `.slint` files,
+# Plugins' own UI (#346): their `.slint` files,
 # compiled when first shown and run with the window's own Slint, at its
 # exact version. `internal` gives `create_embedded`, how an interpreted
 # component goes into a `ComponentContainer` (a panel, a track section,

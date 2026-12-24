@@ -20,6 +20,6 @@ The AppImage runs anywhere without installing. It holds the program only. Its pl
 
 You need a plugin that reads Guitar Pro files, one that plays a score and the ALSA plugin, which is the output the AppImage uses (the PipeWire plugin can't be built for the AppImage's oldest supported system). Plugins are updated by hand: download the newer zip and replace the file.
 
-The AppImage itself can be updated with [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or a tool like it, which downloads only the parts that changed. It takes the newest release, beta or not. OxiGuitar never checks for updates on its own.
+The AppImage itself can be updated with [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) or a tool like it, which downloads only the parts that changed. It takes the newest release. OxiGuitar never checks for updates on its own.
 
 If a plugin is missing, OxiGuitar says so once when it starts and links here.

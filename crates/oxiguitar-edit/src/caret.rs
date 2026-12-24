@@ -342,7 +342,7 @@ impl Caret {
         })
     }
 
-    /// Right arrow in Multivoice (v0.17): the next moment any voice of the
+    /// Right arrow in Multivoice: the next moment any voice of the
     /// staff has a beat, in that beat's voice (the caret's own when several
     /// start together); then the next bar's first. Stays put at the end.
     pub fn next_moment(self, score: &Score) -> Caret {

@@ -1042,7 +1042,7 @@ fn realtime_checks(plugins: &Plugins, report: &mut Report, settings: &str, own: 
                     let _ = instance.process(&mut l, &mut r, 0.0, 1.0 / f64::from(RATE));
                 }),
             );
-            // Interface 1.5: an effect that follows its track's settings
+            // An effect that follows its track's settings
             // while it runs takes them on the audio thread under the same
             // rules.
             match instance

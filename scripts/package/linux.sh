@@ -359,12 +359,11 @@ build_appimage() {
 # AppImage by downloading only what changed (the AppImage catalog asks for
 # it): written into the runtime's .upd_info section, as appimagetool -u
 # does, and read back through the runtime. The .zsync file beside the
-# AppImage is what those tools fetch. latest-all takes the newest release or
-# pre-release: every release is a pre-release until v1.0, and `latest`
-# skips pre-releases. OxiGuitar itself never looks for updates.
+# AppImage is what those tools fetch. `latest` is the newest stable release.
+# OxiGuitar itself never looks for updates.
 write_update_information() {
     local out="$1"
-    local info="gh-releases-zsync|mateusrdp|oxiguitar|latest-all|OxiGuitar-*-$arch.AppImage.zsync"
+    local info="gh-releases-zsync|mateusrdp|oxiguitar|latest|OxiGuitar-*-$arch.AppImage.zsync"
     local offset size
     read -r offset size < <(readelf -SW "$out" | sed -n \
         's/^ *\[ *[0-9]*\] *\.upd_info  *[A-Z]*  *[0-9a-f]*  *\([0-9a-f]*\)  *\([0-9a-f]*\) .*/\1 \2/p') || true

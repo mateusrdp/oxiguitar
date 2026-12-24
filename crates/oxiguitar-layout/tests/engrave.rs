@@ -1119,7 +1119,7 @@ fn a_legato_run_is_one_arc_unless_told_apart() {
     assert_eq!(letters, ["H", "P", "H"]);
 }
 
-/// Every mark of the rest of the palette (v0.17), a bar or two each.
+/// Every mark of the rest of the palette, a bar or two each.
 fn palette_song() -> Score {
     use oxiguitar_model::{
         Barre, Beaming, Fade, Fermata, FermataKind, Golpe, Hairpin, Ornament, Ottava, Pedal,

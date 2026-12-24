@@ -23,7 +23,7 @@ The template is MIT OR Apache-2.0, like OxiGuitar's plugin SDK; your plugin may 
 
 ## Build and test
 
-You need Rust 1.99 or later, from [rustup](https://rustup.rs), for the SDK of v0.29.3, which the template uses.
+You need Rust 1.99 or later, from [rustup](https://rustup.rs), for the SDK of v1.0.0, which the template uses.
 
 ```sh
 cargo test

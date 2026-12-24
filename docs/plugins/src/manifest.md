@@ -2,7 +2,7 @@
 
 ## The file
 
-A plugin file, `NAME.oxp`, is an uncompressed tar archive (since OxiGuitar 0.23) holding, in this order:
+A plugin file, `NAME.oxp`, is an uncompressed tar archive holding, in this order:
 
 1. `manifest.json`, your manifest;
 2. your plugin crate built as a C dynamic library, as `plugin.so` (Linux), `plugin.dll` (Windows) or `plugin.dylib` (macOS);
@@ -10,7 +10,7 @@ A plugin file, `NAME.oxp`, is an uncompressed tar archive (since OxiGuitar 0.23)
 
 The library also carries the manifest, in a section of its own (`oxg_manifest`; `oxgmanif` on Windows, whose section names hold eight characters), and the two must be the same. OxiGuitar reads the archive's first members and that section with a parser of library files, so it learns what the plugin adds without running any of its code or unpacking anything. Plugin files carry no signature: OxiGuitar checks that the file is whole (a truncated download is refused before it is loaded), that its library is for this system and processor, and that it asks for an interface version OxiGuitar has.
 
-You never write the section yourself: you write `manifest.json` beside `Cargo.toml`, `export_plugin!` puts its bytes in the section when the library is built, and `build-oxp.sh` packs the same file first ([Building for every system](building.md)). A plugin file made before OxiGuitar 0.23, the library alone renamed, is refused, saying it is of the old format.
+You never write the section yourself: you write `manifest.json` beside `Cargo.toml`, `export_plugin!` puts its bytes in the section when the library is built, and `build-oxp.sh` packs the same file first ([Building for every system](building.md)).
 
 ## Your own files
 

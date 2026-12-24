@@ -102,7 +102,7 @@ if len(first) > 300:
 meta = "assets/linux/io.github.mateusrdp.OxiGuitar.metainfo.xml"
 description = (f"      <description>\n        <p>{html.escape(first, quote=False)}</p>\n      </description>\n"
                if first else "")
-entry = (f'    <release version="{new}" date="{date}" type="development">\n'
+entry = (f'    <release version="{new}" date="{date}" type="stable">\n'
          f"{description}"
          f"      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v{new}</url>\n    </release>\n")
 replace_once(meta, r"(<releases>\n)", lambda m: m.group(1) + entry, "<releases>")

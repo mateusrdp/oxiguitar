@@ -13,13 +13,13 @@ Each is one file in `src/`; you delete what you don't need.
 Copy the folder, hidden `.github/` included, to wherever you keep your projects. With git:
 
 ```sh
-git clone --depth 1 --branch v0.29.3 https://github.com/mateusrdp/oxiguitar
+git clone --depth 1 --branch v1.0.0 https://github.com/mateusrdp/oxiguitar
 cp -R oxiguitar/docs/plugins/template my-plugin
 rm -rf oxiguitar
 cd my-plugin
 ```
 
-The template's `Cargo.toml` takes the SDK and the contract suite from OxiGuitar's repository on GitHub, at the same tag, `v0.29.3` (Cargo downloads the repository the first time). `v0.29.3` has interface 3.3, which the template asks for, so what you build loads in OxiGuitar 0.29 and later ([Interface versions](versions.md)). When a newer OxiGuitar comes out, change both tags to its own.
+The template's `Cargo.toml` takes the SDK and the contract suite from OxiGuitar's repository on GitHub, at the same tag, `v1.0.0` (Cargo downloads the repository the first time). `v1.0.0` has interface 3.3, which the template asks for, so what you build loads in OxiGuitar 0.29 and later ([Interface versions](versions.md)). When a newer OxiGuitar comes out, change both tags to its own.
 
 ## 2. Build and test it
 

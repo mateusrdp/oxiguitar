@@ -63,7 +63,6 @@ pub struct Track {
     /// Index of the synthetic chord voice for this track's played chords;
     /// [`usize::MAX`] when the track has no chord voice. Derived as
     /// `score.tracks.len() + track_index` when a chord voice exists.
-    /// Persisted for round-trip compatibility with older files.
     pub chords_voice_index: usize,
 }
 
