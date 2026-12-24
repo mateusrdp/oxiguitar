@@ -4,6 +4,15 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- **A skill for writing plugins with a coding agent** (`.claude/skills/oxiguitar-plugin`), read by Claude and OpenCode: choosing the contribution, the template, the rules of the interface, testing, packaging and what to check when a plugin doesn't load.
+- **[docs/quirks.md](docs/quirks.md)**: what costs time in our stack and on each target system (the plugin interface, Slint, winit, cpal, ALSA, PipeWire, PulseAudio, WASAPI, Core Audio, Cargo, Linux, Flatpak, Windows, macOS, tests and releases), and what to do about it.
+
+### Fixed
+
+- The plugin guide no longer says that instruments, tools and score edits are still to come, or gives old interface versions as examples.
+
 ## [1.0.0] - 2026-12-24
 
 The first public, stable release. OxiGuitar 1.0 and its official plugins at 1.0.0 are the baseline everything later builds on; the versions before them were for testers and aren't supported.

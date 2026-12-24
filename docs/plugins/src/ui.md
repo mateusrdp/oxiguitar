@@ -6,7 +6,7 @@ Your Rust code never touches the UI directly. It **sets properties** and **hears
 
 ## Requirements
 
-- **Interface 3.0** and its SDK. Views are the only UI a plugin has, and they need the manifest's `ui`.
+- **The manifest's `ui`.** Views are the only UI a plugin has, and `ui` names the file they are in.
 - **Slint's language at OxiGuitar's version**: OxiGuitar compiles your file with the Slint it is built with (Slint 1.19). A file that uses something newer is refused, with the compiler's message in the footer. Write for that version: [its language reference](https://slint.dev/releases/1.19.0/docs/slint/).
 - **No compiler or Slint version to match.** Your plugin isn't built against Slint at all: OxiGuitar reads your `.slint` file from your plugin file.
 
