@@ -126,7 +126,7 @@ impl Drop for Running {
 
 /// Sets crash reports up for the rest of the process: they are written to
 /// `folder`'s [`REPORT`] (made if missing) and name the program as
-/// `program` (such as "OxiGuitar 0.20.0"). Call it once, early; a second
+/// `program` (such as "OxiGuitar 1.0.0"). Call it once, early; a second
 /// call changes nothing. The error is a sentence.
 pub fn install(folder: &Path, program: &str) -> Result<(), String> {
     static DONE: AtomicBool = AtomicBool::new(false);

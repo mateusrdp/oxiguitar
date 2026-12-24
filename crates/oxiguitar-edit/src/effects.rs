@@ -122,7 +122,7 @@ pub enum Effect {
     /// The beat a grace note before the beat (G) or on it (Ctrl + Alt +
     /// G).
     Grace(GraceKind),
-    /// Wide left-hand vibrato (v0.17, the rest of the palette).
+    /// Wide left-hand vibrato (the rest of the palette).
     WideLeftVibrato,
     /// An ornament on the note.
     Ornament(Ornament),

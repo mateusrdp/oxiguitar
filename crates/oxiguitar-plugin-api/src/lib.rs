@@ -33,8 +33,8 @@
 //!
 //! # Versions
 //!
-//! The interface has a major and a minor version ([`INTERFACE`]). There is
-//! one interface: no layer keeps an older one working.
+//! The interface has a major and a minor version ([`INTERFACE`]). OxiGuitar
+//! 1.0 is its first public release, and its interface is the baseline.
 //!
 //! - The major version is in the entry symbol's name
 //!   (`oxiguitar_plugin_v3`) and in the manifest. A host loads only plugins
@@ -46,14 +46,6 @@
 //!   it doesn't know refuses it, saying so. A host loads a plugin built for
 //!   its minor version or an earlier one, and refuses one built for a
 //!   later one ("update OxiGuitar").
-//! - Interface 3.0 (OxiGuitar 0.25) made everything one version: one score
-//!   with every notation in its fields, one message for each thing (a tool
-//!   run from its menu or by another plugin, a footer message with or
-//!   without a link, an effect with or without the score's marks), track
-//!   sections declared as views, and none of what interfaces 1 and 2 kept
-//!   for plugins built for older versions. Interface 2.0 (OxiGuitar 0.24)
-//!   took the plugin UI the core drew; interface 1 grew from 1.0 to 1.16
-//!   (OxiGuitar 0.6 to 0.23).
 //!
 //! # Licence
 //!
@@ -100,7 +92,7 @@ pub const PE_MANIFEST_SECTION: &str = "oxgmanif";
 /// A plugin file's extension, without the dot.
 pub const PLUGIN_EXTENSION: &str = "oxp";
 
-/// What a plugin file holds (since OxiGuitar 0.23; #347). An `.oxp` file
+/// What a plugin file holds (#347). An `.oxp` file
 /// is an uncompressed tar archive (ustar or GNU format):
 ///
 /// 1. [`oxp::MANIFEST`], always the first member, so a host reads a

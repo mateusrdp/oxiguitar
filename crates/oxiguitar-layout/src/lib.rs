@@ -173,7 +173,7 @@ pub struct Options {
     /// greyed out, as Guitar Pro's editor shows them (Mateus, 20 Oct
     /// 2026). `None` (prints, PDF) shows every voice in ink.
     pub active_voice: Option<usize>,
-    /// Design Mode (v0.17): each system shows how many bars it holds, in
+    /// Design Mode: each system shows how many bars it holds, in
     /// red where it can't hold the bars set for it. Never in a print.
     pub design: bool,
     /// What plugins draw at bars and beats, in staff spaces: drawn in a lane

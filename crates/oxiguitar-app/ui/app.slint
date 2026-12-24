@@ -106,12 +106,12 @@ export struct ToolRow {
     edits: bool,
 }
 
-// An entry a plugin adds to a menu (plugin interface 1.8): the tool's
+// An entry a plugin adds to a menu: the tool's
 // palette id and its name.
 export struct PluginMenuItem {
     id: string,
     title: string,
-    // False for a tool that doesn't edit the score (interface 1.9): usable
+    // False for a tool that doesn't edit the score: usable
     // with no score open.
     edits: bool,
 }
@@ -143,12 +143,12 @@ export struct AreaState {
     active: int,
     active-id: string,
     collapsed: bool,
-    // The open tab is a plugin's own panel in Slint (interface 1.15),
+    // The open tab is a plugin's own panel in Slint,
     // shown in a ComponentContainer.
     view: bool,
 }
 
-// One link of an advice dialog (plugin interface 1.4).
+// One link of an advice dialog.
 export struct AdviceLink {
     text: string,
     url: string,
@@ -160,7 +160,7 @@ export struct FooterRow {
     // When it came, 14:05:09 (#377).
     time: string,
     text: string,
-    // A link after the text, opened in the browser (plugin interface 1.3);
+    // A link after the text, opened in the browser;
     // empty for none.
     link-text: string,
     link-url: string,
@@ -1006,7 +1006,7 @@ component FieldRows inherits VerticalLayout {
 
 // The Track tab: the caret's track, as the track dialog had it (name,
 // instrument, strings, capo, frets and tuning), then the plugins' sections
-// for it (interface 1.3). Fields change the track as they are used
+// for it. Fields change the track as they are used
 // (issue #177).
 component TrackTab inherits Rectangle {
     in property <string> heading;
@@ -1444,7 +1444,7 @@ component Question inherits Rectangle {
     }
 }
 
-// Advice a plugin (or the core) asks for (plugin interface 1.4): a
+// Advice a plugin (or the core) asks for: a
 // heading, a few lines, up to three links that open in the browser only
 // when clicked, and a box that silences it for good.
 component AdviceDialog inherits Rectangle {
@@ -1742,7 +1742,7 @@ export component AppWindow inherits Window {
     in property <string> footer-link-url;
     // A footer message's link was clicked: open it in the browser.
     callback open-link(string);
-    // Advice a plugin or the core asks for (interface 1.4), one at a time.
+    // Advice a plugin or the core asks for, one at a time.
     in property <bool> advice-shown: false;
     in property <string> advice-heading;
     in property <string> advice-source;
@@ -1842,7 +1842,7 @@ export component AppWindow inherits Window {
     callback track-changed(string, int);
     callback track-edited(string, string);
     // Transpose… (track_form.rs).
-    // The plugins' sections of the Track tab (interface 1.3), each its
+    // The plugins' sections of the Track tab, each its
     // plugin's own view.
     in property <[PluginSection]> track-sections;
     callback track-section-moved(int, bool);
@@ -1979,7 +1979,7 @@ export component AppWindow inherits Window {
     // Plugins' tabs (plugin_tab.slint), by area number (0 top, 1 bottom,
     // 2 left, 3 right): their rows, or a message instead; what the user does
     // to their widgets; a canvas's room.
-    // Plugins' own panels in Slint (interface 1.15; src/plugin_ui.rs), by
+    // Plugins' own panels in Slint (src/plugin_ui.rs), by
     // area: the factory that makes the open one.
     in property <component-factory> top-view;
     in property <component-factory> bottom-view;

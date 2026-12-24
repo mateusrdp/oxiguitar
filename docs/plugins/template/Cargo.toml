@@ -24,15 +24,15 @@ oxp = []
 
 [dependencies]
 # The SDK, from OxiGuitar's repository at the tag of the newest release.
-# v0.29.3 has interface 3.3, which manifest.json asks for. The plugin's
+# v1.0.0 has interface 3.3, which manifest.json asks for. The plugin's
 # settings come and go as JSON objects (Host::settings) through the SDK's
 # own serde_json (`oxiguitar_plugin::serde_json`).
-oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.29.3" }
+oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v1.0.0" }
 
 [dev-dependencies]
 # The contract suite: tests/contract.rs builds the `.oxp` file and checks it
 # through OxiGuitar's own plugin host.
-oxiguitar-plugin-test = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.29.3" }
+oxiguitar-plugin-test = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v1.0.0" }
 
 [lints.rust]
 # Deny `unsafe`, don't forbid it: `export_plugin!` allows it on the two

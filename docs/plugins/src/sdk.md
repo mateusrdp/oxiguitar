@@ -13,7 +13,7 @@ Four things in it matter to OxiGuitar:
 - **The `oxp` feature.** `export_plugin!` exports the entry point and the manifest's section only with it, so the same crate is an ordinary library for `cargo test` and a plugin file when built with `--features oxp --crate-type cdylib`. Without the feature in `Cargo.toml`, that build fails with "does not have the feature `oxp`".
 - **`unsafe_code = "deny"`**, not `"forbid"`: the two attributes `export_plugin!` generates (`#[unsafe(no_mangle)]` and `#[unsafe(link_section)]`) need `unsafe`, and allow it for themselves only. You write no `unsafe` code.
 - **`panic = "unwind"`**, Rust's default. A panic in a call is then caught, and the plugin is withdrawn for the rest of the session while OxiGuitar carries on; with `panic = "abort"` it closes OxiGuitar.
-- **The SDK's tag**: `v0.29.3`, the newest release of OxiGuitar; it has interface 3.3 (the SDK crates are at version 3.3.0, which follows the interface, not the program). A plugin loads in every OxiGuitar whose interface has the same major version and at least the minor version its manifest asks for ([Interface versions](versions.md)).
+- **The SDK's tag**: `v1.0.0`, the newest release of OxiGuitar; it has interface 3.3 (the SDK crates are at version 3.3.0, which follows the interface, not the program). A plugin loads in every OxiGuitar whose interface has the same major version and at least the minor version its manifest asks for ([Interface versions](versions.md)).
 
 ## The plugin
 

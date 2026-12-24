@@ -63,17 +63,15 @@ pub(crate) fn read_manifest(path: &Path) -> Result<ManifestFile, String> {
         .len();
     let (bytes, offset, size) = {
         let mut archive = tar::Archive::new(&file);
-        let mut entries = archive
-            .entries_with_seek()
-            .map_err(|_| not_an_archive(&file))?;
+        let mut entries = archive.entries_with_seek().map_err(|_| NOT_AN_ARCHIVE)?;
         let mut first = match entries.next() {
             Some(Ok(entry)) => entry,
-            _ => return Err(not_an_archive(&file)),
+            _ => return Err(NOT_AN_ARCHIVE.into()),
         };
         if member_name(&first).as_deref() != Some(MANIFEST)
             || first.header().entry_type() != tar::EntryType::Regular
         {
-            return Err(not_an_archive(&file));
+            return Err(NOT_AN_ARCHIVE.into());
         }
         if first.size() > MAX_MANIFEST_LEN as u64 {
             return Err(format!(
@@ -135,26 +133,8 @@ fn trimmed(bytes: &[u8], space: bool) -> &[u8] {
     &bytes[..end]
 }
 
-/// Why a file that isn't a plugin archive can't be used: a plugin file of
-/// the format before 0.23 (a bare library) says so.
-fn not_an_archive(file: &File) -> String {
-    let cache = ReadCache::new(file);
-    match FileKind::parse(&cache) {
-        Ok(
-            FileKind::Elf32
-            | FileKind::Elf64
-            | FileKind::MachO32
-            | FileKind::MachO64
-            | FileKind::MachOFat32
-            | FileKind::MachOFat64
-            | FileKind::Pe32
-            | FileKind::Pe64,
-        ) => "it is a plugin file of the format before OxiGuitar 0.23 (a bare library): \
-              get a newer version of the plugin"
-            .into(),
-        _ => "it is not a plugin (not an OxiGuitar plugin file)".into(),
-    }
-}
+/// Why a file that isn't a plugin archive can't be used.
+const NOT_AN_ARCHIVE: &str = "it is not a plugin (not an OxiGuitar plugin file)";
 
 /// A member's path inside the archive, as UTF-8 text without a leading
 /// `./` or a trailing `/`; `None` when it isn't UTF-8.
@@ -768,8 +748,8 @@ mod tests {
         std::fs::write(&empty, b"").unwrap();
         assert!(read_manifest(&empty).is_err());
         says(&dir.join("missing.oxp"), "can't be read");
-        // A library format: a plugin file from before 0.23 would be one.
-        says(&std::env::current_exe().unwrap(), "before OxiGuitar 0.23");
+        // A library alone, without an archive around it.
+        says(&std::env::current_exe().unwrap(), "not a plugin");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

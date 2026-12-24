@@ -28,7 +28,7 @@ Each file ported or adapted from one of these starts with an SPDX header, the or
 
 The authoritative list, with exact versions and licenses, is generated from `Cargo.lock` by [cargo-about](https://github.com/EmbarkStudios/cargo-about) (MIT OR Apache-2.0; `scripts/package/licenses.sh`) and shipped with every release package as THIRD-PARTY-LICENSES.html. CI runs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and fails on any license outside the allow-list in `deny.toml`.
 
-The core's direct dependencies, all Rust (the desktop app also links the system's font, keyboard and window libraries). The official plugins live in repositories of their own since OxiGuitar 0.11, and each credits its own libraries, sounds and sources in its README and in its manual's Credits page: the SoundFont and SFZ libraries in the MIDI plugin's, the Neural Amp Modeler engines and cabinets in the NAM plugin's, and so on.
+The core's direct dependencies, all Rust (the desktop app also links the system's font, keyboard and window libraries). The official plugins live in repositories of their own, and each credits its own libraries, sounds and sources in its README and in its manual's Credits page: the SoundFont and SFZ libraries in the MIDI plugin's, the Neural Amp Modeler engines and cabinets in the NAM plugin's, and so on.
 
 | Crate | Authors | License | Use |
 | --- | --- | --- | --- |

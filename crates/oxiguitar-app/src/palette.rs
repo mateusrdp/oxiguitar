@@ -212,7 +212,7 @@ pub(crate) fn tool_tip(id: &str, name: &str) -> String {
     match working(id) {
         Some(Some(keys)) => format!("{name} ({keys})"),
         Some(None) => name.to_owned(),
-        // Every tool works since v0.17 (docs/design/palette.md): none is
+        // Every tool works (docs/design/palette.md): none is
         // left to come.
         None => format!("{name} (comes later)"),
     }
@@ -1109,7 +1109,7 @@ mod tests {
         assert_eq!(tool_tip("chord", "Chord"), "Chord (A)");
         assert_eq!(tool_tip("lyrics", "Lyrics"), "Lyrics (Ctrl + T)");
         assert_eq!(tool_tip("fermata", "Fermata"), "Fermata");
-        // Every tool works but the two editing modes (v0.17).
+        // Every tool works but the two editing modes.
         let idle: Vec<&str> = tools()
             .filter(|(_, t)| working(t.id).is_none())
             .map(|(_, t)| t.id)
