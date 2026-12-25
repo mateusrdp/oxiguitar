@@ -21,7 +21,7 @@ required-features = ["desktop"]
 # the small one in src/backend.rs, on Slint's FemtoVG renderer (Rust over the
 # system's OpenGL ES).
 skia = ["slint/backend-android-activity-06"]
-femtovg = ["slint/renderer-femtovg", "dep:android-activity", "dep:glutin", "dep:raw-window-handle", "dep:i-slint-core", "dep:i-slint-renderer-femtovg", "dep:ndk"]
+femtovg = ["dep:android-activity", "dep:glutin", "dep:raw-window-handle", "dep:i-slint-core", "dep:i-slint-renderer-femtovg", "dep:ndk"]
 desktop = ["slint/backend-winit-x11", "slint/renderer-femtovg"]
 
 [dependencies]
@@ -43,9 +43,9 @@ android-activity = { version = "0.6.1", features = ["native-activity"], optional
 glutin = { version = "0.32", default-features = false, features = ["egl"], optional = true }
 raw-window-handle = { version = "0.6", optional = true }
 i-slint-core = { version = "=1.19.1", optional = true }
-# The two renderer calls slint::platform leaves out: starting without a window
-# and giving up the context when Android takes the window away.
-i-slint-renderer-femtovg = { version = "=1.19.1", optional = true }
+# Upstream (slint 1.19.1): slint::platform::femtovg_renderer is left out on
+# Android, so the renderer comes from its own crate, at the same version.
+i-slint-renderer-femtovg = { version = "=1.19.1", default-features = false, features = ["opengl"], optional = true }
 ndk = { version = "0.9", default-features = false, optional = true }
 
 [build-dependencies]

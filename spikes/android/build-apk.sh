@@ -22,7 +22,8 @@ case "$abi" in
 esac
 newest() { find "$1" -mindepth 1 -maxdepth 1 -name "$2" | sort -V | tail -n 1; }
 tools="$(newest "$ANDROID_HOME/build-tools" '*')"
-platform="$(newest "$ANDROID_HOME/platforms" 'android-*')"
+# The newest released one: runners also have betas and extension levels.
+platform="$(find "$ANDROID_HOME/platforms" -mindepth 1 -maxdepth 1 -name 'android-*' | grep -v -e beta -e ext | sort -V | tail -n 1)"
 clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 var="${target//-/_}"
 export "CARGO_TARGET_${var^^}_LINKER=$clang/${target}26-clang"
@@ -49,7 +50,7 @@ javac --release 11 -encoding UTF-8 -cp "$platform/android.jar" -d "$stage/classe
 "$tools/zipalign" -f -P 16 4 "$stage/app.apk" "$out"
 key="$PWD/target/debug.keystore"
 [[ -f "$key" ]] || keytool -genkeypair -keystore "$key" -storepass android -alias debug -keyalg RSA \
-    -keysize 2048 -validity 365 -dname "CN=OxiGuitar spike, debug only" 2>/dev/null
+    -keysize 2048 -validity 365 -dname "CN=OxiGuitar spike debug" 2>/dev/null
 "$tools/apksigner" sign --ks "$key" --ks-pass pass:android "$out"
 
 "$tools/zipalign" -c -P 16 4 "$out"

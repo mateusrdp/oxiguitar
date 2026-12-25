@@ -31,10 +31,13 @@ use i_slint_core::input::TouchPhase;
 use i_slint_core::lengths::{LogicalPoint, PhysicalEdges};
 use i_slint_core::platform::InternalEvent;
 use i_slint_core::window::{WindowAdapterInternal, WindowInner};
+use i_slint_renderer_femtovg::opengl::OpenGLInterface;
+use i_slint_renderer_femtovg::{
+    FemtoVGOpenGLRenderer, FemtoVGOpenGLRendererExt, FemtoVGRendererExt,
+};
 use raw_window_handle::{
     AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
 };
-use slint::platform::femtovg_renderer::{FemtoVGRenderer, OpenGLInterface};
 use slint::platform::{EventLoopProxy, Platform, Renderer, WindowAdapter, WindowEvent};
 use slint::{EventLoopError, PhysicalSize, PlatformError, Window};
 
@@ -44,7 +47,8 @@ type Failure = Box<dyn std::error::Error + Send + Sync>;
 pub fn init(app: AndroidApp) -> Result<(), slint::platform::SetPlatformError> {
     let window = Rc::new_cyclic(|this: &std::rc::Weak<AndroidWindow>| AndroidWindow {
         window: Window::new(this.clone()),
-        renderer: slint_renderer(),
+        // Without a window yet: Android gives one later.
+        renderer: FemtoVGOpenGLRenderer::new_suspended(),
         app: app.clone(),
         redraw: Cell::new(false),
         shown: Cell::new(false),
@@ -55,11 +59,6 @@ pub fn init(app: AndroidApp) -> Result<(), slint::platform::SetPlatformError> {
         window,
         jobs: Arc::default(),
     }))
-}
-
-/// The renderer, without a window yet: Android gives one later.
-fn slint_renderer() -> FemtoVGRenderer {
-    <FemtoVGRenderer as i_slint_renderer_femtovg::FemtoVGRendererExt>::new_suspended()
 }
 
 /// The window's OpenGL ES context and surface.
@@ -138,7 +137,7 @@ unsafe impl OpenGLInterface for Gl {
 
 struct AndroidWindow {
     window: Window,
-    renderer: FemtoVGRenderer,
+    renderer: FemtoVGOpenGLRenderer,
     app: AndroidApp,
     redraw: Cell<bool>,
     /// Whether Android has given a window to draw in.
@@ -216,7 +215,6 @@ impl AndroidWindow {
     }
 
     fn event(&self, event: &MainEvent<'_>) -> Result<(), PlatformError> {
-        use i_slint_renderer_femtovg::{FemtoVGOpenGLRendererExt, FemtoVGRendererExt};
         match event {
             MainEvent::InitWindow { .. } => {
                 if let Some(w) = self.app.native_window() {
