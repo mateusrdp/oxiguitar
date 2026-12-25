@@ -58,11 +58,11 @@ Writing a plugin? The [plugin guide](https://mateusrdp.github.io/oxiguitar/plugi
 - **A menu taller than the screen doesn't scroll.** Split long menus into submenus.
 - **Images at fractional positions blend at the edges**, which shows as lines between tiles. Round to physical pixels (`1phx`).
 - **No call changes a window's scale while it runs.** Interface zoom sends winit's `ScaleFactorChanged` and `Resized` instead (`window_events.rs`).
+- **A property that is only read makes a frame.** Slint draws again when a property that a binding read has changed, also when the binding's result is the same. Where a frame costs something (eInk), put the condition that rules it out first: `!still && touch.pressed` never reads `pressed` on such a screen.
+- **A window that is shown keeps itself alive.** In a test, `hide()` it at the end, or its animations go on in the next test on the same thread, where `has_active_animations` counts them.
 - **A window on Wayland is made late.** Wait for `winit_window()`, a future, not for a delay.
 - **The Track tab is about 230 px wide.** No fixed widths and no caption beside a combo box in a track section.
 - **Two fingers count as a tap.** When a second finger lands, Slint releases the first where it is, and after a pinch it presses and releases with the finger that is left: a `TouchArea` under them is clicked. A backend of ours sends `PointerExited` first (`oxiguitar-mobile`'s `touch.rs`).
-- **A property that is only read makes a frame.** Slint draws again when a property that a binding read has changed, also when the binding's result is the same. Where a frame costs something (eInk), put the condition that rules it out first: `!still && touch.pressed` never reads `pressed` on such a screen.
-- **A window that is shown keeps itself alive.** In a test, `hide()` it at the end, or its animations go on in the next test on the same thread, where `has_active_animations` counts them.
 - **Windows can be tested without a screen**: `i-slint-backend-testing`, at Slint's exact version, finds elements by their accessible label when the `.slint` files are compiled `with_debug_info`. Its event loop starts once per process, so tests share one thread for it.
 - **A plugin's callback never runs on the UI thread**, but its `.slint` file does: a heavy binding there slows the whole window.
 
