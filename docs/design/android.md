@@ -2,7 +2,7 @@
 
 A viewer, a basic player and a workable editor for phones and tablets. Android first, iPad later. Mobile is secondary to the desktop: **the core and the SDK don't change for it**. The first release is an APK on GitHub, installed by hand or with Obtainium.
 
-**Status (25 Dec 2026): the viewer and the basic player are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). The editor comes next, then the release. No real phone has run it yet.** "The app, as built" below says how it differs from the plan.
+**Status (25 Dec 2026): the viewer and the basic player are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). What the stage needs comes next, then the editor, then the release. No real phone has run it yet.** "The app, as built" below says how it differs from the plan.
 
 ## Decided by Mateus (25 Dec 2026)
 
@@ -13,6 +13,17 @@ A viewer, a basic player and a workable editor for phones and tablets. Android f
 5. **Its own repository, `oxiguitar-mobile`, for both Android and iOS**, which takes the core's crates by tag. What can't be reused as it is gets copied from the desktop app for now.
 6. **An editor too**: workable, not the desktop's whole set. This replaces the first brief's "no editing".
 7. **Free of Google**: no Google library or service in the app, no registration as a developer, no Play Store. The manual teaches how to install the APK.
+
+### What the app is for (Mateus, 26 Dec 2026)
+
+**The app is for reading on stage.** Almost everyone writes on the desktop and reads on the phone or tablet. Editing is for fine tuning and small last-minute changes. Playing is for quick checks and for scrolling by itself, with plain MIDI sound: phones aren't expected to have the power for more. So:
+
+8. **The screen can be kept on**, playing or not: songs last longer than the time a screen stays on by itself.
+9. **The page can scroll by itself**: like playing, but silent.
+10. **Play doubles as Pause**, as on the desktop. (Built.)
+11. **A mode for eInk tablets**, which many musicians prefer because the battery lasts a whole show. It redraws rarely, and has a colour and a monochrome choice.
+12. **Several tracks can be shown at once**, to improvise over what the others play.
+13. **Editing by touch** is approved as planned below, within these bounds.
 
 ### Plugins on mobile
 
@@ -196,14 +207,59 @@ The free General MIDI sets we know:
 
 **It is tied to a second choice.** Google now asks for apps to be registered by a verified developer, by ID and signing key; enforcement starts to go worldwide in January 2027. Its free account without an identity check (up to 50 devices) takes only IDs **never seen on Android before**. So decide between full registration (an identity check and 25 US dollars), the limited account and none **before the first public APK**. The full comparison comes with step 3; nothing has to be paid or registered now.
 
+## The plan for the stage
+
+Four features, each a pull request of its own, before the editor. None needs a new permission or a change in the core.
+
+**Where the buttons go.** The bar keeps seven icons: put away, open, tracks, screen, practice, scroll, play. "Screen" opens a second row, which can be put away as the practice row can: layout, dark page, keep the screen on, eInk.
+
+**Keeping the screen on.** A switch, on at first, for as long as a song is shown and the app is in front. The list of recent files lets the screen turn off. It replaces today's rule, where only playing keeps the screen on. Turned off, playing and scrolling still keep it on.
+
+**Scrolling by itself.**
+
+- A button of its own that doubles as its pause. Scrolling and playing never run together: starting one stops the other at the same place.
+- It runs the song's own timeline (tempo changes, repeats, loop and speed), which the core builds from the score alone. So no plugin, sound set or audio output is loaded, and it works on phones too old for the player.
+- It never asks for audio focus: a backing track or a metronome in another app goes on.
+- Its clock is the system's steady clock, read once for each frame drawn, and only while it runs. The count-in, when it is on, waits a bar in silence.
+- The cursor and the turning of the page are the player's. The next line of music has to be on the screen before it is needed. A tap moves the place, and a finger can look elsewhere until the next line, as while playing.
+- Leaving the app pauses it.
+
+**Several tracks.**
+
+- In the list of tracks, a tap on a name shows that track alone, and a tap on its mark adds it to the page or takes it away. One always stays.
+- They are engraved together, as on the desktop, in the score's order. The cursor and the loop cover all of them.
+- The choice is kept with the file, in the list of recent files. The place stays, as it is kept by bar.
+
+**eInk.** One button with three states: off, colour, monochrome.
+
+- Nothing moves by itself: no animation, no fling and no cursor gliding through the bar. A drag turns the page by a screenful, keeping one line of music from the last one. A pinch redraws once, when the fingers lift.
+- While playing or scrolling, the line of music being played is marked, and the screen changes only when the line does. Between two lines the app sleeps until the next one is due: one wake-up for each line, never a repeated one.
+- Monochrome draws everything in black on white, the marks and the app's bars too, and tells states apart by shape instead of colour. Grey is left only at the edges of letters and lines, where it keeps them sharp. Colour keeps the file's colours, with plain, strong ones for our own marks.
+- The dark page still works, for those who want it.
+- The user turns it on. The app doesn't guess the kind of screen from the maker's name, and uses no maker's library: how the panel refreshes stays in the tablet's own settings.
+
+**Tests.** Each has window tests and a features row. The emulators check that the screen stays on past its time-out while nothing plays, and lets go when the switch is off; that scrolling opens no audio output and takes no focus from another app; and that in eInk mode an idle page and a scroll within a line draw no frame. Contrast and ghosting can only be judged on a real eInk tablet.
+
+## Editing by touch
+
+Approved by Mateus on 26 Dec 2026, for small changes. It comes after the stage features.
+
+- **A pencil turns editing on**, so reading never changes a song. No editing while playing or scrolling.
+- **Notes.** A tap puts the caret on a string and a beat. A strip of frets at the bottom, which scrolls and can be put away, enters a note with one press and plays it. The caret stays after a note, so a chord is a few presses.
+- **Rhythm.** Icons for shorter, longer, dot, triplet, rest, tie, delete, undo and redo. Arrows move the caret, and add beats at the end.
+- **Selection.** The loop's two ends to drag, with cut, copy and paste.
+- **Effects.** A second row that can be put away: hammer-on and pull-off, slide, bend, palm mute. The rest stays on the desktop.
+- **Saving.** Work is kept privately as it goes, and saved to a file through Android's picker. What the format can't hold is said before. When the original's format can't hold the song, the app offers `.gp`, and says what would still be lost.
+
 ## What comes next
 
-**The app**, viewer first, then player, then editor, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
+**The app**, viewer first, then player, then the plan for the stage, then the editor, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
 
 - Opening from the document picker and from other apps, keeping access to the files for a short recent list.
 - Page and vertical layouts, pinch zoom, track choice, dark page.
 - Play, pause, seek, loop, speed, count-in, metronome, and the cursor on the audio clock.
-- Editing: entering and changing notes and durations, undo and redo, and saving, through the core's editing crate. What a file format can't hold is said before saving, since the document picker gives one file and no place for the `.oxg` beside it.
+- The stage: keeping the screen on, scrolling by itself, several tracks, eInk.
+- Editing by touch, through the core's editing crate. The document picker gives one file and no place for the `.oxg` beside it.
 - Rotation, the background, audio focus, headphones unplugged, and the system closing the app.
 - No INTERNET permission, no telemetry, no downloads, and no permission it doesn't need. No polling, no timers.
 
