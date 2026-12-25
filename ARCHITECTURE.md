@@ -85,7 +85,7 @@ Each of these is a decision, recorded in the roadmap, an ADR or a design documen
 - **MuseScore and ABC files** (dropped 9 Nov 2026): export them as MusicXML. **Old TuxGuitar files** (before 2.0): TuxGuitar 2 converts them.
 - **Forks of libraries.** Libraries are used exactly as published, with no `[patch]` and no vendored copies; gaps are handled in our code. Nothing goes on crates.io.
 - **Bundled sounds and models.** Each has its own author and licence; the program ships none and downloads none. A separate, optional installer fetches a recommended set.
-- **Homebrew, Flathub and paid code signing.** Packages come from our own signed apt, dnf and Flatpak repositories; Windows and macOS installers are unsigned.
+- **Flathub, Homebrew's own casks and paid code signing.** Packages come from our own signed apt, dnf and Flatpak repositories and our own Homebrew tap; Windows and macOS installers are unsigned.
 - **Polling, hacks and workarounds.** Code waits on events; when something needs a workaround, the fix goes where it belongs instead.
 
 ## Where you can help

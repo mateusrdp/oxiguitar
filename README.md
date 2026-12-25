@@ -141,7 +141,17 @@ To update, download the newer zip and setup programs and install them over the o
 
 ### macOS
 
-Open `OxiGuitar-VERSION-macos-universal.dmg` from the [latest release](https://github.com/mateusrdp/oxiguitar/releases/latest) and drag OxiGuitar to Applications, then run the `.pkg` installer from each plugin's latest release (no password needed): [Guitar Pro](https://github.com/mateusrdp/oxiguitar-guitarpro/releases/latest), [MIDI](https://github.com/mateusrdp/oxiguitar-midi/releases/latest) and [Core Audio](https://github.com/mateusrdp/oxiguitar-coreaudio/releases/latest), then [Audio export](https://github.com/mateusrdp/oxiguitar-export/releases/latest), [NAM](https://github.com/mateusrdp/oxiguitar-nam/releases/latest), [Equalizer](https://github.com/mateusrdp/oxiguitar-eq/releases/latest) and [Wah-wah](https://github.com/mateusrdp/oxiguitar-wah/releases/latest). To update, install the newer files over the old.
+**With [Homebrew](https://brew.sh)**, which installs the program with the Guitar Pro, MIDI and Core Audio plugins and keeps them up to date:
+
+```sh
+brew tap mateusrdp/oxiguitar https://github.com/mateusrdp/oxiguitar-homebrew
+brew trust mateusrdp/oxiguitar
+brew install --cask oxiguitar oxiguitar-export oxiguitar-nam oxiguitar-eq oxiguitar-wah
+```
+
+**Update** with `brew upgrade`. The [tap's page](https://github.com/mateusrdp/oxiguitar-homebrew) lists every plugin.
+
+**Without Homebrew**, and on Intel Macs, which Homebrew no longer supports: open `OxiGuitar-VERSION-macos-universal.dmg` from the [latest release](https://github.com/mateusrdp/oxiguitar/releases/latest) and drag OxiGuitar to Applications, then run the `.pkg` installer from each plugin's latest release (no password needed): [Guitar Pro](https://github.com/mateusrdp/oxiguitar-guitarpro/releases/latest), [MIDI](https://github.com/mateusrdp/oxiguitar-midi/releases/latest) and [Core Audio](https://github.com/mateusrdp/oxiguitar-coreaudio/releases/latest), then [Audio export](https://github.com/mateusrdp/oxiguitar-export/releases/latest), [NAM](https://github.com/mateusrdp/oxiguitar-nam/releases/latest), [Equalizer](https://github.com/mateusrdp/oxiguitar-eq/releases/latest) and [Wah-wah](https://github.com/mateusrdp/oxiguitar-wah/releases/latest). To update, install the newer files over the old.
 
 **The sound sets:** download `install.sh` from the [sound-set installer's latest release](https://github.com/mateusrdp/oxiguitar-bettersounds-soundfonts/releases/latest) and run `bash install.sh` in Terminal. It shows what it would download and asks first.
 
