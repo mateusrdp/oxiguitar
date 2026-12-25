@@ -7,12 +7,12 @@ OxiGuitar runs on Intel and Apple silicon. Install it with Homebrew, or open the
 With [Homebrew](https://brew.sh) installed, in Terminal:
 
 ```sh
-brew tap mateusrdp/oxiguitar https://github.com/mateusrdp/oxiguitar-homebrew
+brew tap mateusrdp/oxiguitar
 brew trust mateusrdp/oxiguitar
 brew install --cask oxiguitar
 ```
 
-This installs OxiGuitar with the Guitar Pro, MIDI and Core Audio plugins, enough to open a file and play it. Other plugins install by name, for example `brew install --cask oxiguitar-nam`; the [tap's page](https://github.com/mateusrdp/oxiguitar-homebrew) lists them all. `brew upgrade` updates everything.
+This installs OxiGuitar with the Guitar Pro, MIDI and Core Audio plugins, enough to open a file and play it. Other plugins install by name, for example `brew install --cask oxiguitar-nam`; the [tap's page](https://github.com/mateusrdp/homebrew-oxiguitar) lists them all. `brew upgrade` updates everything.
 
 The second line is needed because Homebrew loads nothing from a tap other than its own until you trust it.
 
