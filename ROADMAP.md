@@ -18,7 +18,7 @@ On 18 October 2026 Mateus moved the plugin system forward, from M5 to M2, so tha
 | M7 A generated guitar for NAM (plugin) | | Not started |
 | M8 Guitar Pro RSE compatibility (plugin) | | Not started |
 | M9 Realistic drums, hardware plugins, remaining Guitar Pro 8 features | | Not started |
-| M10 Android and iPad companion | | Not started |
+| M10 Android and iPad companion | | Spike done; decisions pending ([docs/design/android.md](docs/design/android.md)) |
 
 ## M0 — Foundations
 

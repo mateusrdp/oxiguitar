@@ -6,8 +6,6 @@
 name: Android spike
 
 on:
-  push:
-    branches: ["m10-android-spike"]
   pull_request:
     paths:
       - "spikes/android/**"

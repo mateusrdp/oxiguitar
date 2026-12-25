@@ -1,0 +1,144 @@
+# OxiGuitar for Android (M10)
+
+A viewer and player for phones and tablets: open a tab, read it, play it. No editing. Android first, iPad later, so nothing here may rule the iPad out. The first release goes out through Obtainium.
+
+**Status: the spike is done (25 Dec 2026). Five decisions wait for Mateus, below. Nothing of the app is built until he answers.**
+
+## The spike
+
+`spikes/android/` is the smallest APK that opens `fixtures/gp/oxiguitar-test-song.gp`, draws it with our renderer, scrolls and zooms by touch, and plays it through AAudio with a sound set the user picks. The workflow "Android spike" builds it and drives it on emulators.
+
+It uses the core's crates and plugin host **unchanged**: the released Guitar Pro 5, Guitar Pro 7-8, MIDI and NAM plugins, rebuilt for Android, load from their `.oxp` files as on the desktop. It is built twice, with Slint's own Android backend (Skia) and with a small backend of ours on Slint's FemtoVG renderer.
+
+### What ran where
+
+| | Emulator (x86_64) | Real device | Only built |
+| --- | --- | --- | --- |
+| Android 16 (API 36), both backends | yes | no | |
+| Android 16 with 16 KB pages, our backend | yes | no | |
+| Android 8 (API 26, the oldest we can support), both backends | yes | no | |
+| arm64 APKs, both backends | no | **not yet: Mateus's phone** | yes |
+| NAM with its fast engine on ARM (a two-condition change to the plugin) | no | **not yet** | yes |
+
+On every emulator these worked: a cold start, Android's document picker (a sound set through Downloads), scrolling, playing, rotation while playing, going to the background and back, and closing with Back then starting again. The pinch was tried, and worked, on Android 16 only. The app asks for no permission.
+
+### What was measured
+
+The emulators have four shared cores and **no graphics card**: a processor draws every pixel of a 1080 x 2400 screen while it also runs Android and our sound. Their times show that things work and how the two backends compare. They don't predict a phone.
+
+| | Skia (Slint's backend) | FemtoVG (our backend) |
+| --- | --- | --- |
+| APK, arm64, everything the spike carries | 21.9 MB | 17.6 MB |
+| of which the app's library | 18.0 MB | 13.7 MB |
+| Cold start to the first whole page, Android 8 | 0.9 to 1.2 s | 0.8 to 1.6 s |
+| Cold start to the first whole page, Android 16 | 2.2 to 3.8 s | 2.6 to 5.7 s |
+| Scrolling, median time between frames, Android 8 | 44 to 48 ms | 48 to 50 ms |
+| Scrolling, median time between frames, Android 16 | 48 to 49 ms | 92 to 121 ms |
+| Underruns in 20 s of playing | 0 to 11 | 0 to 6 |
+| Underruns in 20 s with NAM on the guitar | 24 to 65 | 8 to 41 |
+
+- **Our own drawing is fast enough everywhere**: a 512-pixel tile takes 1 to 4 ms (median), and at most two frames of a scroll showed a tile missing. What is slow above is putting the tiles on the screen without a graphics card, so scrolling has to be judged on a phone.
+- **The sound costs little**: rendering takes 1 to 6 % of the time the sound lasts. With so little load, the underruns look like the emulator itself stalling: single callbacks took several times the sound they made.
+- **AAudio** through cpal gives 48 kHz float, 13 to 27 ms a callback and 30 to 160 ms to the speaker, which the engine's clock takes off, so the cursor is where the sound is.
+- **NAM** (one guitar, a standard WaveNet model) adds 17 to 59 points of load, with nam-rs, the slow engine, which is what x86_64 gets. NeuralAmpModeler-rs 4.0, about ten times faster on the desktop, **builds for Android on ARM as released**: only the plugin's own conditions leave Android out. The arm64 APKs carry it, so a phone will say.
+
+### What we thought and what holds
+
+| Known on 25 Dec 2026 | Checked |
+| --- | --- |
+| Slint 1.19.1's Android backend always draws with Skia | True. But Slint takes another backend, and its FemtoVG renderer works on Android: the spike runs one. |
+| `skia-bindings` downloads prebuilt binaries unless told not to | True; the CI build used them. Building Skia from source was not tried. |
+| The backend compiles a Java file with javac and d8 | True. Our own backend doesn't, but the app needs a little Java of its own whatever we choose (below). |
+| rfd 0.18 has no Android backend | True. |
+| cpal 0.18.2 has an AAudio host; API 26 | True. |
+| Android has no system sound set | True: the MIDI plugin finds nothing until the user adds one. |
+| The host loads plugins only from `.oxp` files with libloading | True, and that works on Android today. |
+| The built-in plugins of plugins.md don't exist yet | True. |
+
+### What we learned
+
+- **Some Java is unavoidable.** The document picker answers to a method of the activity, and since Android 15 only Java hears how much of the window the system's bars cover. The spike's one class is about 100 lines. Audio focus and headphones being unplugged will add to it.
+- **An audio output can't be an ordinary plugin library.** cpal's AAudio host asks for Android's Java context, which only the library Android started has. In a plugin loaded from its file it panics ("android context was not initialized", seen on every emulator). Linked into the app it works.
+- **Closing with Back keeps the process.** Android then runs our entry point again in it, and a plugin refuses to start twice. The plugin host must live as long as the process, not the window.
+- **Android 17 (target API 37) refuses to load, through Java's `System.load`, a native library from a writable file.** Our host loads with `dlopen` from the app's own folder, which works at target 36. We haven't tried target 37, and the direction is clear.
+- Libraries stay uncompressed in the APK, aligned to 16 KB, and are used from there. No Gradle: `build-apk.sh` calls cargo, javac, d8, aapt2, zipalign and apksigner.
+- Engraving, not Android: in narrow systems a "P.M." can land on the top string's fret number (visible in the test song at phone width).
+
+## Decisions for Mateus
+
+### 1. Skia, or something else?
+
+| | Skia, as an exception | Our backend on FemtoVG |
+| --- | --- | --- |
+| Pure Rust | No: about 4.3 MB of C++, prebuilt by others | Yes, over the system's OpenGL ES |
+| Code of ours | None | About 400 lines, one `unsafe` block and one `unsafe impl` for EGL |
+| Upkeep | Slint's | Ours: it uses Slint's internal crates at an exact version, as the desktop app does, and is checked on each Slint upgrade |
+| Missing | Nothing | Text input, clipboard, mouse and long press; a viewer needs only the last, for menus, if at all |
+| F-Droid | Skia's prebuilt binaries are likely a blocker; fdroid.md will check | Nothing special |
+| iPad later | Slint's own backend, with Skia | Another renderer: OpenGL ES is deprecated there. Slint has a FemtoVG one over Metal (wgpu), not tried |
+
+**Recommendation: our backend, if it scrolls as smoothly as Skia on your phone.** On the emulators the two are level on Android 8, and Skia is about twice as fast on Android 16. If a real graphics chip shows the same gap, take Skia. Changing later is cheap: the rest of the app doesn't know which one draws.
+
+Either way, about 100 lines of Java are a second, small exception to pure Rust.
+
+### 2. Plugins: linked in, or libraries in the APK?
+
+| | Linked into the app | A library each, loaded by the host |
+| --- | --- | --- |
+| Size (GP 7-8, MIDI, AAudio; uncompressed) | 2.5 MB | 4.1 MB |
+| All five Guitar Pro readers instead of one | about 0.2 MB more | about 0.9 MB more for each |
+| Core | The host accepts a plugin's table directly, beside `.oxp` files | The host loads a library by name from the APK, beside `.oxp` files |
+| SDK | A started plugin is kept per plugin type; today it is one per library, so two linked plugins collide | A new, generic way to hand a plugin Android's Java context, for the audio output |
+| Plugin repositories | A new SDK tag each, no code | An Android build and release file each; the audio output also changes |
+| Interface | Unchanged (3.3) | A new minor version |
+| ADR 0012 | Kept: the core still names no plugin. The app's repository lists the ones it links, as the packages do | Kept, in the same way |
+| iPad | Works as it is | Apple takes only libraries wrapped as signed frameworks, one for each |
+| Plugins added by the user | No | Possible later on Android, never on iPad |
+
+**Recommendation: linked in**, as plugins.md already says for mobile. It is smaller, it is the only one where the audio output works without a new interface, and it is the same on the iPad. Cost: a change in the SDK and the host with its tests (an estimated 250 lines), then a core release and one release of each plugin the app uses, at most three at a time.
+
+### 3. Sound
+
+| | The user picks a set at first start | We bundle a small one |
+| --- | --- | --- |
+| First Play | Silent until they find a SoundFont, download it and pick it | Works |
+| APK | As it is | 5.4 to 40 MB more |
+| Standing decision | Kept | Changed, for Android only |
+
+The free General MIDI sets we know:
+
+| Set | Size | Licence | Note |
+| --- | --- | --- | --- |
+| TimGM6mb | 6.0 MB (5.4 compressed) | GPL, version 2 only | What the emulators played |
+| MuseScore General Lite | 40 MB | MIT, parts public domain or CC0 | SoundFont 3: decoded at first use, 6.6 s on two desktop cores, and kept decoded |
+| FluidR3 | 148 MB | MIT | Too large whole; a cut-down one would be work of ours |
+
+**Recommendation: bundle TimGM6mb, and let the user pick a better one.** On the desktop OxiGuitar plays out of the box because the system has a set, and Android has none. The doubt is the licence: "version 2 only" is not compatible with our GPL-3.0 code. The set would travel as a separate data file, not as part of the program, which is commonly treated as allowed, but that is a legal reading and yours to accept. If you would rather not, MuseScore General Lite is the clean one, for 40 MB.
+
+### 4. Which plugins come first?
+
+- **All five Guitar Pro readers**: linked, the other four cost about 0.2 MB together. The corpus gate needs GP5 and later.
+- **MIDI**, and an **AAudio output** (a new plugin of a few lines over `oxiguitar-audio-cpal`).
+- **NAM: not in the first version.** Whether a phone can afford it is still open until yours answers. Even if it can, NAM needs amp models from the user, a screen to pick them for each track (its own is Slint for a desktop window, and the interpreter that shows it adds about 6.7 MB), and the `.oxg` file beside the song, which Android's picker doesn't give along with the song. Its two-condition change for Android can go in any time.
+
+**Recommendation: those seven.** Cost: one new small repository, for AAudio.
+
+### 5. Where the app lives, and its ID
+
+| | A crate in the core | Its own repository |
+| --- | --- | --- |
+| Plugins linked in | The core would name plugins and depend on repositories that depend on it by tag | Depends on the core and the plugins by tag, as plugins do |
+| Shared code | Reads the app's modules directly | The window-free ones it needs (tiles, cursor, transport) move to a core crate it can use by tag |
+| CI | Every core pull request builds for Android too | Only its own |
+| Releases | With the desktop's: a release for every core version | Its own versions, from the same Release button |
+| Obtainium | Must pick the APK out of the desktop's files | A repository with only APKs |
+
+**Recommendation: its own repository, `oxiguitar-mobile`**, so the iPad app can join it. Cost: moving an estimated 2,000 lines of the desktop app into a shared core crate, and a second release when a change spans both.
+
+**Application ID: `io.github.mateusrdp.oxiguitar`.** It can never change: another ID is another app, without the user's files or updates. It ties the name to your GitHub account for good. If you ever want a domain of your own there, it has to be before the first release.
+
+**It is tied to a second choice.** Google now asks for apps to be registered by a verified developer, by ID and signing key; enforcement starts to go worldwide in January 2027. Its free account without an identity check (up to 50 devices) takes only IDs **never seen on Android before**. So decide between full registration (an identity check and 25 US dollars), the limited account and none **before the first public APK**. The full comparison comes with step 3; nothing has to be paid or registered now.
+
+## What a phone still has to answer
+
+Scrolling with each backend, start-up, underruns, and NAM's load. `spikes/README.md` says how to try the APKs and what to send back.
