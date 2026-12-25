@@ -5,7 +5,7 @@
 # `plugin-published` (the name every repository listens for) to
 # mateusrdp/oxiguitar-packages, which rebuilds the signed apt and dnf
 # repositories from the latest published releases, and to
-# mateusrdp/oxiguitar-homebrew, which opens a pull request that updates its
+# mateusrdp/homebrew-oxiguitar, which opens a pull request that updates its
 # casks.
 #
 # It needs the secret PACKAGES_TOKEN, a token that can dispatch to both
@@ -55,7 +55,7 @@ jobs:
           fi
           payload="$(jq -nc --arg tag "$TAG" --arg repo "$GITHUB_REPOSITORY" \
             '{event_type: "plugin-published", client_payload: {plugin: "oxiguitar", tag: $tag, repository: $repo}}')"
-          for target in mateusrdp/oxiguitar-packages mateusrdp/oxiguitar-homebrew; do
+          for target in mateusrdp/oxiguitar-packages mateusrdp/homebrew-oxiguitar; do
             GH_TOKEN="$PACKAGES_TOKEN" gh api "repos/$target/dispatches" --method POST --input - <<< "$payload"
             echo "Told $target."
           done
