@@ -2,7 +2,7 @@
 
 A viewer, a basic player and a workable editor for phones and tablets. Android first, iPad later. Mobile is secondary to the desktop: **the core and the SDK don't change for it**. The first release is an APK on GitHub, installed by hand or with Obtainium.
 
-**Status: the spike is done and the decisions are taken (25 Dec 2026), next. The app is not started.**
+**Status (25 Dec 2026): the viewer and the basic player are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). The editor comes next, then the release. No real phone has run it yet.** "The app, as built" below says how it differs from the plan.
 
 ## Decided by Mateus (25 Dec 2026)
 
@@ -39,6 +39,25 @@ From January 2027 Google starts to block, worldwide, apps from unregistered deve
 Systems without Google's services, such as LineageOS, aren't affected. The manual's install page has to say all this, step by step.
 
 Building still needs Google's Android SDK and NDK, as there is no other. Nothing of theirs ships but what Android itself is.
+
+## The app, as built
+
+**The window.** One bar of icons where the thumb is: at the bottom of an upright phone, on the right of a turned one. A second bar for practice and every list come and go, and the first bar can be put away too. No title (the page has one) and no captions.
+
+- One track at a time, with the desktop's default notation. Two layouts: Vertical, as wide as the screen, and Page.
+- **The place in the song is kept by bar**, not by height, so another zoom, layout or track, or a turned phone, comes back to the same line of music.
+- **Recent files**: the last eight, each with its track and place. The app keeps the picker's lasting right to read a file (an app that hands a file over gives none) and a private copy of each. A file is read again from its place, else opens from the copy. Coming back after Android ended the app opens the copy at once.
+- A start that ended while it was opening the last song isn't repeated: the next one shows the list.
+
+**The player.** Nothing of it is loaded before the first Play, so a phone too old for it can still read songs.
+
+- The core's `oxiguitar-play` is used as it is, with the MIDI plugin's `.oxp`. The transport and the sound's thread are smaller than the desktop's: a tap on the page moves, Play goes on from there, and there is no Stop beside Pause.
+- The output opens on Play and closes 2.5 s after the sound stops, counted in the output's own frames, so without a timer. When it goes away (headphones came or went) the engine carries on in the next one.
+- The loop is made of bars, with two ends to drag. It starts as the cursor's line of music.
+- The app asks for Android's audio focus, stops for a call or another player and before unplugged headphones hand over to the speaker, and never starts again by itself. It stops when it is left or the screen is turned off: playing on would need a foreground service and its permission. The screen stays on while a song plays. None of it needs a permission.
+- **Sound sets** are copied into the app's folder, as the plugin reads plain files. The app writes the plugin's own settings to pick them, for five kinds of instrument where the desktop's window has eight. An SFZ instrument is kept whole in memory: if loading one ends the app, the next start takes the picks back.
+
+**Tests.** The window runs without a screen on Slint's testing backend, where tests press its buttons, with an output that plays when a test says so. The emulators in CI do what only a phone has: pickers, two fingers, being ended, a call, unplugged headphones, the screen.
 
 ## The spike
 
