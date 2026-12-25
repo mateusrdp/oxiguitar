@@ -167,7 +167,7 @@ Found by the spike and the app ([design/android.md](design/android.md)).
 - **The app's data folder is behind a link** (`/data/user/0/…` is `/data/data/…`). Compare paths only after `canonicalize`.
 - **An app that hands a file over gives no lasting right to read it**; the document picker does. `takePersistableUriPermission` throws for the first.
 - **AAudio ends the stream when headphones come or go.** Open another. When they go, `ACTION_AUDIO_BECOMING_NOISY` comes first, in time to stop before the speaker plays.
-- **A slow emulator can hand over a whole pinch as one move**, which Slint takes for no pinch. Try twice.
+- **Android gives the moves since the last frame as one**, with the earlier ones as its history. Slint needs a second move to see a pinch, so on a slow phone a quick one is lost unless the history is passed on.
 - **`/proc/uptime` can't be read by apps**, and Android's log is where the standard error goes (tag `RustStdoutStderr`).
 
 ## Windows
