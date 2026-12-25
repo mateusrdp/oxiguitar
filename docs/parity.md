@@ -21,7 +21,7 @@ The parity check ROADMAP.md's "The way to v1.0" calls for before the beta ("Then
   - a speed trainer.
 - **Power Tab Editor** has nothing OxiGuitar lacks except its own formats (#223) and three small tools (replacement, naming the chord under the caret, autosave with recovery); see "Power Tab Editor".
 - **Formats**: Guitar Pro 8 and TuxGuitar also import PowerTab and TablEdit, and write ASCII tab; TuxGuitar writes LilyPond and Guitar Pro 3 and 4 files; alphaTab reads CapXML and alphaTex. MuseScore and ABC are out (9 Nov 2026), and the formats #223 adds (Capella, alphaTex) wait until after v1.0 (16 Nov 2026); Power Tab's `.ptb` is read by the Power Tab plugin (#384, 6 Dec 2026).
-- **Not before v1.0**: audio tracks and line-in (M9 in ROADMAP.md; #240), Guitar Pro's song store. **Out by decision**: the automation and stem tools of Guitar Pro's palette (19 Oct 2026).
+- **Not planned**: line-in (M9, dropped on 25 Dec 2026), Guitar Pro's song store. Audio tracks came with the clips plugin (#240). **Out by decision**: the automation and stem tools of Guitar Pro's palette (19 Oct 2026).
 
 "Gaps worth deciding before the beta", at the end, ranks the gaps for Mateus.
 
@@ -90,7 +90,7 @@ The parity check ROADMAP.md's "The way to v1.0" calls for before the beta ("Then
 | Customisable shortcuts | ? | Yes | n/a | No |
 | Song information | Yes | Yes | n/a | Yes |
 | Scales tool and scale diagrams | Yes | Yes (scale finder) | n/a | No |
-| Polyphonic tuner | Yes | Yes (plugin) | n/a | No (needs audio input: M9) |
+| Polyphonic tuner | Yes | Yes (plugin) | n/a | No (needs audio input; not planned) |
 | Plugins that add tools, tabs, drawings, sounds | No | Yes (Java) | n/a | Yes (interface 1.8, any language with a C ABI) |
 
 ## Playback and sound
@@ -112,9 +112,9 @@ The parity check ROADMAP.md's "The way to v1.0" calls for before the beta ("Then
 | Speed without changing pitch | Yes | Yes | Yes | Yes (25 % to 200 %) |
 | **Speed trainer** (speed raised a step each loop) | Yes | ? | No | **No** |
 | Play the chord diagrams | ? | No | No | Yes |
-| Audio track to play along | Yes | No | Yes (backing tracks, external media) | No (M9; #240) |
-| Line-in through amps and pedals | Yes | No | No | No (M9) |
-| MIDI output to external devices | Yes | Yes | No | No (M9) |
+| Audio track to play along | Yes | No | Yes (backing tracks, external media) | Yes: audio clips (Plugin, #240) |
+| Line-in through amps and pedals | Yes | No | No | No (not planned) |
+| MIDI output to external devices | Yes | Yes | No | No (not planned) |
 
 ## Files
 
@@ -197,9 +197,10 @@ Closes #274 (parity with alphaTab and Power Tab). Against Guitar Pro 8, TuxGuita
 
 **After v1.0, planned:**
 - The formats of #223 (still open): reading and writing Power Tab's `.ptb` and `.pt2`, Capella (CapXML) and alphaTex, then what it takes to read TablEdit and ASCII tab and write ASCII tab and LilyPond if asked.
-- M9: audio tracks and line-in (#240), the tuner, external MIDI devices, PNG and SVG export in the plugin way.
 
 **Not in v1.0, with no date** (decided 17 Nov 2026; any may come back as a plugin or a request): volume, pan and instrument automations (maybe a plugin) and instrument changes mid-song; image export from the window; the speed trainer; instrument views (fretboard, keyboard); the stylesheet (fonts, spacing, header and footer, page format); multi-bar rests; numbered notation, slash staves and tenuto; the scales tool; customisable shortcuts.
+
+**Dropped with M9** (Mateus, 25 Dec 2026): line-in, the tuner, external MIDI devices, and PNG and SVG export in the plugin way.
 
 **Not placed yet, small, for Mateus to place if he wants them:** autosave with recovery, the replacement tool, naming the chord under the caret, several files open in tabs, colours for single notation elements.
 
@@ -223,6 +224,6 @@ Ranked by how often a user switching from Guitar Pro 8 or TuxGuitar would miss e
 8. **Multi-bar rests**, for parts that rest for long. Out of v1.0 (17 Nov 2026): rarely needed, ties and the present rests do. Guitar Pro and alphaTab draw them. Size: engraving only.
 9. **Numbered notation**, slash staves, tenuto: rare among guitarists. Out of v1.0 (17 Nov 2026).
 10. **Formats**: PowerTab, TablEdit and ASCII tab reading (both editors), ASCII and LilyPond writing, Guitar Pro 3 and 4 writing. After v1.0 (#223), as Mateus said on 16 Nov 2026, and out of v1.0 (17 Nov 2026).
-11. **Scales tool, tuner, MIDI devices, customisable shortcuts.** The tuner and MIDI devices are M9 (they need audio and MIDI input). The others are small. Out of v1.0 (17 Nov 2026).
+11. **Scales tool, tuner, MIDI devices, customisable shortcuts.** The tuner and MIDI devices need audio and MIDI input; they were M9, dropped on 25 Dec 2026. The others are small. Out of v1.0 (17 Nov 2026).
 
-Not counted as gaps: audio tracks and line-in (M9, #240), Guitar Pro's song store, MuseScore and ABC (out), and the Flatpak repository, which is live since 16 Nov 2026 and fills as each plugin's release with a Flatpak extension is published (#163).
+Not counted as gaps: audio tracks (the clips plugin, #240), line-in (M9, dropped on 25 Dec 2026), Guitar Pro's song store, MuseScore and ABC (out), and the Flatpak repository, which is live since 16 Nov 2026 and fills as each plugin's release with a Flatpak extension is published (#163).
