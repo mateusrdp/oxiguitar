@@ -13,6 +13,9 @@ apk="$1" sounds="$2" out="$3"
 app=io.github.mateusrdp.oxiguitar.spike
 mkdir -p "$out"
 
+# Old systems' tools sometimes never answer.
+adb() { timeout 60 adb "$@"; }
+
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 logged() { adb logcat -d -s RustStdoutStderr:V | sed -n "s/.*SPIKE $1=//p" | tail -n 1; }
 tap() { adb shell input tap $(logged "button.$1"); }
@@ -35,42 +38,15 @@ for i in 1 2 3 4 5; do
     adb logcat -c
     total="$(start)"
     sleep 4
-    echo "start $i: $total ms, page $(logged first_page_ms) ms"
+    echo "start $i: $total ms, our code from $(logged entered_ms) ms, page $(logged first_page_ms) ms"
 done
 shot 1-first
 adb logcat -d -s RustStdoutStderr:V | sed -n 's/.*SPIKE \(found\|output_plugin\)=/\1: /p'
 adb logcat -d | grep -i -m5 'panicked\|FATAL\|not initialized' || true
 
-section "A sound set through the document picker"
-adb push "$sounds" /sdcard/Download/spike-sounds.sf2 > /dev/null
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/spike-sounds.sf2 > /dev/null || true
-tap open
-sleep 5
-shot 2-picker
-find_text() {
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-    adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "$1" |
-        sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' |
-        awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
-}
-at="$(find_text 'spike-sounds')"
-if [[ -z "$at" ]]; then
-    # Not among the recent files: through the picker's menu to Downloads.
-    adb shell input tap $(find_text 'Show roots')
-    sleep 2
-    adb shell input tap $(find_text 'text="Downloads"')
-    sleep 3
-    at="$(find_text 'spike-sounds')"
-fi
-[[ -z "$at" ]] || adb shell input tap $at
-sleep 4
-echo "picked: $(logged picked)"
-if [[ "$(logged picked)" != "Plays with"* ]]; then
-    echo "  (the picker didn't give it: putting it there by hand)"
-    adb shell input keyevent BACK
-    adb push "$sounds" /data/local/tmp/s.sf2 > /dev/null
-    adb shell "run-as $app sh -c 'mkdir -p files/soundfonts && cp /data/local/tmp/s.sf2 files/soundfonts/'"
-fi
+section "A sound set put there by hand"
+adb push "$sounds" /data/local/tmp/s.sf2 > /dev/null 2>&1
+adb shell "run-as $app sh -c 'mkdir -p files/soundfonts && cp /data/local/tmp/s.sf2 files/soundfonts/ && ls -l files/soundfonts'"
 
 section "Scrolling the song 50 times over"
 tap longer
@@ -87,7 +63,8 @@ echo "tiles: $(logged report.2)"
 tap report
 
 section "A pinch"
-device="$(adb shell getevent -pl 2> /dev/null | tr -d '\r' | awk '/add device/ { d = $4 } /ABS_MT_POSITION_X/ { print d; exit }')"
+# The emulator has a touch screen for each display it could have: the first's.
+device="$(adb shell getevent -pl 2> /dev/null | tr -d '\r' | awk '/add device/ { d = $4 } /name:.*multi_touch_1"/ { print d; exit }')"
 if adb root > /dev/null 2>&1 && sleep 3 && adb wait-for-device && [[ -n "$device" ]]; then
     python3 "$(dirname "$0")/pinch.py" "$device" "$out"
     sleep 2
@@ -132,13 +109,48 @@ sleep 3
 shot 7-back
 alive
 
+section "A sound set through the document picker"
+adb push "$sounds" /sdcard/Download/spike-sounds.sf2 > /dev/null 2>&1
+tap open
+sleep 6
+shot 8-picker
+# What the screen shows, as text; then where the first thing matching $1 is.
+look() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml > "$out/ui.xml"; }
+find_text() {
+    python3 - "$1" "$out/ui.xml" << 'PY'
+import re, sys
+for node in re.findall(r"<node [^>]*>", open(sys.argv[2], encoding="utf-8").read()):
+    if re.search(sys.argv[1], node):
+        a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+        print((a + c) // 2, (b + d) // 2)
+        break
+PY
+}
+press() {
+    local at
+    look
+    at="$(find_text "$1")"
+    echo "  $1 at ${at:-(not there)}"
+    # shellcheck disable=SC2086 # two numbers
+    [[ -n "$at" ]] && adb shell input tap $at && sleep 4
+}
+if ! press 'text="spike-sounds'; then
+    # Not among the recent files: through the picker's menu to Downloads.
+    press 'content-desc="Show roots"'
+    press 'text="Downloads"'
+    press 'text="spike-sounds'
+fi
+sleep 3
+echo "picked: $(logged picked)"
+shot 9-picked
+
 section "Closed with Back, then started again"
 adb shell input keyevent BACK
 sleep 2
 echo "after Back: $(alive); $(logged ended)"
 start
 sleep 4
-shot 8-again
+shot 10-again
 echo "started again: $(alive); $(logged ended)"
 
 adb logcat -d > "$out/logcat.txt"

@@ -6,16 +6,21 @@ import android.app.NativeActivity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Insets;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.view.WindowInsets;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * The activity, with the one thing native code can't do by itself: ask for a
- * document and be given it, which Android answers to a method of the activity.
+ * The activity, with the two things native code can't do by itself: ask for a
+ * document and be given it, and hear how much of the window the system's bars
+ * cover. Android tells both to methods of the activity.
  */
 public class MainActivity extends NativeActivity {
     private static final int OPEN = 1;
@@ -28,6 +33,30 @@ public class MainActivity extends NativeActivity {
 
     /** Hands over a copy of the file that was picked, or says why there is none. */
     private static native void picked(String path, String error);
+
+    /** How much the system's bars and the cut-outs cover, in pixels. */
+    private static native void covered(int left, int top, int right, int bottom);
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
+            tell(insets);
+            return view.onApplyWindowInsets(insets);
+        });
+    }
+
+    @SuppressWarnings("deprecation") // The only ones before Android 11.
+    private static void tell(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Insets i = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            covered(i.left, i.top, i.right, i.bottom);
+        } else {
+            covered(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+        }
+    }
 
     /** Shows Android's document picker. Called from the native thread. */
     public void pick() {

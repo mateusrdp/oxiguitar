@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use oxiguitar_display::Rect;
@@ -173,7 +173,16 @@ fn longer(score: &Score, times: usize) -> Score {
 
 /// The host over the plugins in the app's folder. It installs no crash
 /// handler: on Android the system reports crashes itself.
+///
+/// One for the whole process: a plugin starts once per process, and Android
+/// keeps the process when the user closes the app with Back, then runs this
+/// again in it.
 fn host(place: &Place) -> Plugins {
+    static PLUGINS: OnceLock<Plugins> = OnceLock::new();
+    PLUGINS.get_or_init(|| find_plugins(place)).clone()
+}
+
+fn find_plugins(place: &Place) -> Plugins {
     let folders = Folders {
         config: place.data.clone(),
         data: place.data.clone(),
@@ -212,7 +221,6 @@ pub fn run(place: Place) -> Result<(), Box<dyn std::error::Error>> {
     let read_ms = start.elapsed().as_secs_f32() * 1000.0;
 
     let ui = SpikeWindow::new()?;
-    probe_output(&plugins);
     let state = Rc::new(RefCell::new(State {
         plugins: plugins.clone(),
         data: place.data.clone(),
@@ -500,6 +508,9 @@ fn frame_drawn(state: &Shared, ui: &SpikeWindow) {
             let (x, y) = ((at.x + 30.0) * scale, (at.y + 15.0) * scale);
             say(&format!("button.{name}"), format_args!("{x:.0} {y:.0}"));
         }
+        // Now, so as not to count in the start.
+        let plugins = s.plugins.clone();
+        std::thread::spawn(move || probe_output(&plugins));
     }
 }
 

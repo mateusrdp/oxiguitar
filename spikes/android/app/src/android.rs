@@ -8,6 +8,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use jni::objects::{JClass, JObject, JString};
+use jni::sys::jint;
 use jni::{EnvUnowned, JavaVM, jni_sig, jni_str};
 
 #[cfg(feature = "femtovg")]
@@ -20,6 +21,7 @@ use crate::app::{Place, picked, run};
 /// Where Android starts the program, on a thread of its own.
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
+    crate::measure::say("entered_ms", crate::measure::since_start().unwrap_or(-1.0));
     #[cfg(feature = "skia")]
     let started = slint::android::init(app.clone()).map_err(|e| e.to_string());
     #[cfg(feature = "femtovg")]
@@ -92,6 +94,23 @@ fn pick(app: &AndroidApp) {
     if let Err(e) = shown {
         picked(Err(format!("the document picker didn't open: {e}")));
     }
+}
+
+/// `MainActivity.covered`: what the system's bars and the cut-outs cover, in
+/// pixels. Slint's own backend asks for it itself.
+#[unsafe(no_mangle)]
+extern "system" fn Java_io_github_mateusrdp_oxiguitar_spike_MainActivity_covered<'local>(
+    _: EnvUnowned<'local>,
+    _: JClass<'local>,
+    left: jint,
+    top: jint,
+    right: jint,
+    bottom: jint,
+) {
+    #[cfg(feature = "femtovg")]
+    crate::backend::covered([left, top, right, bottom]);
+    #[cfg(feature = "skia")]
+    let _ = (left, top, right, bottom);
 }
 
 /// `MainActivity.picked`: a copy of the file the user picked, or why not.

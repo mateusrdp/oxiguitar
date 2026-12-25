@@ -12,7 +12,7 @@ import sys
 import time
 
 SYN, ABS, KEY = 0, 3, 1
-SLOT, TRACKING, X, Y = 0x2F, 0x39, 0x35, 0x36
+SLOT, TRACKING, X, Y, PRESSURE = 0x2F, 0x39, 0x35, 0x36, 0x3A
 TOUCH = 0x14A
 FULL = 32767  # The emulator's touch screens go from 0 to this both ways.
 
@@ -27,7 +27,7 @@ def frame(apart, first=False):
         out.append((ABS, SLOT, slot))
         if first:
             out.append((ABS, TRACKING, slot + 1))
-        out += [(ABS, X, FULL // 2), (ABS, Y, int(FULL * y))]
+        out += [(ABS, X, FULL // 2), (ABS, Y, int(FULL * y)), (ABS, PRESSURE, 0x400)]
     if first:
         out.append((KEY, TOUCH, 1))
     return events(*out)
@@ -41,6 +41,6 @@ for i, step in enumerate(steps):
         f.write(step)
 subprocess.run(["adb", "shell", "mkdir -p /data/local/tmp/pinch"], check=True)
 for i in range(len(steps)):
-    subprocess.run(["adb", "push", f"{folder}/pinch-{i:02}.bin", "/data/local/tmp/pinch/"], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["adb", "push", f"{folder}/pinch-{i:02}.bin", "/data/local/tmp/pinch/"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
 subprocess.run(["adb", "shell", f"for f in /data/local/tmp/pinch/*.bin; do cat $f > {device}; sleep 0.03; done"], check=True)

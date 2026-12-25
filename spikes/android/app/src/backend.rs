@@ -13,10 +13,10 @@
 //! `eglSwapBuffers` waits for the screen, so nothing is timed here. Otherwise
 //! it sleeps until Android or another thread wakes it.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ffi::CStr;
 use std::num::NonZeroU32;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -43,9 +43,35 @@ use slint::{EventLoopError, PhysicalSize, PlatformError, Window};
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
+/// What the system's bars and the cut-outs cover: left, top, right, bottom.
+/// Upstream (android-activity 0.6): `content_rect` leaves them out since apps
+/// draw edge to edge (Android 15), so the activity says it.
+static COVERED: Mutex<[i32; 4]> = Mutex::new([0; 4]);
+
+/// The activity says what is covered, on its own thread.
+pub fn covered(edges: [i32; 4]) {
+    *COVERED.lock().unwrap_or_else(PoisonError::into_inner) = edges;
+    // Before the window's loop runs there is nobody to tell: it reads the
+    // edges when the window comes.
+    let _ = slint::invoke_from_event_loop(|| {
+        WINDOW.with_borrow(|w| {
+            if let Some(w) = w.upgrade() {
+                // The size is re-read with the insets; a refused event means
+                // the window is going away.
+                let _ = w.measure();
+            }
+        });
+    });
+}
+
+thread_local! {
+    /// The window, for what comes to its thread through the loop.
+    static WINDOW: RefCell<Weak<AndroidWindow>> = const { RefCell::new(Weak::new()) };
+}
+
 /// Makes this Slint's platform for the program.
 pub fn init(app: AndroidApp) -> Result<(), slint::platform::SetPlatformError> {
-    let window = Rc::new_cyclic(|this: &std::rc::Weak<AndroidWindow>| AndroidWindow {
+    let window = Rc::new_cyclic(|this: &Weak<AndroidWindow>| AndroidWindow {
         window: Window::new(this.clone()),
         // Without a window yet: Android gives one later.
         renderer: FemtoVGOpenGLRenderer::new_suspended(),
@@ -53,6 +79,7 @@ pub fn init(app: AndroidApp) -> Result<(), slint::platform::SetPlatformError> {
         redraw: Cell::new(false),
         shown: Cell::new(false),
     });
+    WINDOW.set(Rc::downgrade(&window));
     slint::platform::set_platform(Box::new(Android {
         waker: app.create_waker(),
         app,
@@ -180,19 +207,10 @@ impl WindowAdapterInternal for AndroidWindow {
 }
 
 impl AndroidWindow {
-    /// What the system bars and cut-outs take from each side.
+    /// What the system's bars and the cut-outs cover on each side.
     fn insets(&self) -> PhysicalEdges {
-        let (inside, size) = (self.app.content_rect(), self.size());
-        if inside.right <= inside.left || inside.bottom <= inside.top {
-            return PhysicalEdges::default();
-        }
-        let (width, height) = (size.width as i32, size.height as i32);
-        PhysicalEdges::new(
-            inside.top.max(0),
-            (height - inside.bottom).max(0),
-            inside.left.max(0),
-            (width - inside.right).max(0),
-        )
+        let [left, top, right, bottom] = *COVERED.lock().unwrap_or_else(PoisonError::into_inner);
+        PhysicalEdges::new(top, bottom, left, right)
     }
 
     /// The window's size, density or insets changed.
