@@ -12,7 +12,7 @@ OxiGuitar is a small core and a set of plugins (decided 18 Oct 2026; [ADR 0008](
         v      v       v        v           v                    tuxguitar
    render  oxiguitar-edit  oxiguitar-host --------------> exporters: png svg wav
    (screen, (commands,     (folders, settings,            tools (later)
-    PDF)     undo/redo)     manifests, loading,           instruments: midi nam rse drums
+    PDF)     undo/redo)     manifests, loading,           instruments: midi
      v         |            services)  ^                  services: audio and midi devices,
    display <- layout       oxiguitar-play                           wayland drops ...
    (display    |           (events, transport,            tabs
@@ -70,7 +70,7 @@ What the core can't do yet, as of v1.0. [docs/parity.md](docs/parity.md) compare
 - **Tested by hand on one system.** The maintainer tests by hand on x86_64 Debian sid only: Windows, macOS, other distributions and ARM64 are built and tested by CI, not by a person.
 - **No automations.** Volume, pan and instrument changes in the middle of a song aren't in the model.
 - **No instrument views** (fretboard, keyboard), **no speed trainer**, **no image export** from the window: placed after v1.0 by Mateus (17 Nov 2026).
-- **No audio tracks or line-in** (M9, #240), **no external MIDI devices** (M9).
+- **No line-in** and **no external MIDI devices**, and neither is planned (Mateus, 25 Dec 2026). Audio files play along through the clips plugin (#240).
 - **No editing while playing**, except a plugin's track section and the mixer (decided 25 Oct 2026): the player plays a snapshot of the score.
 - **Engraving is the core's own and still young.** Slash notation is partial (slash beats, no slash staff), there is no numbered notation (jianpu), stem directions follow the voice and can't be overridden (decided 19 Oct 2026), and layout styles (Guitar Pro's stylesheets, M5) aren't there.
 - **Known rough edges**, waiting for a fix: menus taller than an 800-pixel screen don't scroll; tracks hidden from the page still play; the player pads a short bar to its time signature.
