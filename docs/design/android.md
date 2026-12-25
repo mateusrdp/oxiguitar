@@ -78,6 +78,7 @@ Building still needs Google's Android SDK and NDK, as there is no other. Nothing
   - What is switched on is a filled button. Nothing lights up under a finger.
   - The wake-up for the next line is set anew each time, from the clock that is heard, so it doesn't drift. In a loop of one line there is none.
   - Black on white draws colours of the file's own in black and leaves out the tints behind bars. Colour keeps both.
+  - Android is told that the window is light, or its clock and its Back would be white on white.
   - Two sheets of the Page layout have an edge drawn around them, as the space between them has their colour.
 
 **Tests.** The window runs without a screen on Slint's testing backend, where tests press its buttons, with an output that plays when a test says so. The emulators in CI do what only a phone has: pickers, two fingers, being ended, a call, unplugged headphones, the screen's time-out, whether an output is open, and how busy the app is on an eInk screen that doesn't change.
