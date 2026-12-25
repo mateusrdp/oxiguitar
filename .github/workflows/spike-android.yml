@@ -59,7 +59,7 @@ jobs:
         # NeuralAmpModelerCore's example (MIT), at the commit the other spikes use.
         run: |
           mkdir -p "$RUNNER_TEMP/assets/nam"
-          curl -fsSL -o "$RUNNER_TEMP/assets/nam/wavenet_a1_standard.nam" \
+          curl -fsSL --retry 8 --retry-all-errors -o "$RUNNER_TEMP/assets/nam/wavenet_a1_standard.nam" \
             https://raw.githubusercontent.com/sdatkinson/NeuralAmpModelerCore/0b3d3c97b0859a3a8c92a8628c4dd89a25eb5842/example_models/wavenet_a1_standard.nam
       - name: Build
         env:
@@ -90,6 +90,9 @@ jobs:
     needs: build
     if: "!cancelled()"
     runs-on: ubuntu-24.04
+    env:
+      # avdmanager and the emulator don't agree on where devices are kept.
+      ANDROID_AVD_HOME: /home/runner/avd
     strategy:
       fail-fast: false
       matrix:
@@ -114,6 +117,7 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64"
           yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd -n spike -k "$image" -d pixel_6
       - name: Try it
         run: |
