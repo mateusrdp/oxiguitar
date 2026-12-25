@@ -24,6 +24,7 @@ A viewer, a basic player and a workable editor for phones and tablets. Android f
 11. **A mode for eInk tablets**, which many musicians prefer because the battery lasts a whole show. It redraws rarely, and has a colour and a monochrome choice.
 12. **Several tracks can be shown at once**, to improvise over what the others play.
 13. **Editing by touch** is approved as planned below, within these bounds.
+14. **Tablets of 10.1 and 13 inches are the main screens**, on Android and iOS: hardly anyone reads from a phone on stage. A larger screen has room for more buttons, and uses it.
 
 ### Plugins on mobile
 
@@ -53,7 +54,13 @@ Building still needs Google's Android SDK and NDK, as there is no other. Nothing
 
 ## The app, as built
 
-**The window.** One bar of icons where the thumb is: at the bottom of an upright phone, on the right of a turned one. A second bar, for the screen or for practice, and every list come and go, and the first bar can be put away too. One second bar at a time, as each takes a line of music from the page. No title (the page has one) and no captions.
+**Tablets.** What a window has room for decides, never the kind of device. A tablet is a screen whose shorter side is 600 or more logical pixels; 10.1 inches are 800 x 1280, and 13 inches 1024 x 1366.
+
+- The music is about as large as in print at 100 %, and the same upright and turned: 3 to 6 bars of eighths in a line. A phone's is half that, as it is held close.
+- Buttons are 60 pixels instead of 52, with larger icons. The bar is at the bottom also when turned. It holds as many as fit: all 16 from 960 pixels on (13 inches upright, both turned), and 13 upright on 10.1 inches, where only the four for the screen keep a second bar. Practice goes in first, as it is used while playing.
+- Lists are no wider than a phone, in the corner beside Play.
+
+**The window.** One bar of icons where the thumb is: at the bottom of an upright phone, on the right of a turned one. On a phone a second bar, for the screen or for practice, and every list come and go, and the first bar can be put away too. One second bar at a time, as each takes a line of music from the page. No title (the page has one) and no captions.
 
 - One track or several, with the desktop's default notation. Two layouts: Vertical, as wide as the screen, and Page.
 - **The place in the song is kept by bar**, not by height, so another zoom, layout or track, or a turned phone, comes back to the same line of music.
@@ -259,7 +266,7 @@ Four features, each a pull request of its own, before the editor. None needs a n
 
 Approved by Mateus on 26 Dec 2026, for small changes. It comes after the stage features.
 
-- **A pencil turns editing on**, so reading never changes a song. No editing while playing or scrolling.
+- **A pencil turns editing on**, so reading never changes a song. On a tablet the frets, the rhythm and the effects are all in sight at once, where a phone has a strip and a row to open. No editing while playing or scrolling.
 - **Notes.** A tap puts the caret on a string and a beat. A strip of frets at the bottom, which scrolls and can be put away, enters a note with one press and plays it. The caret stays after a note, so a chord is a few presses.
 - **Rhythm.** Icons for shorter, longer, dot, triplet, rest, tie, delete, undo and redo. Arrows move the caret, and add beats at the end.
 - **Selection.** The loop's two ends to drag, with cut, copy and paste.
