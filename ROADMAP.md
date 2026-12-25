@@ -15,9 +15,6 @@ On 18 October 2026 Mateus moved the plugin system forward, from M5 to M2, so tha
 | M4 Player (with the NAM plugin) | **v1.0** | **Done**, with the work listed in "The way to v1.0" below; every plugin released at 1.0.0 with it |
 | M5 Guitar Pro 8 notation and editing parity | | Not started |
 | M6 Format plugins: MusicXML, MIDI files, TuxGuitar | **v1.0** (moved, #223) | **Done.** MusicXML built and released (8–9 Nov 2026: oxiguitar-musicxml 0.1.0, reading and writing .musicxml and .mxl; plugin interface 1.7 for recognising XML files, v0.18); MIDI files built (9 Nov 2026: oxiguitar-midi-file, reading .mid, .kar and .rmi and writing .mid); MuseScore and ABC dropped (9 Nov 2026); TuxGuitar built (9 Nov 2026: oxiguitar-tuxguitar, reading and writing TuxGuitar 2's .tg) |
-| M7 A generated guitar for NAM (plugin) | | Not started |
-| M8 Guitar Pro RSE compatibility (plugin) | | Not started |
-| M9 Realistic drums, hardware plugins, remaining Guitar Pro 8 features | | Not started |
 | M10 Android and iPad companion | | Spike done, decisions taken ([docs/design/android.md](docs/design/android.md)) |
 
 ## M0 — Foundations
@@ -237,12 +234,11 @@ Done when: playback matches the written effects by ear; playback starts in under
 
 ## Later milestones
 
+M7 (a generated guitar for NAM), M8 (Guitar Pro RSE soundbanks) and M9 (realistic drums, hardware plugins and the remaining Guitar Pro 8 features) are dropped (Mateus, 25 Dec 2026): SFZ and NAM already do a better job. The other milestones keep their numbers.
+
 - **M5** — the full Guitar Pro 8 notation set (TAB-2), its editing tools, stylesheets and design mode, per-note playback settings.
 - **M6** — format plugins, each reading and writing, one plugin per format, in Mateus's order of importance (4 Nov 2026; now before v1.0, #223): MusicXML (.musicxml, .xml, .mxl), MIDI files and TuxGuitar (MuseScore and ABC dropped, Mateus, 9 Nov 2026), with tab derivation for staves without tablature (TAB-3, TAB-4). Their sample files are counted apart from the Guitar Pro corpus (decided 16 Oct 2026).
-- **M7** — a generated guitar signal for the NAM plugin (which ships in v1.0 on a DI sound set, Mateus, 25 Oct 2026): a pure-Rust plucked-string model (string, fret, pick position, pickup) that renders palm mute, harmonics, slides, bends and vibrato better than samples can, a few basic effects, per-track tone presets.
-- **M8** — research spike and go/no-go on reading users' own Guitar Pro RSE soundbanks, as an instrument plugin.
-- **M9** — a realistic drums instrument plugin (with a research spike on Singular Sound BeatBuddy content, used only from the user's own copy), audio tracks, advanced practice tools, line-in, PNG/SVG export, external MIDI devices.
-- **M10** — a viewer, basic player and workable editor for Android first and iPad later, in a repository of its own (`oxiguitar-mobile`), on the core as it is and with the same plugins. What was decided on 25 Dec 2026: [docs/design/android.md](docs/design/android.md).
+- **M10** — a viewer, basic player and workable editor for Android first and iOS later, both in one repository of their own (`oxiguitar-mobile`), on the core as it is and with the same plugins. What was decided on 25 Dec 2026: [docs/design/android.md](docs/design/android.md).
 
 Unscheduled, late nice-to-have: screen-reader support (UI-11). Keyboard access is required from M1.
 

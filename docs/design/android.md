@@ -10,7 +10,7 @@ A viewer, a basic player and a workable editor for phones and tablets. Android f
 2. **The core and the SDK must not change to enable mobile.** That rules out linking the plugins in, which was the recommendation below. The app uses the core's plugin host as it is: plugins are the same `.oxp` files, built for Android and carried in the APK, as in the spike.
 3. **The app bundles a small, complete sound set**, on Android only: TimGM6mb, 6 MB, with all 128 General MIDI instruments and 8 drum kits. It is GPL version 2 only, so it travels as a data file of its own with its licence.
 4. **First version:** the five Guitar Pro plugins, MIDI files, the MIDI sound plugin with SoundFont and SFZ, and AAudio. NAM and the other sound plugins wait until the first version shows what performs well and is comfortable on a phone.
-5. **Its own repository, `oxiguitar-mobile`**, which takes the core's crates by tag. What can't be reused as it is gets copied from the desktop app for now.
+5. **Its own repository, `oxiguitar-mobile`, for both Android and iOS**, which takes the core's crates by tag. What can't be reused as it is gets copied from the desktop app for now.
 6. **An editor too**: workable, not the desktop's whole set. This replaces the first brief's "no editing".
 7. **Free of Google**: no Google library or service in the app, no registration as a developer, no Play Store. The manual teaches how to install the APK.
 
