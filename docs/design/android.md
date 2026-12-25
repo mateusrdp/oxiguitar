@@ -1,8 +1,44 @@
 # OxiGuitar for Android (M10)
 
-A viewer and player for phones and tablets: open a tab, read it, play it. No editing. Android first, iPad later, so nothing here may rule the iPad out. The first release goes out through Obtainium.
+A viewer, a basic player and a workable editor for phones and tablets. Android first, iPad later. Mobile is secondary to the desktop: **the core and the SDK don't change for it**. The first release is an APK on GitHub, installed by hand or with Obtainium.
 
-**Status: the spike is done (25 Dec 2026). Five decisions wait for Mateus, below. Nothing of the app is built until he answers.**
+**Status: the spike is done and the decisions are taken (25 Dec 2026), next. The app is not started.**
+
+## Decided by Mateus (25 Dec 2026)
+
+1. **The window is drawn by our own backend on Slint's FemtoVG renderer**, not Skia. (A phone hasn't confirmed its scrolling yet.)
+2. **The core and the SDK must not change to enable mobile.** That rules out linking the plugins in, which was the recommendation below. The app uses the core's plugin host as it is: plugins are the same `.oxp` files, built for Android and carried in the APK, as in the spike.
+3. **The app bundles a small, complete sound set**, on Android only: TimGM6mb, 6 MB, with all 128 General MIDI instruments and 8 drum kits. It is GPL version 2 only, so it travels as a data file of its own with its licence.
+4. **First version:** the five Guitar Pro plugins, MIDI files, the MIDI sound plugin with SoundFont and SFZ, and AAudio. NAM and the other sound plugins wait until the first version shows what performs well and is comfortable on a phone.
+5. **Its own repository, `oxiguitar-mobile`**, which takes the core's crates by tag. What can't be reused as it is gets copied from the desktop app for now.
+6. **An editor too**: workable, not the desktop's whole set. This replaces the first brief's "no editing".
+7. **Free of Google**: no Google library or service in the app, no registration as a developer, no Play Store. The manual teaches how to install the APK.
+
+### Plugins on mobile
+
+Mobile supports plugins, through the same host and the same files as the desktop. The limits:
+
+| | Android | iPad |
+| --- | --- | --- |
+| Formats, sound, effects | Work as they are, once built for Android. The spike ran Guitar Pro, MIDI and NAM. | Not with today's host: it unpacks a plugin into the app's data folder, and iPadOS runs only code signed inside the app. It would need a change in the core. |
+| Audio outputs | Not as a plugin: cpal needs the Java context, which only the app's own library has. The app opens AAudio itself. | Not looked at |
+| Plugins' windows and track settings | Not shown in the first version. They are drawn for a desktop window, and Slint's interpreter adds about 6.7 MB. | The same |
+| Plugins the user adds | Not in the first version. The host could load them, but nobody publishes Android builds. | Never |
+
+The app's build makes the Android plugins from each plugin repository's release tag, so those repositories don't change either.
+
+**Kept in mind:** Android 17 tightens what an app may load from its own folder, for apps that target it. The app targets Android 16, and only the Play Store forces a newer target. Target 37 is to be tried before it is ever raised.
+
+### Installing without Google
+
+From January 2027 Google starts to block, worldwide, apps from unregistered developers on certified phones (Android 8 and later, with Google's services). Doing nothing with Google means that on those phones the user either:
+
+- turns on "Allow apps from unverified developers" in the developer options, once, with a restart and a 24-hour wait, and keeps it on, or updates fail too; or
+- installs from a computer with `adb`, which needs none of that.
+
+Systems without Google's services, such as LineageOS, aren't affected. The manual's install page has to say all this, step by step.
+
+Building still needs Google's Android SDK and NDK, as there is no other. Nothing of theirs ships but what Android itself is.
 
 ## The spike
 
@@ -64,7 +100,9 @@ The emulators have four shared cores and **no graphics card**: a processor draws
 - Libraries stay uncompressed in the APK, aligned to 16 KB, and are used from there. No Gradle: `build-apk.sh` calls cargo, javac, d8, aapt2, zipalign and apksigner.
 - Engraving, not Android: in narrow systems a "P.M." can land on the top string's fret number (visible in the test song at phone width).
 
-## Decisions for Mateus
+## The options, as they were put to Mateus
+
+Kept for the reasons behind them. What he chose is at the top.
 
 ### 1. Skia, or something else?
 
@@ -139,17 +177,18 @@ The free General MIDI sets we know:
 
 **It is tied to a second choice.** Google now asks for apps to be registered by a verified developer, by ID and signing key; enforcement starts to go worldwide in January 2027. Its free account without an identity check (up to 50 devices) takes only IDs **never seen on Android before**. So decide between full registration (an identity check and 25 US dollars), the limited account and none **before the first public APK**. The full comparison comes with step 3; nothing has to be paid or registered now.
 
-## After the answers (Mateus, 25 Dec 2026)
+## What comes next
 
-**The app**, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
+**The app**, viewer first, then player, then editor, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
 
 - Opening from the document picker and from other apps, keeping access to the files for a short recent list.
 - Page and vertical layouts, pinch zoom, track choice, dark page.
 - Play, pause, seek, loop, speed, count-in, metronome, and the cursor on the audio clock.
+- Editing: entering and changing notes and durations, undo and redo, and saving, through the core's editing crate. What a file format can't hold is said before saving, since the document picker gives one file and no place for the `.oxg` beside it.
 - Rotation, the background, audio focus, headphones unplugged, and the system closing the app.
 - No INTERNET permission, no telemetry, no downloads, and no permission it doesn't need. No polling, no timers.
 
-**The release through Obtainium:** a signed arm64-v8a APK, named by its architecture, on the stable release the Release button makes; a versionCode that always rises, tested; the real key made and kept by Mateus only, a debug key for pull requests; CI checks of the signature, permissions, version, 16 KB alignment, install and update; a manual page with the add-app link, the certificate's fingerprint and how to add a sound set; what each choice about Google's developer verification means for users.
+**The release, by hand or through Obtainium:** a signed arm64-v8a APK, named by its architecture, on the stable release the Release button makes; a versionCode that always rises, tested; the real key made and kept by Mateus only, a debug key for pull requests; CI checks of the signature, permissions, version, 16 KB alignment, install and update; a manual page with the add-app link, the certificate's fingerprint and how to add a sound set; how to install without registering with Google.
 
 **F-Droid** is only assessed, in `docs/design/fdroid.md`.
 
@@ -157,4 +196,4 @@ The free General MIDI sets we know:
 
 ## What a phone still has to answer
 
-Scrolling with each backend, start-up, underruns, and NAM's load. `spikes/README.md` says how to try the APKs and what to send back.
+Scrolling, start-up and underruns. NAM's load can wait. `spikes/README.md` says how to try the APKs and what to send back.

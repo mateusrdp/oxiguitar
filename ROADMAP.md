@@ -18,7 +18,7 @@ On 18 October 2026 Mateus moved the plugin system forward, from M5 to M2, so tha
 | M7 A generated guitar for NAM (plugin) | | Not started |
 | M8 Guitar Pro RSE compatibility (plugin) | | Not started |
 | M9 Realistic drums, hardware plugins, remaining Guitar Pro 8 features | | Not started |
-| M10 Android and iPad companion | | Spike done; decisions pending ([docs/design/android.md](docs/design/android.md)) |
+| M10 Android and iPad companion | | Spike done, decisions taken ([docs/design/android.md](docs/design/android.md)) |
 
 ## M0 — Foundations
 
@@ -242,7 +242,7 @@ Done when: playback matches the written effects by ear; playback starts in under
 - **M7** — a generated guitar signal for the NAM plugin (which ships in v1.0 on a DI sound set, Mateus, 25 Oct 2026): a pure-Rust plucked-string model (string, fret, pick position, pickup) that renders palm mute, harmonics, slides, bends and vibrato better than samples can, a few basic effects, per-track tone presets.
 - **M8** — research spike and go/no-go on reading users' own Guitar Pro RSE soundbanks, as an instrument plugin.
 - **M9** — a realistic drums instrument plugin (with a research spike on Singular Sound BeatBuddy content, used only from the user's own copy), audio tracks, advanced practice tools, line-in, PNG/SVG export, external MIDI devices.
-- **M10** — a simpler viewer and player for Android and iPad, on the same core, with its plugins built in.
+- **M10** — a viewer, basic player and workable editor for Android first and iPad later, in a repository of its own (`oxiguitar-mobile`), on the core as it is and with the same plugins. What was decided on 25 Dec 2026: [docs/design/android.md](docs/design/android.md).
 
 Unscheduled, late nice-to-have: screen-reader support (UI-11). Keyboard access is required from M1.
 
