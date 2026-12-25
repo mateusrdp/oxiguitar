@@ -60,7 +60,7 @@ Writing a plugin? The [plugin guide](https://mateusrdp.github.io/oxiguitar/plugi
 - **No call changes a window's scale while it runs.** Interface zoom sends winit's `ScaleFactorChanged` and `Resized` instead (`window_events.rs`).
 - **A window on Wayland is made late.** Wait for `winit_window()`, a future, not for a delay.
 - **The Track tab is about 230 px wide.** No fixed widths and no caption beside a combo box in a track section.
-- **Two fingers count as a tap.** When a second finger lands, Slint releases the first where it is, and after a pinch it presses and releases with the finger that is left: a `TouchArea` under them is clicked. A backend of ours sends `PointerExited` first (`oxiguitar-mobile`'s `backend.rs`).
+- **Two fingers count as a tap.** When a second finger lands, Slint releases the first where it is, and after a pinch it presses and releases with the finger that is left: a `TouchArea` under them is clicked. A backend of ours sends `PointerExited` first (`oxiguitar-mobile`'s `touch.rs`).
 - **Windows can be tested without a screen**: `i-slint-backend-testing`, at Slint's exact version, finds elements by their accessible label when the `.slint` files are compiled `with_debug_info`. Its event loop starts once per process, so tests share one thread for it.
 - **A plugin's callback never runs on the UI thread**, but its `.slint` file does: a heavy binding there slows the whole window.
 
@@ -168,6 +168,7 @@ Found by the spike and the app ([design/android.md](design/android.md)).
 - **An app that hands a file over gives no lasting right to read it**; the document picker does. `takePersistableUriPermission` throws for the first.
 - **AAudio ends the stream when headphones come or go.** Open another. When they go, `ACTION_AUDIO_BECOMING_NOISY` comes first, in time to stop before the speaker plays.
 - **Android gives the moves since the last frame as one**, with the earlier ones as its history. Slint needs a second move to see a pinch, so on a slow phone a quick one is lost unless the history is passed on.
+- **A stalled emulator loses touches written to its screen's device** and only tells where the fingers end. Try again, and test the gesture itself in a window without a screen.
 - **`/proc/uptime` can't be read by apps**, and Android's log is where the standard error goes (tag `RustStdoutStderr`).
 
 ## Windows
