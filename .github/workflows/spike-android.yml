@@ -110,7 +110,7 @@ jobs:
       - name: A sound set, KVM and the emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends timgm6mb-soundfont
+          sudo apt-get install -y --no-install-recommends timgm6mb-soundfont imagemagick
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -126,6 +126,11 @@ jobs:
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -n 40 emulator.log; exit 1; }
           sleep 10
           spikes/android/try-on-emulator.sh oxiguitar-spike-${{ matrix.renderer }}-x86_64.apk /usr/share/sounds/sf2/TimGM6mb.sf2 out
+      - name: The screenshots in one small picture, as text (for who reads only logs)
+        if: always()
+        run: |
+          montage out/*.png -resize 300x600 -geometry +4+4 -tile 5x -background gray -quality 55 out/sheet.jpg
+          echo "SHEET-BEGIN"; base64 -w 1000 out/sheet.jpg; echo "SHEET-END"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

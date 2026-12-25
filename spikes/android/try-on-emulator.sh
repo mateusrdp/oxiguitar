@@ -7,15 +7,14 @@
 # Screenshots and the log go in OUT-DIR.
 #
 # Usage: try-on-emulator.sh APK SOUNDFONT OUT-DIR
-set -euo pipefail
+# No `-e`: a step that fails says so, and the rest is still worth measuring.
+set -uo pipefail
 apk="$1" sounds="$2" out="$3"
 app=io.github.mateusrdp.oxiguitar.spike
 mkdir -p "$out"
 
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 logged() { adb logcat -d -s RustStdoutStderr:V | sed -n "s/.*SPIKE $1=//p" | tail -n 1; }
-# Waits for a new line of the log to name $1 (the log itself wakes it).
-await() { timeout "$2" adb logcat -s RustStdoutStderr:V -T 1 | grep -m1 "SPIKE $1=" > /dev/null || echo "  (no $1 in $2 s)"; }
 tap() { adb shell input tap $(logged "button.$1"); }
 section() { echo; echo "== $1"; }
 start() { adb shell am start -W -n "$app/.MainActivity" | tr -d '\r' | sed -n 's/^TotalTime: //p'; }
@@ -23,10 +22,10 @@ alive() { adb shell pidof "$app" > /dev/null && echo "still running" || echo "NO
 
 section "Device"
 adb shell getprop ro.build.version.sdk
-echo "page size $(adb shell getconf PAGE_SIZE), $(adb shell nproc) cores, $(adb shell wm size), $(adb shell wm density)"
+echo "page size $(adb shell getconf PAGE_SIZE 2> /dev/null || echo unknown), $(adb shell wm size), $(adb shell wm density)"
 
 section "Install"
-adb install -r "$apk"
+adb install -r "$apk" || exit 1
 adb shell dumpsys package "$app" | grep -A3 -i 'requested permissions' || echo "asks for no permission"
 adb logcat -G 16M
 

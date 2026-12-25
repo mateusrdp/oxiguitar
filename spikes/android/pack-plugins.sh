@@ -33,8 +33,8 @@ pack() {
 
 for name in "$@"; do
     if [[ "$name-$target" == nam-aarch64-linux-android ]]; then
-        source=target/oxiguitar-nam
-        rm -rf "$source"
+        # Outside this folder: it is no member of this workspace.
+        source="$(mktemp -d)/oxiguitar-nam"
         git clone -q --depth 1 --branch v1.0.0 https://github.com/mateusrdp/oxiguitar-nam "$source" 2> /dev/null
         git -C "$source" apply "$PWD/nam-android.patch"
         cargo rustc --release --locked --target "$target" --manifest-path "$source/Cargo.toml" \
