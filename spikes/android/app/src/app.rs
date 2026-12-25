@@ -4,7 +4,7 @@
 //! player's buttons and the report.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -16,7 +16,7 @@ use oxiguitar_display::Rect;
 use oxiguitar_host::{Core, Folders, Level, Plugins, SharedSettings};
 use oxiguitar_layout::Hits;
 use oxiguitar_model::Score;
-use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 use crate::canvas::{Sheets, TILE};
 use crate::measure::{Frames, say, since_start, spread};
@@ -63,7 +63,9 @@ struct State {
     zoom: f32,
     /// Pixels per point the tiles are drawn at.
     scale: f32,
-    tiles: BTreeMap<(u32, u32), Image>,
+    /// The tiles there are, in the order of `shown`, which the window draws.
+    tiles: Vec<(u32, u32)>,
+    shown: Rc<VecModel<Tile>>,
     asked: BTreeSet<(u32, u32)>,
     /// How far down the page the view was when a new engraving was asked
     /// for, as a part of its height.
@@ -230,7 +232,8 @@ pub fn run(place: Place) -> Result<(), Box<dyn std::error::Error>> {
         made: 0,
         zoom: 1.0,
         scale: 1.0,
-        tiles: BTreeMap::new(),
+        tiles: Vec::new(),
+        shown: Rc::default(),
         asked: BTreeSet::new(),
         keep: 0.0,
         width: 0.0,
@@ -245,6 +248,7 @@ pub fn run(place: Place) -> Result<(), Box<dyn std::error::Error>> {
         page: worker::start(|t| on_window(move |s, ui| page_told(s, ui, t))),
         sound: sound::start(plugins, |t| on_window(move |s, ui| sound_told(s, ui, t))),
     }));
+    ui.set_tiles(state.borrow().shown.clone().into());
     HERE.set(Some((state.clone(), ui.as_weak())));
 
     ui.on_view_changed(with(&state, &ui, |s, ui| {
@@ -401,15 +405,19 @@ fn ask_tiles(state: &Shared, ui: &SpikeWindow) {
     let mut s = state.borrow_mut();
     let (near, far) = Sheets::around(in_sight(&s, ui));
     let scale = s.scale;
-    let before = s.tiles.len();
-    s.tiles
-        .retain(|&(c, r), _| Sheets::tile_rect(c, r, scale).intersects(&far));
-    let dropped = s.tiles.len() != before;
+    // From the end, so that what is left keeps its place.
+    for i in (0..s.tiles.len()).rev() {
+        let (c, r) = s.tiles[i];
+        if !Sheets::tile_rect(c, r, scale).intersects(&far) {
+            s.tiles.remove(i);
+            s.shown.remove(i);
+        }
+    }
     let missing: Vec<(u32, u32)> = s
         .sheets
         .tiles_for(near, scale)
         .into_iter()
-        .filter(|t| !s.tiles.contains_key(t))
+        .filter(|t| !s.tiles.contains(t))
         .collect();
     let wanted: BTreeSet<_> = missing.iter().copied().collect();
     if !missing.is_empty() && wanted != s.asked {
@@ -420,24 +428,19 @@ fn ask_tiles(state: &Shared, ui: &SpikeWindow) {
             tiles: missing,
         });
     }
-    if dropped {
-        show_tiles(&s, ui);
-    }
 }
 
-fn show_tiles(s: &State, ui: &SpikeWindow) {
+/// Shows one more tile. The rest keep their place in the list, and so their
+/// pictures in the graphics memory.
+fn show_tile(s: &mut State, ui: &SpikeWindow, at: (u32, u32), image: Image) {
     let size = TILE as f32 / ui.window().scale_factor();
-    let tiles: Vec<Tile> = s
-        .tiles
-        .iter()
-        .map(|(&(c, r), image)| Tile {
-            x: c as f32 * size,
-            y: r as f32 * size,
-            size,
-            image: image.clone(),
-        })
-        .collect();
-    ui.set_tiles(ModelRc::new(VecModel::from(tiles)));
+    s.tiles.push(at);
+    s.shown.push(Tile {
+        x: at.0 as f32 * size,
+        y: at.1 as f32 * size,
+        size,
+        image,
+    });
 }
 
 fn page_told(state: &Shared, ui: &SpikeWindow, told: worker::Tell) {
@@ -457,11 +460,11 @@ fn page_told(state: &Shared, ui: &SpikeWindow, told: worker::Tell) {
                 s.hits = hits;
                 s.engrave_ms = ms;
                 s.tiles.clear();
+                s.shown.set_vec(Vec::new());
                 s.asked.clear();
                 ui.set_live(1.0);
                 ui.set_canvas_width(w * px);
                 ui.set_canvas_height(h * px);
-                show_tiles(&s, ui);
             }
             let keep = state.borrow().keep;
             ui.set_view_x(0.0);
@@ -480,10 +483,9 @@ fn page_told(state: &Shared, ui: &SpikeWindow, told: worker::Tell) {
                 return;
             }
             let pixels = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&pixels, TILE, TILE);
-            s.tiles.insert(at, Image::from_rgba8_premultiplied(pixels));
+            show_tile(&mut s, ui, at, Image::from_rgba8_premultiplied(pixels));
             s.asked.remove(&at);
             s.tile_ms.push(ms);
-            show_tiles(&s, ui);
         }
     }
 }
@@ -497,7 +499,7 @@ fn frame_drawn(state: &Shared, ui: &SpikeWindow) {
         && s.sheets
             .tiles_for(in_sight(&s, ui), s.scale)
             .iter()
-            .all(|t| s.tiles.contains_key(t));
+            .all(|t| s.tiles.contains(t));
     s.frames.drawn(finished);
     if finished && s.first_page_ms.is_none() {
         s.first_page_ms = since_start();

@@ -6,11 +6,12 @@
 # pinch, rotation, going to the background, and closing and starting again.
 # Screenshots and the log go in OUT-DIR.
 #
-# Usage: try-on-emulator.sh APK SOUNDFONT OUT-DIR
+# Usage: try-on-emulator.sh APK skia|femtovg SOUNDFONT OUT-DIR
 # No `-e`: a step that fails says so, and the rest is still worth measuring.
 set -uo pipefail
-apk="$1" sounds="$2" out="$3"
-app=io.github.mateusrdp.oxiguitar.spike
+apk="$1" sounds="$3" out="$4"
+class=io.github.mateusrdp.oxiguitar.spike.MainActivity
+app="io.github.mateusrdp.oxiguitar.spike.$2"
 mkdir -p "$out"
 
 # Old systems' tools sometimes never answer.
@@ -20,7 +21,7 @@ shot() { adb exec-out screencap -p > "$out/$1.png"; }
 logged() { adb logcat -d -s RustStdoutStderr:V | sed -n "s/.*SPIKE $1=//p" | tail -n 1; }
 tap() { adb shell input tap $(logged "button.$1"); }
 section() { echo; echo "== $1"; }
-start() { adb shell am start -W -n "$app/.MainActivity" | tr -d '\r' | sed -n 's/^TotalTime: //p'; }
+start() { adb shell am start -W -n "$app/$class" | tr -d '\r' | sed -n 's/^TotalTime: //p'; }
 alive() { adb shell pidof "$app" > /dev/null && echo "still running" || echo "NOT RUNNING"; }
 
 section "Device"

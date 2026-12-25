@@ -126,7 +126,7 @@ jobs:
           emulator -avd spike -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 4 -memory 4096 > emulator.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -n 40 emulator.log; exit 1; }
           sleep 10
-          spikes/android/try-on-emulator.sh oxiguitar-spike-${{ matrix.renderer }}-x86_64.apk /usr/share/sounds/sf2/TimGM6mb.sf2 out
+          spikes/android/try-on-emulator.sh oxiguitar-spike-${{ matrix.renderer }}-x86_64.apk ${{ matrix.renderer }} /usr/share/sounds/sf2/TimGM6mb.sf2 out
       - name: The screenshots in one small picture, as text (for who reads only logs)
         if: always()
         run: |

@@ -45,7 +45,10 @@ javac --release 11 -encoding UTF-8 -cp "$platform/android.jar" -d "$stage/classe
 "$tools/d8" --release --min-api 26 --lib "$platform/android.jar" --output "$stage" \
     $(find "$stage/classes" -name '*.class')
 
-"$tools/aapt2" link -o "$stage/app.apk" -I "$platform/android.jar" --manifest AndroidManifest.xml -A "$stage/assets"
+# Each renderer's app has a name of its own, so both can be on one phone.
+sed "s/OxiGuitar spike/OxiGuitar $renderer/" AndroidManifest.xml > "$stage/AndroidManifest.xml"
+"$tools/aapt2" link -o "$stage/app.apk" -I "$platform/android.jar" --manifest "$stage/AndroidManifest.xml" \
+    --rename-manifest-package "io.github.mateusrdp.oxiguitar.spike.$renderer" -A "$stage/assets"
 (cd "$stage" && zip -q app.apk classes.dex && zip -q -0 -r app.apk lib)
 "$tools/zipalign" -f -P 16 4 "$stage/app.apk" "$out"
 key="$PWD/target/debug.keystore"
