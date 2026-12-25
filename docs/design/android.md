@@ -95,7 +95,7 @@ Either way, about 100 lines of Java are a second, small exception to pure Rust.
 | iPad | Works as it is | Apple takes only libraries wrapped as signed frameworks, one for each |
 | Plugins added by the user | No | Possible later on Android, never on iPad |
 
-**Recommendation: linked in**, as plugins.md already says for mobile. It is smaller, it is the only one where the audio output works without a new interface, and it is the same on the iPad. Cost: a change in the SDK and the host with its tests (an estimated 250 lines), then a core release and one release of each plugin the app uses, at most three at a time.
+**Recommendation: linked in**, as plugins.md already says for mobile. It is smaller, it is the only one where the audio output works without a new interface version (decided on 20 Dec 2026: the interface doesn't change now), and it is the same on the iPad. Cost: a change in the SDK and the host with its tests (an estimated 250 lines), then a core release and one release of each plugin the app uses, at most three at a time.
 
 ### 3. Sound
 
@@ -138,6 +138,22 @@ The free General MIDI sets we know:
 **Application ID: `io.github.mateusrdp.oxiguitar`.** It can never change: another ID is another app, without the user's files or updates. It ties the name to your GitHub account for good. If you ever want a domain of your own there, it has to be before the first release.
 
 **It is tied to a second choice.** Google now asks for apps to be registered by a verified developer, by ID and signing key; enforcement starts to go worldwide in January 2027. Its free account without an identity check (up to 50 devices) takes only IDs **never seen on Android before**. So decide between full registration (an identity check and 25 US dollars), the limited account and none **before the first public APK**. The full comparison comes with step 3; nothing has to be paid or registered now.
+
+## After the answers (Mateus, 25 Dec 2026)
+
+**The app**, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
+
+- Opening from the document picker and from other apps, keeping access to the files for a short recent list.
+- Page and vertical layouts, pinch zoom, track choice, dark page.
+- Play, pause, seek, loop, speed, count-in, metronome, and the cursor on the audio clock.
+- Rotation, the background, audio focus, headphones unplugged, and the system closing the app.
+- No INTERNET permission, no telemetry, no downloads, and no permission it doesn't need. No polling, no timers.
+
+**The release through Obtainium:** a signed arm64-v8a APK, named by its architecture, on the stable release the Release button makes; a versionCode that always rises, tested; the real key made and kept by Mateus only, a debug key for pull requests; CI checks of the signature, permissions, version, 16 KB alignment, install and update; a manual page with the add-app link, the certificate's fingerprint and how to add a sound set; what each choice about Google's developer verification means for users.
+
+**F-Droid** is only assessed, in `docs/design/fdroid.md`.
+
+**Done when** the corpus files from Guitar Pro 5 on open on one device and the ones Mateus picks play correctly, and Obtainium installs the app and updates it to the next release. The corpus never goes into the repository, CI or an APK.
 
 ## What a phone still has to answer
 
