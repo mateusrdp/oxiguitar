@@ -24,22 +24,22 @@ On every emulator these worked: a cold start, Android's document picker (a sound
 
 ### What was measured
 
-The emulators have four shared cores and **no graphics card**: a processor draws every pixel of a 1080 x 2400 screen while it also runs Android and our sound. Their times show that things work and how the two backends compare. They don't predict a phone.
+The emulators have four shared cores and **no graphics card**: a processor draws every pixel of a 1080 x 2400 screen while it also runs Android and our sound. Their times show that things work and how the two backends compare. They don't predict a phone. The ranges are over three runs.
 
 | | Skia (Slint's backend) | FemtoVG (our backend) |
 | --- | --- | --- |
 | APK, arm64, everything the spike carries | 21.9 MB | 17.6 MB |
 | of which the app's library | 18.0 MB | 13.7 MB |
-| Cold start to the first whole page, Android 8 | 0.9 to 1.2 s | 0.8 to 1.6 s |
-| Cold start to the first whole page, Android 16 | 2.2 to 3.8 s | 2.6 to 5.7 s |
-| Scrolling, median time between frames, Android 8 | 44 to 48 ms | 48 to 50 ms |
-| Scrolling, median time between frames, Android 16 | 48 to 49 ms | 92 to 121 ms |
+| Cold start to the first whole page, Android 8 | 0.6 to 1.2 s | 0.8 to 1.6 s |
+| Cold start to the first whole page, Android 16 | 2.1 to 3.8 s | 2.6 to 5.7 s |
+| Scrolling, median time between frames, Android 8 | 34 to 48 ms | 48 to 50 ms |
+| Scrolling, median time between frames, Android 16 | 48 to 52 ms | 92 to 121 ms |
 | Underruns in 20 s of playing | 0 to 11 | 0 to 6 |
-| Underruns in 20 s with NAM on the guitar | 24 to 65 | 8 to 41 |
+| Underruns in 20 s with NAM on the guitar | 3 to 65 | 1 to 41 |
 
 - **Our own drawing is fast enough everywhere**: a 512-pixel tile takes 1 to 4 ms (median), and at most two frames of a scroll showed a tile missing. What is slow above is putting the tiles on the screen without a graphics card, so scrolling has to be judged on a phone.
-- **The sound costs little**: rendering takes 1 to 6 % of the time the sound lasts. With so little load, the underruns look like the emulator itself stalling: single callbacks took several times the sound they made.
-- **AAudio** through cpal gives 48 kHz float, 13 to 27 ms a callback and 30 to 160 ms to the speaker, which the engine's clock takes off, so the cursor is where the sound is.
+- **The sound costs little**: rendering takes at most 6 % of the time the sound lasts. With so little load, the underruns look like the emulator itself stalling: single callbacks took several times the sound they made.
+- **AAudio** through cpal gives 48 kHz float, 13 to 27 ms a callback and 25 to 160 ms to the speaker, which the engine's clock takes off, so the cursor is where the sound is.
 - **NAM** (one guitar, a standard WaveNet model) adds 17 to 59 points of load, with nam-rs, the slow engine, which is what x86_64 gets. NeuralAmpModeler-rs 4.0, about ten times faster on the desktop, **builds for Android on ARM as released**: only the plugin's own conditions leave Android out. The arm64 APKs carry it, so a phone will say.
 
 ### What we thought and what holds
@@ -77,7 +77,7 @@ The emulators have four shared cores and **no graphics card**: a processor draws
 | F-Droid | Skia's prebuilt binaries are likely a blocker; fdroid.md will check | Nothing special |
 | iPad later | Slint's own backend, with Skia | Another renderer: OpenGL ES is deprecated there. Slint has a FemtoVG one over Metal (wgpu), not tried |
 
-**Recommendation: our backend, if it scrolls as smoothly as Skia on your phone.** On the emulators the two are level on Android 8, and Skia is about twice as fast on Android 16. If a real graphics chip shows the same gap, take Skia. Changing later is cheap: the rest of the app doesn't know which one draws.
+**Recommendation: our backend, if it scrolls as smoothly as Skia on your phone.** On the emulators Skia is a little faster on Android 8 and about twice as fast on Android 16. If a real graphics chip shows the same gap, take Skia. Changing later is cheap: the rest of the app doesn't know which one draws.
 
 Either way, about 100 lines of Java are a second, small exception to pure Rust.
 
