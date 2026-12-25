@@ -151,6 +151,17 @@ Writing a plugin? The [plugin guide](https://mateusrdp.github.io/oxiguitar/plugi
 - **`gh-releases-zsync` with `latest` skips pre-releases**; `latest-all` includes them. Ours follows stable releases.
 - **It carries both display builds**; its `AppRun` chooses. That choice belongs to the launcher, not the app.
 
+## Android
+
+Found by the spike ([design/android.md](design/android.md)); the app doesn't exist yet.
+
+- **cpal's AAudio host panics in a library Android didn't start** ("android context was not initialized"): it reads the Java context from a static that only the app's own library has filled. Link the output into the app.
+- **Closing with Back keeps the process**, and `android_main` runs again in it. What may start once per process (the plugin host) must be kept in a static.
+- **The system's bars are drawn over the window** since Android 15, and android-activity's `content_rect` doesn't leave them out. Ask Java's `WindowInsets`.
+- **Slint hides `slint::platform::femtovg_renderer` on Android.** The renderer's own crate, `i-slint-renderer-femtovg`, works there.
+- **Native methods are only found in libraries Java loaded.** `NativeActivity` loads the app's library by itself, so its subclass also needs `System.loadLibrary`.
+- **`/proc/uptime` can't be read by apps**, and Android's log is where the standard error goes (tag `RustStdoutStderr`).
+
 ## Windows
 
 - **A loaded library can't be replaced or deleted, but it can be renamed.** Updating a plugin in use renames the old file aside. Tests must not rebuild a plugin file they have loaded.

@@ -1,0 +1,25 @@
+# The Android spike (M10): a workspace of its own, like the other spikes.
+[workspace]
+resolver = "3"
+members = ["app", "linked", "plugins/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v1.0.0" }
+oxiguitar-gp-plugin = { git = "https://github.com/mateusrdp/oxiguitar-guitarpro", tag = "v1.0.0" }
+oxiguitar-gp5-plugin = { git = "https://github.com/mateusrdp/oxiguitar-guitarpro", tag = "v1.0.0" }
+oxiguitar-midi-plugin = { git = "https://github.com/mateusrdp/oxiguitar-midi", tag = "v1.0.0" }
+oxiguitar-nam-plugin = { git = "https://github.com/mateusrdp/oxiguitar-nam", tag = "v1.0.0" }
+oxiguitar-audio-cpal = { git = "https://github.com/mateusrdp/oxiguitar-audio-cpal", tag = "v1.0.0" }
+cpal = { version = "0.18.2", default-features = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

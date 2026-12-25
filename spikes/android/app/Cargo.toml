@@ -1,0 +1,52 @@
+[package]
+name = "spike-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "oxiguitar_spike"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+# The same window on a Linux desktop, to try changes without a phone.
+name = "spike-desktop"
+path = "src/desktop.rs"
+required-features = ["desktop"]
+
+[features]
+# How Android's window is drawn: Slint's own backend, which brings Skia, or
+# the small one in src/backend.rs, on Slint's FemtoVG renderer (Rust over the
+# system's OpenGL ES).
+skia = ["slint/backend-android-activity-06"]
+femtovg = ["dep:android-activity", "dep:glutin", "dep:raw-window-handle", "dep:i-slint-core", "dep:i-slint-renderer-femtovg", "dep:ndk"]
+desktop = ["slint/backend-winit-x11", "slint/renderer-femtovg"]
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2"] }
+oxiguitar-model = { path = "../../../crates/oxiguitar-model", features = ["wire"] }
+oxiguitar-display = { path = "../../../crates/oxiguitar-display" }
+oxiguitar-layout = { path = "../../../crates/oxiguitar-layout" }
+oxiguitar-render = { path = "../../../crates/oxiguitar-render" }
+oxiguitar-edit = { path = "../../../crates/oxiguitar-edit" }
+oxiguitar-play = { path = "../../../crates/oxiguitar-play", features = ["host"] }
+oxiguitar-host = { path = "../../../crates/oxiguitar-host" }
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }
+cpal = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# The version Slint and cpal use, so the Java VM is shared.
+jni = "0.22"
+android-activity = { version = "0.6.1", features = ["native-activity"], optional = true }
+glutin = { version = "0.32", default-features = false, features = ["egl"], optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+i-slint-core = { version = "=1.19.1", optional = true }
+# Upstream (slint 1.19.1): slint::platform::femtovg_renderer is left out on
+# Android, so the renderer comes from its own crate, at the same version.
+i-slint-renderer-femtovg = { version = "=1.19.1", default-features = false, features = ["opengl"], optional = true }
+ndk = { version = "0.9", default-features = false, optional = true }
+
+[build-dependencies]
+slint-build = "=1.19.1"

@@ -1,0 +1,20 @@
+[package]
+name = "spike-linked"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+oxiguitar-plugin.workspace = true
+oxiguitar-gp-plugin.workspace = true
+oxiguitar-midi-plugin.workspace = true
+oxiguitar-nam-plugin = { workspace = true, optional = true }
+spike-plugin-aaudio = { path = "../plugins/aaudio", default-features = false }
+
+[features]
+nam = ["dep:oxiguitar-nam-plugin"]
