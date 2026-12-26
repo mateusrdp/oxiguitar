@@ -361,6 +361,6 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
-            exit 1
-          fi
+          # Nothing else passes: a job that GitHub never gave a runner says
+          # 'abandoned', and must not count as tested.
+          jq -e 'all(.[]; . == "success")' <<< "$RESULTS"

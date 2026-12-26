@@ -642,10 +642,10 @@ jobs:
           RESULTS: \${{ toJSON(needs.*.result) }}
         run: |
           echo "\$RESULTS"
-          # 'skipped' is fine: the Rust jobs wait for a Cargo.toml.
-          if echo "\$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
-            exit 1
-          fi
+          # Only these two pass: a job that GitHub never gave a runner says
+          # 'abandoned', and must not count as tested. 'skipped' is fine: the
+          # Rust jobs wait for a Cargo.toml.
+          jq -e 'all(.[]; . == "success" or . == "skipped")' <<< "\$RESULTS"
 EOF
 
 starting_files=()

@@ -12,6 +12,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Fixed
 
+- **`ci-success` no longer passes when a job never ran**: GitHub calls a job that got no runner `abandoned`, and the check looked only for `failure` and `cancelled`. `scripts/new-repo.sh` writes the same check into new repositories.
 - The plugin guide no longer says that instruments, tools and score edits are still to come, or gives old interface versions as examples.
 
 ## [1.0.0] - 2026-12-24
