@@ -175,6 +175,9 @@ Found by the spike and the app ([design/android.md](design/android.md)).
 - **The picker for a new file wants the type that belongs to the name's extension** (`MimeTypeMap`), and `application/octet-stream` only where Android knows none. With any other it takes `song.mid` for a name without an extension: beside a file of that name it makes `song.mid (1)`.
 - **Android can end the app while a picker is in front.** What was picked then comes to `onActivityResult` of the next process, which knows nothing: keep what it needs in a file.
 - **Writing over a picked file may leave the end of the old one**: `"w"` doesn't cut it on every provider. Open it with `"wt"`, or `"rwt"` where that is refused.
+- **Emulators run ARM apps from Android 11 on**: the x86_64 `google_apis` images list `arm64-v8a` and translate it, the 16 KB one of Android 16 too. So CI can try the very APK that is released. The images before translate nothing.
+- **Signing an APK again puts the new key in place of the old one**, so it can be built with a debug key and signed elsewhere, where the real key is.
+- **A path of the build ends up in the Rust library**, so two folders give two APKs. The plugins, the Java code and the resources come out the same with the same tools.
 - **`/proc/uptime` can't be read by apps**, and Android's log is where the standard error goes (tag `RustStdoutStderr`).
 
 ## Windows
