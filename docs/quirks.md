@@ -178,6 +178,8 @@ Found by the spike and the app ([design/android.md](design/android.md)).
 - **Emulators run ARM apps from Android 11 on**: the x86_64 `google_apis` images list `arm64-v8a` and translate it, the 16 KB one of Android 16 too. So CI can try the very APK that is released. The images before translate nothing.
 - **Signing an APK again puts the new key in place of the old one**, so it can be built with a debug key and signed elsewhere, where the real key is.
 - **A path of the build ends up in the Rust library**, so two folders give two APKs. The plugins, the Java code and the resources come out the same with the same tools.
+- **The window's size can come late**: `ANativeWindow_getWidth` may still give the old size when Android says that the window was resized, and no event follows. Compare it again after each frame. Seen on Android 8, in one turn of ten.
+- **`wm size` and a turn at the same moment** can leave Android 8 with a crop of the part both shapes have. Wait between the two.
 - **`/proc/uptime` can't be read by apps**, and Android's log is where the standard error goes (tag `RustStdoutStderr`).
 
 ## Windows
