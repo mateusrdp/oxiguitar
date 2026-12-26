@@ -2,7 +2,7 @@
 
 A viewer, a basic player and a workable editor for phones and tablets. Android first, iPad later. Mobile is secondary to the desktop: **the core and the SDK don't change for it**. The first release is an APK on GitHub, installed by hand or with Obtainium.
 
-**Status (25 Dec 2026): the viewer and the basic player are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). What the stage needs comes next, then the editor, then the release. No real phone has run it yet.** "The app, as built" below says how it differs from the plan.
+**Status (26 Dec 2026): the viewer, the basic player and what the stage needs are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). The editor comes next, then the release. No real phone or eInk tablet has run it yet.** "The app, as built" below says how it differs from the plan.
 
 ## Decided by Mateus (25 Dec 2026)
 
@@ -24,6 +24,7 @@ A viewer, a basic player and a workable editor for phones and tablets. Android f
 11. **A mode for eInk tablets**, which many musicians prefer because the battery lasts a whole show. It redraws rarely, and has a colour and a monochrome choice.
 12. **Several tracks can be shown at once**, to improvise over what the others play.
 13. **Editing by touch** is approved as planned below, within these bounds.
+14. **Tablets of 10.1 and 13 inches are the main screens**, on Android and iOS: hardly anyone reads from a phone on stage. A larger screen has room for more buttons, and uses it.
 
 ### Plugins on mobile
 
@@ -53,22 +54,41 @@ Building still needs Google's Android SDK and NDK, as there is no other. Nothing
 
 ## The app, as built
 
-**The window.** One bar of icons where the thumb is: at the bottom of an upright phone, on the right of a turned one. A second bar for practice and every list come and go, and the first bar can be put away too. No title (the page has one) and no captions.
+**Tablets.** What a window has room for decides, never the kind of device. A tablet is a screen whose shorter side is 600 or more logical pixels; 10.1 inches are 800 x 1280, and 13 inches 1024 x 1366.
 
-- One track at a time, with the desktop's default notation. Two layouts: Vertical, as wide as the screen, and Page.
+- The music is about as large as in print at 100 %, and the same upright and turned: 3 to 6 bars of eighths in a line. A phone's is half that, as it is held close.
+- Buttons are 60 pixels instead of 52, with larger icons. The bar is at the bottom also when turned. It holds as many as fit: all 16 from 960 pixels on (13 inches upright, both turned), and 13 upright on 10.1 inches, where only the four for the screen keep a second bar. Practice goes in first, as it is used while playing.
+- Lists are no wider than a phone, in the corner beside Play.
+
+**The window.** One bar of icons where the thumb is: at the bottom of an upright phone, on the right of a turned one. On a phone a second bar, for the screen or for practice, and every list come and go, and the first bar can be put away too. One second bar at a time, as each takes a line of music from the page. No title (the page has one) and no captions.
+
+- One track or several, with the desktop's default notation. Two layouts: Vertical, as wide as the screen, and Page.
 - **The place in the song is kept by bar**, not by height, so another zoom, layout or track, or a turned phone, comes back to the same line of music.
-- **Recent files**: the last eight, each with its track and place. The app keeps the picker's lasting right to read a file (an app that hands a file over gives none) and a private copy of each. A file is read again from its place, else opens from the copy. Coming back after Android ended the app opens the copy at once.
+- **Recent files**: the last eight, each with its tracks and place. The app keeps the picker's lasting right to read a file (an app that hands a file over gives none) and a private copy of each. A file is read again from its place, else opens from the copy. Coming back after Android ended the app opens the copy at once.
 - A start that ended while it was opening the last song isn't repeated: the next one shows the list.
 
-**The player.** Nothing of it is loaded before the first Play, so a phone too old for it can still read songs.
+**The player.** Nothing of it is loaded before the first Play, so a phone too old for it can still read songs. Only when the song's bars play is worked out with the file (at most 10 ms on a desktop, over the whole corpus): that takes the score alone.
 
 - The core's `oxiguitar-play` is used as it is, with the MIDI plugin's `.oxp`. The transport and the sound's thread are smaller than the desktop's: a tap on the page moves, Play goes on from there, and there is no Stop beside Pause.
 - The output opens on Play and closes 2.5 s after the sound stops, counted in the output's own frames, so without a timer. When it goes away (headphones came or went) the engine carries on in the next one.
 - The loop is made of bars, with two ends to drag. It starts as the cursor's line of music.
-- The app asks for Android's audio focus, stops for a call or another player and before unplugged headphones hand over to the speaker, and never starts again by itself. It stops when it is left or the screen is turned off: playing on would need a foreground service and its permission. The screen stays on while a song plays. None of it needs a permission.
+- The app asks for Android's audio focus, stops for a call or another player and before unplugged headphones hand over to the speaker, and never starts again by itself. It stops when it is left or the screen is turned off: playing on would need a foreground service and its permission. None of it needs a permission.
 - **Sound sets** are copied into the app's folder, as the plugin reads plain files. The app writes the plugin's own settings to pick them, for five kinds of instrument where the desktop's window has eight. An SFZ instrument is kept whole in memory: if loading one ends the app, the next start takes the picks back.
 
-**Tests.** The window runs without a screen on Slint's testing backend, where tests press its buttons, with an output that plays when a test says so. The emulators in CI do what only a phone has: pickers, two fingers, being ended, a call, unplugged headphones, the screen.
+**The stage.** As planned below, with these particulars:
+
+- **The screen** stays on while a song is open, unless the cup in the screen row is switched off. A song that plays or scrolls keeps it on either way.
+- **Scrolling by itself** has the player's transport and another clock: the song's time is where it started plus the steady clock's time since, at the speed there is. It starts where Play would. A call or unplugged headphones, which stop the sound, leave it alone. The page turns when the *next* line of music no longer fits below the one that plays, if the screen has room for both; this now goes for playing too.
+- **Several tracks**: a tap on a name shows it alone and closes the list; a tap on the box beside it adds it or takes it away, and the list stays. A song with one track has no boxes.
+- **eInk**: a picture changes as a whole. The old page stays until every tile of the new one is drawn, and the tiles above and below the screen are drawn ahead but kept out of the window, which would draw a frame for each.
+  - The line of music that plays has a bar at the screen's edge; while paused, the beat it goes on from is framed. The loop is a frame.
+  - What is switched on is a filled button. Nothing lights up under a finger.
+  - The wake-up for the next line is set anew each time, from the clock that is heard, so it doesn't drift. In a loop of one line there is none.
+  - Black on white draws colours of the file's own in black and leaves out the tints behind bars. Colour keeps both.
+  - Android is told that the window is light, or its clock and its Back would be white on white.
+  - Two sheets of the Page layout have an edge drawn around them, as the space between them has their colour.
+
+**Tests.** The window runs without a screen on Slint's testing backend, where tests press its buttons, with an output that plays when a test says so. The emulators in CI do what only a phone has: pickers, two fingers, being ended, a call, unplugged headphones, the screen's time-out, whether an output is open, and how busy the app is on an eInk screen that doesn't change.
 
 ## The spike
 
@@ -209,6 +229,8 @@ The free General MIDI sets we know:
 
 ## The plan for the stage
 
+Built on 26 Dec 2026; "The app, as built" has the particulars.
+
 Four features, each a pull request of its own, before the editor. None needs a new permission or a change in the core.
 
 **Where the buttons go.** The bar keeps seven icons: put away, open, tracks, screen, practice, scroll, play. "Screen" opens a second row, which can be put away as the practice row can: layout, dark page, keep the screen on, eInk.
@@ -238,13 +260,13 @@ Four features, each a pull request of its own, before the editor. None needs a n
 - The dark page still works, for those who want it.
 - The user turns it on. The app doesn't guess the kind of screen from the maker's name, and uses no maker's library: how the panel refreshes stays in the tablet's own settings.
 
-**Tests.** Each has window tests and a features row. The emulators check that the screen stays on past its time-out while nothing plays, and lets go when the switch is off; that scrolling opens no audio output and takes no focus from another app; and that in eInk mode an idle page and a scroll within a line draw no frame. Contrast and ghosting can only be judged on a real eInk tablet.
+**Tests.** Each has window tests and a features row. The emulators check that the screen stays on past its time-out while nothing plays, and lets go when the switch is off; that scrolling opens no audio output and takes no focus from another app; and that in eInk mode an idle page and a scroll within a line take no processor time. Contrast and ghosting can only be judged on a real eInk tablet.
 
 ## Editing by touch
 
 Approved by Mateus on 26 Dec 2026, for small changes. It comes after the stage features.
 
-- **A pencil turns editing on**, so reading never changes a song. No editing while playing or scrolling.
+- **A pencil turns editing on**, so reading never changes a song. On a tablet the frets, the rhythm and the effects are all in sight at once, where a phone has a strip and a row to open. No editing while playing or scrolling.
 - **Notes.** A tap puts the caret on a string and a beat. A strip of frets at the bottom, which scrolls and can be put away, enters a note with one press and plays it. The caret stays after a note, so a chord is a few presses.
 - **Rhythm.** Icons for shorter, longer, dot, triplet, rest, tie, delete, undo and redo. Arrows move the caret, and add beats at the end.
 - **Selection.** The loop's two ends to drag, with cut, copy and paste.
@@ -253,7 +275,7 @@ Approved by Mateus on 26 Dec 2026, for small changes. It comes after the stage f
 
 ## What comes next
 
-**The app**, viewer first, then player, then the plan for the stage, then the editor, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
+**The app**, whose viewer, player and stage features are there and whose editor is left, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
 
 - Opening from the document picker and from other apps, keeping access to the files for a short recent list.
 - Page and vertical layouts, pinch zoom, track choice, dark page.
