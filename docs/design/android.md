@@ -2,7 +2,7 @@
 
 A viewer, a basic player and a workable editor for phones and tablets. Android first, iPad later. Mobile is secondary to the desktop: **the core and the SDK don't change for it**. The first release is an APK on GitHub, installed by hand or with Obtainium.
 
-**Status (26 Dec 2026): the viewer, the basic player, what the stage needs and the editor are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). The release comes next. No real phone or eInk tablet has run it yet.** "The app, as built" below says how it differs from the plan.
+**Status (26 Dec 2026): the viewer, the basic player, what the stage needs, the editor and all that a release needs are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). The first release waits for its key. No real phone or eInk tablet has run it yet.** "The app, as built" below says how it differs from the plan.
 
 ## Decided by Mateus (25 Dec 2026)
 
@@ -110,6 +110,19 @@ Building still needs Google's Android SDK and NDK, as there is no other. Nothing
 
 **Tests.** The window runs without a screen on Slint's testing backend, where tests press its buttons, with an output that plays when a test says so. The emulators in CI do what only a phone has: pickers, two fingers, being ended (also in front, right after a change, and behind the picker that saves), a call, unplugged headphones, the screen's time-out, whether an output is open, and how busy the app is on an eInk screen that doesn't change.
 
+## The release, as built
+
+Built on 26 Dec 2026, in oxiguitar-mobile. `RELEASING.md` there has the steps and the key's commands.
+
+- **The Release button** of oxiguitar-packages makes the tag, as for every repository, and `release.yml` in oxiguitar-mobile makes a draft with one APK, `oxiguitar-VERSION-arm64-v8a.apk`. The other repositories' shared workflow is for plugins on desktops, so it isn't used.
+- **The key never meets the build.** The APK is built with a debug key, as in a pull request. Another job, which runs none of our dependencies' code, puts the release key in its place. The key is in a GitHub environment that gives it only to runs of a `v*` tag: a plain secret could be read from any branch.
+- **The certificate's fingerprint** is in the repository (`android/certificate.sha256`) and from there in the manual. A release signed by any other key stops.
+- **Android's number** for a version is worked out from it: 1.2.3 is 1002003. A version for which it wouldn't rise is refused.
+- **What is checked** in every build: one valid signature, the ID, version, number, processor and targets, no permission, nothing of Google's in the Java code, and 16 KB pages, for the plugins' libraries too.
+- **The update is tried on the ARM APK itself.** The emulators of Android 11 and later translate ARM code, which we found on the way. So CI runs the very file tablets get, on Android 11 and 16, and updates the version before to it over a running app: the page, an unsaved note and a song whose file is gone have to be there afterwards. Android 8 to 10 are tried with the x86_64 build, as before.
+- **The manual** has a page to install, one to read, one to edit and one to add sounds. It names the buttons by their icons, drawn from the app's own.
+- **F-Droid** is assessed in [fdroid.md](fdroid.md).
+
 ## The spike
 
 `spikes/android/` is the smallest APK that opens `fixtures/gp/oxiguitar-test-song.gp`, draws it with our renderer, scrolls and zooms by touch, and plays it through AAudio with a sound set the user picks. The workflow "Android spike" builds it and drives it on emulators.
@@ -182,7 +195,7 @@ Kept for the reasons behind them. What he chose is at the top.
 | Code of ours | None | About 400 lines, one `unsafe` block and one `unsafe impl` for EGL |
 | Upkeep | Slint's | Ours: it uses Slint's internal crates at an exact version, as the desktop app does, and is checked on each Slint upgrade |
 | Missing | Nothing | Text input, clipboard, mouse and long press; a viewer needs only the last, for menus, if at all |
-| F-Droid | Skia's prebuilt binaries are likely a blocker; fdroid.md will check | Nothing special |
+| F-Droid | Skia's prebuilt binaries are likely a blocker | Nothing special |
 | iPad later | Slint's own backend, with Skia | Another renderer: OpenGL ES is deprecated there. Slint has a FemtoVG one over Metal (wgpu), not tried |
 
 **Recommendation: our backend, if it scrolls as smoothly as Skia on your phone.** On the emulators Skia is a little faster on Android 8 and about twice as fast on Android 16. If a real graphics chip shows the same gap, take Skia. Changing later is cheap: the rest of the app doesn't know which one draws.
@@ -295,9 +308,7 @@ Approved by Mateus on 26 Dec 2026, for small changes. Built the same day; "The a
 
 ## What comes next
 
-**The release, by hand or through Obtainium:** a signed arm64-v8a APK, named by its architecture, on the stable release the Release button makes; a versionCode that always rises, tested; the real key made and kept by Mateus only, a debug key for pull requests; CI checks of the signature, permissions, version, 16 KB alignment, install and update; a manual page with the add-app link, the certificate's fingerprint and how to add a sound set; how to install without registering with Google.
-
-**F-Droid** is only assessed, in `docs/design/fdroid.md`.
+**The first release.** What it needs is built ("The release, as built"). It waits for Mateus: the key, the application ID confirmed, and the button.
 
 **Done when** the corpus files from Guitar Pro 5 on open on one device and the ones Mateus picks play correctly, and Obtainium installs the app and updates it to the next release. The corpus never goes into the repository, CI or an APK.
 

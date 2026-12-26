@@ -15,7 +15,7 @@ On 18 October 2026 Mateus moved the plugin system forward, from M5 to M2, so tha
 | M4 Player (with the NAM plugin) | **v1.0** | **Done**, with the work listed in "The way to v1.0" below; every plugin released at 1.0.0 with it |
 | M5 Guitar Pro 8 notation and editing parity | | Not started |
 | M6 Format plugins: MusicXML, MIDI files, TuxGuitar | **v1.0** (moved, #223) | **Done.** MusicXML built and released (8–9 Nov 2026: oxiguitar-musicxml 0.1.0, reading and writing .musicxml and .mxl; plugin interface 1.7 for recognising XML files, v0.18); MIDI files built (9 Nov 2026: oxiguitar-midi-file, reading .mid, .kar and .rmi and writing .mid); MuseScore and ABC dropped (9 Nov 2026); TuxGuitar built (9 Nov 2026: oxiguitar-tuxguitar, reading and writing TuxGuitar 2's .tg) |
-| M10 Android and iPad companion | | Viewer, basic player and what the stage needs built for Android; next the editor ([docs/design/android.md](docs/design/android.md)) |
+| M10 Android and iPad companion | | Viewer, basic player, what the stage needs, editor and release built for Android; the first release waits for its key ([docs/design/android.md](docs/design/android.md)) |
 
 ## M0 — Foundations
 
