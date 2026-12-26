@@ -8,7 +8,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 - **A skill for writing plugins with a coding agent** (`.claude/skills/oxiguitar-plugin`), read by Claude and OpenCode: choosing the contribution, the template, the rules of the interface, testing, packaging and what to check when a plugin doesn't load.
 - **[docs/quirks.md](docs/quirks.md)**: what costs time in our stack and on each target system (the plugin interface, Slint, winit, cpal, ALSA, PipeWire, PulseAudio, WASAPI, Core Audio, Cargo, Linux, Flatpak, Windows, macOS, tests and releases), and what to do about it.
-- **OxiGuitar installs with Homebrew on macOS again**, from the tap [homebrew-oxiguitar](https://github.com/mateusrdp/homebrew-oxiguitar): the app, with the Guitar Pro, MIDI and Core Audio plugins, and every other macOS plugin as a cask of its own. Publishing a release tells the tap, which updates its casks. The `.dmg` and the `.pkg` installers stay, and are the better choice on Intel Macs, which Homebrew no longer supports.
+- **OxiGuitar installs with Homebrew on macOS again**, from the tap [homebrew-oxiguitar](https://github.com/mateusrdp/homebrew-oxiguitar): the app, with the Guitar Pro, MIDI and Core Audio plugins, and every other macOS plugin as a cask of its own. Publishing a release tells the tap, which updates its casks. The release page says so too. The `.dmg` and the `.pkg` installers stay, and are the better choice on Intel Macs, which Homebrew no longer supports.
 
 ### Fixed
 
