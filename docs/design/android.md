@@ -2,7 +2,7 @@
 
 A viewer, a basic player and a workable editor for phones and tablets. Android first, iPad later. Mobile is secondary to the desktop: **the core and the SDK don't change for it**. The first release is an APK on GitHub, installed by hand or with Obtainium.
 
-**Status (26 Dec 2026): the viewer, the basic player and what the stage needs are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). The editor comes next, then the release. No real phone or eInk tablet has run it yet.** "The app, as built" below says how it differs from the plan.
+**Status (26 Dec 2026): the viewer, the basic player, what the stage needs and the editor are built, in [oxiguitar-mobile](https://github.com/mateusrdp/oxiguitar-mobile). The release comes next. No real phone or eInk tablet has run it yet.** "The app, as built" below says how it differs from the plan.
 
 ## Decided by Mateus (25 Dec 2026)
 
@@ -88,7 +88,27 @@ Building still needs Google's Android SDK and NDK, as there is no other. Nothing
   - Android is told that the window is light, or its clock and its Back would be white on white.
   - Two sheets of the Page layout have an edge drawn around them, as the space between them has their colour.
 
-**Tests.** The window runs without a screen on Slint's testing backend, where tests press its buttons, with an output that plays when a test says so. The emulators in CI do what only a phone has: pickers, two fingers, being ended, a call, unplugged headphones, the screen's time-out, whether an output is open, and how busy the app is on an eInk screen that doesn't change.
+**The editor.** As planned below, with these particulars:
+
+- **The pencil** changes the bar: on a phone Undo, Redo and the switch for the tools take the places of the screen row, the practice row and scrolling. The other buttons don't move. With the pencil off there is no caret, and a tap moves the player as before.
+- **The caret** is the core's (`oxiguitar-edit`). It starts at the beat the player is at, if that is in sight, else at the first line in sight. A tap finds the beat in any voice, and the string by the nearest line. Arrows go by beats and by strings: strings are closer together than a thumb is wide.
+- **Notes.** The strip has the frets up to the neck's end. On a drum track it has the numbers of the kit's elements. A staff without strings has no strip. What is written is heard with the rest of its beat, at the tempo of its place, through the player's own output, which closes 2.5 s later.
+- **Rhythm.** Delete takes the note on the caret's string; on a rest it takes the rest and its time. The right arrow adds a bar after the last one, but not after an empty one.
+- **Selection** goes by beats, not bars, within the caret's voice. It starts as the loop, when there is one, else as the caret's bar. The loop itself stays as it is for practice. Rhythm, rests, Delete and effects then go for all of it. What was copied can be pasted into another song.
+- **Effects.** A bend goes from a tone to a semitone to none. A slide is a legato one. Bends and palm mutes are heard at once.
+- **On a tablet** all fourteen tools are in one line, over the frets and the bar. On a phone they are a row that opens over the strip and scrolls.
+- **Only what changed is drawn again.** The page's thread compares the new layout with the old one and gives the places that differ; only their tiles are drawn, over the old picture. On eInk a change is one new picture. The instruments stay loaded, and only the song's notes are made ready again.
+
+**Keeping and saving work.**
+
+- After each change the song goes to a file beside its copy in the app's folder, as the plugin interface encodes it: at most 1 MB and 4 ms over the corpus, where JSON takes 16 MB. That encoding is fixed for interface 3, and a song kept by the first version is a fixture that later ones have to open. Undo doesn't outlive the app; the work does.
+- A song with work stays in the list of recent files, marked with a pencil, however many are opened after it. If its file is changed elsewhere meanwhile, the two are two songs in the list.
+- Save makes the song's own format and, unless that holds everything, `.gp`. If nothing would be lost the picker comes at once. If something would, a sheet says what first, with a button for each. It also names what the reader left out of the file when it was opened, as writing over the file would lose that too. Nothing writes Guitar Pro 3, 4 and 6: they are saved as `.gp`.
+- Java writes the file, reads it back and compares it. Only then does the kept work go. Android may end the app while its picker is in front, so what is to be saved waits in a file, and the next run of the app finishes it.
+- "Back to the file" is one change, so it can be undone.
+- The picker gives one file and no folder, so the app doesn't see a `.oxg` beside the song, and leaves it as it is. After bars were added or taken out on the tablet, the desktop may find its data at other bars.
+
+**Tests.** The window runs without a screen on Slint's testing backend, where tests press its buttons, with an output that plays when a test says so. The emulators in CI do what only a phone has: pickers, two fingers, being ended (also in front, right after a change, and behind the picker that saves), a call, unplugged headphones, the screen's time-out, whether an output is open, and how busy the app is on an eInk screen that doesn't change.
 
 ## The spike
 
@@ -264,7 +284,7 @@ Four features, each a pull request of its own, before the editor. None needs a n
 
 ## Editing by touch
 
-Approved by Mateus on 26 Dec 2026, for small changes. It comes after the stage features.
+Approved by Mateus on 26 Dec 2026, for small changes. Built the same day; "The app, as built" has the particulars.
 
 - **A pencil turns editing on**, so reading never changes a song. On a tablet the frets, the rhythm and the effects are all in sight at once, where a phone has a strip and a row to open. No editing while playing or scrolling.
 - **Notes.** A tap puts the caret on a string and a beat. A strip of frets at the bottom, which scrolls and can be put away, enters a note with one press and plays it. The caret stays after a note, so a chord is a few presses.
@@ -275,16 +295,6 @@ Approved by Mateus on 26 Dec 2026, for small changes. It comes after the stage f
 
 ## What comes next
 
-**The app**, whose viewer, player and stage features are there and whose editor is left, in small pull requests that each leave `develop` green, with tests and a features row for every feature:
-
-- Opening from the document picker and from other apps, keeping access to the files for a short recent list.
-- Page and vertical layouts, pinch zoom, track choice, dark page.
-- Play, pause, seek, loop, speed, count-in, metronome, and the cursor on the audio clock.
-- The stage: keeping the screen on, scrolling by itself, several tracks, eInk.
-- Editing by touch, through the core's editing crate. The document picker gives one file and no place for the `.oxg` beside it.
-- Rotation, the background, audio focus, headphones unplugged, and the system closing the app.
-- No INTERNET permission, no telemetry, no downloads, and no permission it doesn't need. No polling, no timers.
-
 **The release, by hand or through Obtainium:** a signed arm64-v8a APK, named by its architecture, on the stable release the Release button makes; a versionCode that always rises, tested; the real key made and kept by Mateus only, a debug key for pull requests; CI checks of the signature, permissions, version, 16 KB alignment, install and update; a manual page with the add-app link, the certificate's fingerprint and how to add a sound set; how to install without registering with Google.
 
 **F-Droid** is only assessed, in `docs/design/fdroid.md`.
@@ -293,4 +303,4 @@ Approved by Mateus on 26 Dec 2026, for small changes. It comes after the stage f
 
 ## What a phone still has to answer
 
-Scrolling, start-up and underruns. NAM's load can wait. `spikes/README.md` says how to try the APKs and what to send back.
+Scrolling, start-up and underruns, and whether the caret and the strip are comfortable under a thumb. NAM's load can wait. `spikes/README.md` says how to try the APKs and what to send back.

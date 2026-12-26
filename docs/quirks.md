@@ -172,6 +172,9 @@ Found by the spike and the app ([design/android.md](design/android.md)).
 - **AAudio ends the stream when headphones come or go.** Open another. When they go, `ACTION_AUDIO_BECOMING_NOISY` comes first, in time to stop before the speaker plays.
 - **Android gives the moves since the last frame as one**, with the earlier ones as its history. Slint needs a second move to see a pinch, so on a slow phone a quick one is lost unless the history is passed on.
 - **A stalled emulator loses touches written to its screen's device** and only tells where the fingers end. Try again, and test the gesture itself in a window without a screen.
+- **The picker for a new file wants the type that belongs to the name's extension** (`MimeTypeMap`), and `application/octet-stream` only where Android knows none. With any other it takes `song.mid` for a name without an extension: beside a file of that name it makes `song.mid (1)`.
+- **Android can end the app while a picker is in front.** What was picked then comes to `onActivityResult` of the next process, which knows nothing: keep what it needs in a file.
+- **Writing over a picked file may leave the end of the old one**: `"w"` doesn't cut it on every provider. Open it with `"wt"`, or `"rwt"` where that is refused.
 - **`/proc/uptime` can't be read by apps**, and Android's log is where the standard error goes (tag `RustStdoutStderr`).
 
 ## Windows
