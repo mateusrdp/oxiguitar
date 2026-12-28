@@ -222,9 +222,9 @@ build_deb() {
         # from the same repository); picking (#364), vibrato (#379) and
         # volume (#388), whose tools left the core's palette, the NAM
         # (#165), equalizer (#152), wah, MusicXML, MIDI file, TuxGuitar
-        # (#223) and Power Tab (#384) ones suggested.
+        # (#223), Power Tab (#384) and TabIt ones suggested.
         echo "Recommends: oxiguitar-guitarpro, oxiguitar-midi, oxiguitar-alsa, oxiguitar-pipewire, $deb_recommends"
-        echo "Suggests: oxiguitar-picking, oxiguitar-vibrato, oxiguitar-volume, oxiguitar-nam, oxiguitar-eq, oxiguitar-wah, oxiguitar-musicxml, oxiguitar-midi-file, oxiguitar-tuxguitar, oxiguitar-powertab"
+        echo "Suggests: oxiguitar-picking, oxiguitar-vibrato, oxiguitar-volume, oxiguitar-nam, oxiguitar-eq, oxiguitar-wah, oxiguitar-musicxml, oxiguitar-midi-file, oxiguitar-tuxguitar, oxiguitar-powertab, oxiguitar-tabit"
         if [[ "$build" == x11 ]]; then
             # The same program for another display system: one or the other.
             echo "Provides: oxiguitar"
@@ -274,6 +274,7 @@ build_rpm() {
         echo "Suggests: oxiguitar-midi-file"
         echo "Suggests: oxiguitar-tuxguitar"
         echo "Suggests: oxiguitar-powertab"
+        echo "Suggests: oxiguitar-tabit"
         for r in "${rpm_recommends[@]}"; do echo "Recommends: $r"; done
         if [[ "$build" == x11 ]]; then
             echo "Provides: oxiguitar = ${version//-/.}"

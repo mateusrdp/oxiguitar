@@ -46,6 +46,7 @@ Suggests:
  oxiguitar-midi-file,
  oxiguitar-tuxguitar,
  oxiguitar-powertab,
+ oxiguitar-tabit,
 Built-Using:
  ${oxiguitar:Built-Using},
 Description: guitar tablature and score viewer
@@ -61,5 +62,5 @@ Description: guitar tablature and score viewer
  oxiguitar-picking (how strings are picked), all recommended, and
  oxiguitar-nam (amplifier models), oxiguitar-eq (an equalizer),
  oxiguitar-musicxml (MusicXML files), oxiguitar-midi-file (MIDI files),
- oxiguitar-tuxguitar (TuxGuitar files) and oxiguitar-powertab (Power Tab
- files), suggested.
+ oxiguitar-tuxguitar (TuxGuitar files), oxiguitar-powertab (Power Tab
+ files) and oxiguitar-tabit (TabIt files), suggested.

@@ -9,11 +9,17 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **A skill for writing plugins with a coding agent** (`.claude/skills/oxiguitar-plugin`), read by Claude and OpenCode: choosing the contribution, the template, the rules of the interface, testing, packaging and what to check when a plugin doesn't load.
 - **[docs/quirks.md](docs/quirks.md)**: what costs time in our stack and on each target system (the plugin interface, Slint, winit, cpal, ALSA, PipeWire, PulseAudio, WASAPI, Core Audio, Cargo, Linux, Flatpak, Windows, macOS, tests and releases), and what to do about it.
 - **OxiGuitar installs with Homebrew on macOS again**, from the tap [homebrew-oxiguitar](https://github.com/mateusrdp/homebrew-oxiguitar): the app, with the Guitar Pro, MIDI and Core Audio plugins, and every other macOS plugin as a cask of its own. Publishing a release tells the tap, which updates its casks. The release page says so too. The `.dmg` and the `.pkg` installers stay, and are the better choice on Intel Macs, which Homebrew no longer supports.
+- **TabIt files** open and save through a new plugin, [oxiguitar-tabit](https://github.com/mateusrdp/oxiguitar-tabit): the `.tbt` files of TabIt, a Windows tablature editor of the 2000s. The `.deb` and `.rpm` suggest it beside the other format plugins, so apt and dnf offer it once its first release is out.
 
 ### Fixed
 
 - **`ci-success` no longer passes when a job never ran**: GitHub calls a job that got no runner `abandoned`, and the check looked only for `failure` and `cancelled`. `scripts/new-repo.sh` writes the same check into new repositories.
 - The plugin guide no longer says that instruments, tools and score edits are still to come, or gives old interface versions as examples.
+
+### Security
+
+- **zbus 5.19.1** (RUSTSEC-2026-0724): a message with an unknown header field could cut a program off from D-Bus, which the Linux builds use for file dialogs and screen readers.
+- **field-offset 0.3.8**: the version we used was yanked from crates.io.
 
 ## [1.0.0] - 2026-12-24
 
