@@ -129,6 +129,7 @@ The parity check ROADMAP.md's "The way to v1.0" calls for before the beta ("Then
 | TuxGuitar (.tg) | No | Read, write | No | Read, write: 2.x (Plugin) |
 | PowerTab | Read | Read | No | Read: .ptb (Plugin, #384) |
 | TablEdit | Read | Read | No | No |
+| TabIt | ? | ? | ? | Read, write: .tbt (Plugin) |
 | ASCII tab | Read, write | Write | No | No |
 | CapXML (Capella) | No | No | Read | No (#223, after v1.0) |
 | alphaTex | No | No | Read, write | No (#223, after v1.0) |
