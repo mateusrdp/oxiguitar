@@ -16,6 +16,11 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **`ci-success` no longer passes when a job never ran**: GitHub calls a job that got no runner `abandoned`, and the check looked only for `failure` and `cancelled`. `scripts/new-repo.sh` writes the same check into new repositories.
 - The plugin guide no longer says that instruments, tools and score edits are still to come, or gives old interface versions as examples.
 
+### Security
+
+- **zbus 5.19.1** (RUSTSEC-2026-0724): a message with an unknown header field could cut a program off from D-Bus, which the Linux builds use for file dialogs and screen readers.
+- **field-offset 0.3.8**: the version we used was yanked from crates.io.
+
 ## [1.0.0] - 2026-12-24
 
 The first public, stable release. OxiGuitar 1.0 and its official plugins at 1.0.0 are the baseline everything later builds on; the versions before them were for testers and aren't supported.
