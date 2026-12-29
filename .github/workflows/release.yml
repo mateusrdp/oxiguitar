@@ -62,7 +62,9 @@ env:
 
 jobs:
   plan:
-    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@fewer-macs
+    with:
+      tools-ref: fewer-macs
 
   meta:
     name: Version and licences
