@@ -3234,7 +3234,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-app"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "chrono",
  "fontdb",
@@ -3262,7 +3262,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-automation"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-edit",
  "oxiguitar-model",
@@ -3272,7 +3272,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-cli"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-automation",
  "oxiguitar-display",
@@ -3288,7 +3288,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-display"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-plugin-api",
  "serde",
@@ -3298,7 +3298,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-edit"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "chordparser",
  "oxiguitar-model",
@@ -3307,7 +3307,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-host"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "libc",
  "libloading",
@@ -3319,7 +3319,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-layout"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-display",
  "oxiguitar-model",
@@ -3328,14 +3328,14 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-model"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-plugin-api",
 ]
 
 [[package]]
 name = "oxiguitar-play"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-host",
  "oxiguitar-model",
@@ -3379,7 +3379,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-render"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "krilla",
  "oxiguitar-display",
@@ -3389,21 +3389,21 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-test-plugin"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-plugin",
 ]
 
 [[package]]
 name = "oxiguitar-test-second-plugin"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-plugin",
 ]
 
 [[package]]
 name = "oxiguitar-testgen"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-display",
  "oxiguitar-host",
@@ -3419,7 +3419,7 @@ dependencies = [
 
 [[package]]
 name = "oxiguitar-tools"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "oxiguitar-model",
  "oxiguitar-plugin-test",

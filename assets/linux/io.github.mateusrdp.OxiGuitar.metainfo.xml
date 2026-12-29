@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.2" date="2026-12-29" type="stable">
+      <description>
+        <p>alphaTex files open and save through a new plugin, oxiguitar-alphatex: the text format of alphaTab, by Daniel Kuschny and contributors. It also adds Copy as alphaTex to the page's right-click menu: the selected bars, as text to paste into a note. The .deb and .rpm suggest it beside the other format ...</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v1.0.2</url>
+    </release>
     <release version="1.0.1" date="2026-12-29" type="stable">
       <description>
         <p>A skill for writing plugins with a coding agent (.claude/skills/oxiguitar-plugin), read by Claude and OpenCode: choosing the contribution, the template, the rules of the interface, testing, packaging and what to check when a plugin doesn't load.</p>
