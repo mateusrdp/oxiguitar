@@ -4,6 +4,10 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Changed
+
+- The Track tab's **Notes, lowest first** field is now captioned **Notes**. The order is unchanged.
+
 ## [1.0.1] - 2026-12-29
 
 ### Added
