@@ -4,7 +4,8 @@
 # their measurements as notices and in the job summary. Advisory only:
 # not part of ci-success, so a spike can never block a merge. The Linux x86_64
 # binaries are kept for 14 days under the Actions tab so they can be tried
-# without building. macOS only when asked: macos ticked, or the label test-macos.
+# without building. Linux on a pull request, the
+# other systems when asked.
 name: Spikes
 
 on:
@@ -22,16 +23,16 @@ on:
       - ".github/workflows/spikes.yml"
   workflow_dispatch:
     inputs:
-      macos:
-        description: "Run the spikes on macOS, and nothing else"
-        type: boolean
-        default: false
+      systems:
+        description: "The systems to try, space separated: linux, windows, macos"
+        type: string
+        default: linux
 
 permissions:
   contents: read
 
 concurrency:
-  group: spikes-${{ github.ref }}${{ inputs.macos && '-macos' || '' }}
+  group: spikes-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -218,7 +219,8 @@ jobs:
   # artifact "listening-di".
   listen:
     name: Listening renders (NeuralAmpModeler-rs, DI guitar)
-    if: github.event_name == 'workflow_dispatch' && !inputs.macos
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     env:
       CARGO_TERM_COLOR: never

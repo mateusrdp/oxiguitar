@@ -14,23 +14,23 @@ Before a large change, open an issue or a discussion so we can agree the approac
 
 ## What CI tests
 
-CI tests what a change needs. Its first job, "What to test", decides, and the run's summary says why:
+The maintainer tries OxiGuitar by hand on Linux only, so that is what a change is tested on while it is being made. Every system gets its turn before a release, when a fault can still be fixed on `develop`. CI's first job, "What to test", decides, and the run's summary says why:
 
 | Change | What runs |
 | --- | --- |
-| A pull request | Lints, and the tests on Linux and Windows |
-| Documents only | Neither |
-| A push of files that passed already, such as a merge | Neither |
+| A pull request, or a push to `develop` | Lints and the tests on Linux; if the packaging changed, the `.deb` packages for x86_64 |
+| Documents only | Nothing |
+| A push of files that passed already, such as a merge | Nothing |
 | The label `skip-tests`, for a change that only shows, such as a caption | Lints, which also compile the code |
-| The label `test-macos` | macOS too |
-| Actions > CI > Run workflow, with **macos** ticked | macOS alone, on the branch you choose |
-| A release | Everything |
+| The labels `test-windows` and `test-macos` | That system too |
+| Actions > CI > Run workflow, or Release packages | The systems you name, on the branch you choose |
+| The Release button, before it changes anything | Everything, on every system, every package |
 
 Formatting, licences and the release script are checked every time. Labels are read each time CI runs: after adding one to an open pull request, choose **Re-run all jobs** on its CI run.
 
-GitHub is short of Macs (December 2026), so we ask for one only before a release or on purpose. The Release button tests `develop` on macOS before it changes the version. If you changed something that only macOS runs, ask for a Mac in the pull request.
+If you changed something that only Windows or macOS runs, ask for that system in the pull request.
 
-A job that got no machine is run again by itself. A job that ran and failed never is: it needs a look.
+A job GitHub had no machine for, which happens most with Macs, is run again by itself. A job that ran and failed never is: it needs a look.
 
 The rules live in oxiguitar-packages ([`scripts/ci/plan.sh`](https://github.com/mateusrdp/oxiguitar-packages/blob/main/scripts/ci/plan.sh)), one copy for every repository.
 

@@ -1,11 +1,12 @@
-# Test builds for every target on each push to develop, kept 14 days under the
+# Test builds for Linux x86_64 on each push to develop, kept 14 days under the
 # Actions tab so testers can try them: the desktop app (oxiguitar) and the
 # command-line tool (oxiguitar-cli). The plugins have test builds of their own
 # in their repositories (#165). The packages (AppImage, .deb, .rpm,
 # .dmg, .exe in a zip) are made by release.yml.
 #
-# macOS is built only when asked: Run workflow, with macos ticked. Documents
-# and files that were built already get no build (plan.yml in oxiguitar-packages).
+# The other systems, and Linux ARM64, are built when asked: Run workflow, naming
+# the systems. Documents and files that were built already get no build
+# (plan.yml in oxiguitar-packages).
 name: Test builds
 
 on:
@@ -13,16 +14,16 @@ on:
     branches: [develop]
   workflow_dispatch:
     inputs:
-      macos:
-        description: "Build for macOS, and nothing else"
-        type: boolean
-        default: false
+      systems:
+        description: "The systems to build for, space separated: linux, windows, macos"
+        type: string
+        default: linux
 
 permissions:
   contents: read
 
 concurrency:
-  group: builds-${{ github.ref }}${{ inputs.macos && '-macos' || '' }}
+  group: builds-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -31,20 +32,24 @@ env:
 jobs:
   plan:
     uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
+    with:
+      systems: |
+        {"build": [
+          {"name": "linux-x86_64", "os": "ubuntu-24.04", "exe": ""},
+          {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "exe": "", "extra": true},
+          {"name": "windows-x86_64", "os": "windows-2025", "exe": ".exe"},
+          {"name": "windows-arm64", "os": "windows-11-arm", "exe": ".exe"}
+        ]}
 
   build:
     name: Build (${{ matrix.name }})
     needs: plan
-    if: needs.plan.outputs.tests == 'true'
+    if: fromJSON(needs.plan.outputs.systems).build[0] != null
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux-x86_64, os: ubuntu-24.04, exe: "" }
-          - { name: linux-arm64, os: ubuntu-24.04-arm, exe: "" }
-          - { name: windows-x86_64, os: windows-2025, exe: ".exe" }
-          - { name: windows-arm64, os: windows-11-arm, exe: ".exe" }
+        include: ${{ fromJSON(needs.plan.outputs.systems).build }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable

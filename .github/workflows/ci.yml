@@ -2,12 +2,13 @@
 # The final job, ci-success, passes only if every other job passed; branch rules
 # require it before anything merges into develop or main.
 #
-# The first job, plan, says what there is to test: macOS only when asked (the
-# Release button asks), nothing for documents or for files that passed already,
-# lints only with the label skip-tests (CONTRIBUTING.md, "What CI tests").
+# The first job, plan, says what there is to test: Linux for pull requests and
+# pushes, nothing for documents or for files that passed already, lints only
+# with the label skip-tests, every system when the Release button asks before a
+# release (CONTRIBUTING.md, "What CI tests").
 name: CI
-# A run that tests macOS alone says so in the list.
-run-name: ${{ inputs.macos && 'CI on macOS' || '' }}
+# A run started by hand says in the list what it tests.
+run-name: ${{ inputs.systems && format('CI on {0}', inputs.systems) || '' }}
 
 on:
   pull_request:
@@ -15,16 +16,16 @@ on:
     branches: [develop, main]
   workflow_dispatch:
     inputs:
-      macos:
-        description: "Test on macOS, and nothing else"
-        type: boolean
-        default: false
+      systems:
+        description: "The systems to test, space separated: linux, windows, macos"
+        type: string
+        default: linux
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}${{ inputs.macos && '-macos' || '' }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -300,7 +301,7 @@ jobs:
   speed:
     name: Speed budget
     needs: plan
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
@@ -347,7 +348,7 @@ jobs:
   no-network:
     name: No network (NET-5)
     needs: plan
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

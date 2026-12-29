@@ -6,7 +6,7 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ### Changed
 
-- **CI tests what a change needs** ([CONTRIBUTING.md](CONTRIBUTING.md#what-ci-tests)): nothing for documents or for files that passed already, and only the lints with the label `skip-tests`. macOS is tested before a release, with the label `test-macos`, or when a workflow is started with `macos` ticked, one Mac at a time. The test builds and release packages follow the same rules, so there is no macOS test build unless somebody asks for one.
+- **Pull requests and pushes are tested on Linux only**, with at most a `.deb` ([CONTRIBUTING.md](CONTRIBUTING.md#what-ci-tests)), and not at all for documents or for files that passed already. The label `skip-tests` leaves the lints only; `test-windows` and `test-macos` add a system. The test builds of `develop` are for Linux x86_64. Windows, macOS and every package are tried before each release, by the Release button's pre-flight, or when a workflow is started by hand for them.
 - **A CI job GitHub had no machine for is run again by itself**, up to ten attempts. One that ran and failed is not.
 
 ## [1.0.1] - 2026-12-29

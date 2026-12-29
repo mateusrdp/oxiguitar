@@ -13,12 +13,14 @@
 #
 # - A pushed v* tag (only Mateus creates them) builds everything and attaches
 #   it, with SHA256SUMS, to a draft release for him to check and publish.
-# - Started by hand (Actions → Release packages → Run workflow), or on a pull
-#   request that changes the packaging, it builds and tests the packages and
-#   keeps them under the run for 14 days, with a ~dev version. Each package
-#   is uploaded unzipped (archive: false), so it downloads as the .deb,
-#   .rpm, .AppImage, .zip or .dmg itself. macOS is left out unless asked for
-#   (macos ticked, or the label test-macos): the plan job says what is built.
+# - Started by hand (Actions → Release packages → Run workflow), it builds and
+#   tests the packages of the systems named and keeps them under the run for 14
+#   days, with a ~dev version. The Release button does it for every system on
+#   develop before each release, as nothing before that tries them all. Each
+#   package is uploaded unzipped (archive: false), so it downloads as the .deb,
+#   .rpm, .AppImage, .zip or .dmg itself.
+# - On a pull request that changes the packaging, the .deb packages for x86_64
+#   alone (the plan job, CONTRIBUTING.md, "What CI tests").
 #
 # Every package is installed or opened and smoke-tested: the .deb in Debian
 # sid, the .rpm in Fedora, the AppImage on the runner, the .exe's resources,
@@ -30,10 +32,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      macos:
-        description: "Build the .dmg, and nothing else"
-        type: boolean
-        default: false
+      systems:
+        description: "The systems to package for, space separated: linux, windows, macos"
+        type: string
+        default: linux
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -51,7 +53,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}${{ inputs.macos && '-macos' || '' }}
+  group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -63,11 +65,17 @@ env:
 jobs:
   plan:
     uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
+    with:
+      systems: |
+        {"linux": [
+          {"arch": "x86_64", "os": "ubuntu-24.04"},
+          {"arch": "aarch64", "os": "ubuntu-24.04-arm", "extra": true}
+        ]}
 
   meta:
     name: Version and licences
     needs: plan
-    if: needs.plan.outputs.tests == 'true' || needs.plan.outputs.macos == 'true'
+    if: needs.plan.outputs.linux == 'true' || needs.plan.outputs.windows == 'true' || needs.plan.outputs.macos == 'true'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -96,16 +104,15 @@ jobs:
   linux:
     name: Linux (${{ matrix.arch }})
     needs: [plan, meta]
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: x86_64, os: ubuntu-24.04 }
-          - { arch: aarch64, os: ubuntu-24.04-arm }
+        include: ${{ fromJSON(needs.plan.outputs.systems).linux }}
     env:
       VERSION: ${{ needs.meta.outputs.version }}
+      DEB_ONLY: ${{ needs.plan.outputs.deb_only }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -136,8 +143,10 @@ jobs:
           echo "SMOKE_HOME=$RUNNER_TEMP/smoke-home" >> "$GITHUB_ENV"
       # The .deb and .rpm of each build; the AppImages come from the
       # "AppImage" job, built on Ubuntu 22.04.
-      - run: scripts/package/linux.sh all "$VERSION" wayland
-      - run: scripts/package/linux.sh all "$VERSION" x11
+      - run: |
+          kind="$([[ "$DEB_ONLY" == true ]] && echo deb || echo all)"
+          scripts/package/linux.sh "$kind" "$VERSION" wayland
+          scripts/package/linux.sh "$kind" "$VERSION" x11
       # The core installs without plugins (it recommends the Guitar Pro,
       # MIDI and audio output ones, suggests picking, vibrato, volume, NAM, the equalizer, the wah, MusicXML and MIDI files) and,
       # given a released Guitar Pro plugin in an OxiGuitar home, opens the
@@ -187,6 +196,7 @@ jobs:
               dist/*.deb
           '
       - name: Test the .rpm packages on Fedora
+        if: env.DEB_ONLY != 'true'
         run: |
           docker run --rm -e OXIGUITAR_HOME=/smoke-home -v "$SMOKE_HOME:/smoke-home" -v "$PWD:/w" -w /w fedora:latest bash -euxc '
             dnf install -y shared-mime-info desktop-file-utils xorg-x11-server-Xvfb xorg-x11-xauth weston mesa-dri-drivers mesa-libEGL
@@ -226,13 +236,15 @@ jobs:
           archive: false
           retention-days: 14
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
+      - if: env.DEB_ONLY != 'true'
+        uses: actions/upload-artifact@v7
         with:
           path: dist/oxiguitar-[0-9]*.rpm
           archive: false
           retention-days: 14
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
+      - if: env.DEB_ONLY != 'true'
+        uses: actions/upload-artifact@v7
         with:
           path: dist/oxiguitar-x11-*.rpm
           archive: false
@@ -245,7 +257,7 @@ jobs:
     # 22.04, the oldest LTS in standard support, as the AppImage catalog asks
     # (scripts/package/build-linux.sh), and checked to need no newer glibc.
     needs: [plan, meta]
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.linux == 'true' && needs.plan.outputs.deb_only != 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -398,7 +410,7 @@ jobs:
     # releases into our Flatpak repository; its plugins are extensions made
     # by oxiguitar-packages' plugin-release.yml.
     needs: [plan, meta]
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.linux == 'true' && needs.plan.outputs.deb_only != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -516,7 +528,7 @@ jobs:
   windows:
     name: Windows (${{ matrix.arch }})
     needs: [plan, meta]
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.windows == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -665,26 +677,16 @@ jobs:
 
   release:
     name: Draft release
-    # Collecting the packages and their checksums runs on every build, so a
-    # build by hand tests it before a tag relies on it; only a v* tag goes on
-    # to create the draft release.
-    needs: [plan, meta, linux, appimage, flatpak, windows, macos]
-    # macOS may be left out, the others not. Not after a job that got no
-    # machine, which failure() doesn't see: this one would fail for want of a
-    # file, and look like a fault to fix (retry.yml).
-    if: >-
-      ${{ !cancelled()
-      && needs.linux.result == 'success' && needs.appimage.result == 'success'
-      && needs.flatpak.result == 'success' && needs.windows.result == 'success'
-      && contains(fromJSON('["success", "skipped"]'), needs.macos.result) }}
+    # Collecting the packages and their checksums runs whenever every system was
+    # built, so the pre-flight tests it before a tag relies on it; only a v* tag
+    # goes on to create the draft release.
+    needs: [meta, linux, appimage, flatpak, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       VERSION: ${{ needs.meta.outputs.version }}
       GH_TOKEN: ${{ github.token }}
-      # How many .dmg files there are: none unless the plan has macOS.
-      DMG: ${{ needs.plan.outputs.macos == 'true' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v8
@@ -703,7 +705,7 @@ jobs:
           # Each kind of file, by name. For each Linux architecture: a .deb
           # and an .rpm of each build of the core (Wayland, X11) and one
           # AppImage holding both builds with its .zsync file, and a Flatpak bundle. A zip for each Windows architecture
-          # and, with macOS, the universal .dmg. No plugin anywhere: they have releases of
+          # and the universal .dmg. No plugin anywhere: they have releases of
           # their own (#165).
           find dist -mindepth 1 -maxdepth 1 -printf '%y %s %f\n' | sort -k3
           if find dist -mindepth 1 -maxdepth 1 ! -type f | grep -q .; then
@@ -727,9 +729,9 @@ jobs:
           expect 2 'OxiGuitar-[0-9]*.AppImage.zsync' "AppImage's .zsync file"
           expect 2 'OxiGuitar-[0-9]*.flatpak' 'Flatpak bundle'
           expect 2 'OxiGuitar-[0-9]*-windows-*.zip' 'Windows zip'
-          expect "$DMG" '*.dmg' '.dmg'
+          expect 1 '*.dmg' '.dmg'
           expect 0 '*.oxp' 'plugin on its own'
-          expect $((16 + DMG)) '*' 'files in all'
+          expect 17 '*' 'files in all'
           for f in dist/OxiGuitar-[0-9]*-windows-*.zip; do
             unzip -tq "$f" > /dev/null || { echo "::error::$f is not a valid zip" >&2; exit 1; }
             unzip -l "$f" | grep -q 'oxiguitar.exe' || { echo "::error::$f has no oxiguitar.exe" >&2; exit 1; }
