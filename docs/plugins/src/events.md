@@ -50,4 +50,4 @@ let score: Option<oxiguitar_plugin::score::Score> = host.score()?;
 {{#include ../template/src/statistics.rs:score}}
 ```
 
-The score you get is a copy: changing it changes nothing in OxiGuitar. Edits will go through the core as undoable commands, from the editor's release.
+The score you get is a copy: changing it changes nothing in OxiGuitar. Edits go through the core as undoable commands ([Tools](tools.md)).

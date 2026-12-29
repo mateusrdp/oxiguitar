@@ -6,7 +6,7 @@
 
 It is written entirely in Rust. Why Rust you'd ask? Because what do you get when you *Oxi*dise METAL \\m/? RUST! And because it’s very fast, of course. We don’t just *want* - we *need* great performance. First because we respect your hardware and your time (especially in this gawd damned economy), and second because we need a lot of grunt to give you a good experience with all the cool features we want in.
 
-It opens the industry’s usual files (Guitar Pro 3 to 8, MusicXML, MIDI, TuxGuitar and Power Tab files), because no one wants to have to rewrite their entire tab collection they’ve been diligently maintaining since the 90’s just to be able to use Mat's fancy f\*cking app. It needs to be useful from the get-go. It shows them as standard notation and tablature and allows you to play, edit and save them. Every input/output format is a plugin, so you can write your own if we still don’t support what you need.
+It opens the industry’s usual files (Guitar Pro 3 to 8, MusicXML, MIDI, TuxGuitar, Power Tab and TabIt files), because no one wants to have to rewrite their entire tab collection they’ve been diligently maintaining since the 90’s just to be able to use Mat's fancy f\*cking app. It needs to be useful from the get-go. It shows them as standard notation and tablature and allows you to play, edit and save them. Every input/output format is a plugin, so you can write your own if we still don’t support what you need.
 
 We support a wide variety of typesetting tools, and try to stay aligned with the music industry standard. Because what's the point of opening your fancy tabs and not being able to display all the work you put in it, right?
 
@@ -141,7 +141,17 @@ To update, download the newer zip and setup programs and install them over the o
 
 ### macOS
 
-Open `OxiGuitar-VERSION-macos-universal.dmg` from the [latest release](https://github.com/mateusrdp/oxiguitar/releases/latest) and drag OxiGuitar to Applications, then run the `.pkg` installer from each plugin's latest release (no password needed): [Guitar Pro](https://github.com/mateusrdp/oxiguitar-guitarpro/releases/latest), [MIDI](https://github.com/mateusrdp/oxiguitar-midi/releases/latest) and [Core Audio](https://github.com/mateusrdp/oxiguitar-coreaudio/releases/latest), then [Audio export](https://github.com/mateusrdp/oxiguitar-export/releases/latest), [NAM](https://github.com/mateusrdp/oxiguitar-nam/releases/latest), [Equalizer](https://github.com/mateusrdp/oxiguitar-eq/releases/latest) and [Wah-wah](https://github.com/mateusrdp/oxiguitar-wah/releases/latest). To update, install the newer files over the old.
+**With [Homebrew](https://brew.sh)**, which installs the program with the Guitar Pro, MIDI and Core Audio plugins and keeps them up to date:
+
+```sh
+brew tap mateusrdp/oxiguitar
+brew trust mateusrdp/oxiguitar
+brew install --cask oxiguitar oxiguitar-export oxiguitar-nam oxiguitar-eq oxiguitar-wah
+```
+
+**Update** with `brew upgrade`. The [tap's page](https://github.com/mateusrdp/homebrew-oxiguitar) lists every plugin.
+
+**Without Homebrew**, and on Intel Macs, which Homebrew no longer supports: open `OxiGuitar-VERSION-macos-universal.dmg` from the [latest release](https://github.com/mateusrdp/oxiguitar/releases/latest) and drag OxiGuitar to Applications, then run the `.pkg` installer from each plugin's latest release (no password needed): [Guitar Pro](https://github.com/mateusrdp/oxiguitar-guitarpro/releases/latest), [MIDI](https://github.com/mateusrdp/oxiguitar-midi/releases/latest) and [Core Audio](https://github.com/mateusrdp/oxiguitar-coreaudio/releases/latest), then [Audio export](https://github.com/mateusrdp/oxiguitar-export/releases/latest), [NAM](https://github.com/mateusrdp/oxiguitar-nam/releases/latest), [Equalizer](https://github.com/mateusrdp/oxiguitar-eq/releases/latest) and [Wah-wah](https://github.com/mateusrdp/oxiguitar-wah/releases/latest). To update, install the newer files over the old.
 
 **The sound sets:** download `install.sh` from the [sound-set installer's latest release](https://github.com/mateusrdp/oxiguitar-bettersounds-soundfonts/releases/latest) and run `bash install.sh` in Terminal. It shows what it would download and asks first.
 
@@ -175,7 +185,7 @@ How can you help, you ask?
 | Linux | the AppImage: distributions with glibc 2.35 or newer (Debian 12 and later, Ubuntu 22.04+, Fedora 36+); the .deb and .rpm: glibc 2.39 or newer (Debian trixie and sid, Ubuntu 24.04+, Fedora 40+) | x86\_64, ARM64 |
 | macOS | the current release | Apple Silicon and Intel (one universal app) |
 
-Each [release](https://github.com/mateusrdp/oxiguitar/releases) has one download for your system: a portable .exe for Windows (in a zip); one AppImage for any Linux, which holds both the Wayland and the X11 build, starts the right one and plays through ALSA (which PipeWire desktops pass on to PipeWire); a .deb and an .rpm for Debian, Ubuntu and Fedora; one .dmg for macOS. **None carries the plugins** that open Guitar Pro files and play them: those live in repositories of their own ([oxiguitar-guitarpro](https://github.com/mateusrdp/oxiguitar-guitarpro), [oxiguitar-midi](https://github.com/mateusrdp/oxiguitar-midi), [oxiguitar-nam](https://github.com/mateusrdp/oxiguitar-nam), [oxiguitar-export](https://github.com/mateusrdp/oxiguitar-export) and the audio outputs), with releases, packages and updates of their own. The Linux package repositories below install OxiGuitar and its plugins together and keep them up to date.
+Each [release](https://github.com/mateusrdp/oxiguitar/releases) has one download for your system: a portable .exe for Windows (in a zip); one AppImage for any Linux, which holds both the Wayland and the X11 build, starts the right one and plays through ALSA (which PipeWire desktops pass on to PipeWire); a .deb and an .rpm for Debian, Ubuntu and Fedora; one .dmg for macOS. **None carries the plugins** that open Guitar Pro files and play them: those live in repositories of their own ([oxiguitar-guitarpro](https://github.com/mateusrdp/oxiguitar-guitarpro), [oxiguitar-midi](https://github.com/mateusrdp/oxiguitar-midi), [oxiguitar-nam](https://github.com/mateusrdp/oxiguitar-nam), [oxiguitar-export](https://github.com/mateusrdp/oxiguitar-export) and the audio outputs), with releases, packages and updates of their own. The Linux package repositories and the Homebrew tap install OxiGuitar and its plugins together and keep them up to date.
 
 Every release carries a SHA256SUMS file. The .deb, .rpm and .dmg register the Guitar Pro file types (.gp, .gpx, .gp5, .gp4, .gp3), so double-clicking a file opens OxiGuitar; the portable .exe and the AppImage register nothing, and the [user manual](https://mateusrdp.github.io/oxiguitar/installing.html) shows how to do it by hand. The [manual](https://mateusrdp.github.io/oxiguitar/) explains the whole program in a few short pages.
 

@@ -19,7 +19,19 @@ rm -rf oxiguitar
 cd my-plugin
 ```
 
-The template's `Cargo.toml` takes the SDK and the contract suite from OxiGuitar's repository on GitHub, at the same tag, `v1.0.0` (Cargo downloads the repository the first time). `v1.0.0` has interface 3.3, which the template asks for, so what you build loads in OxiGuitar 0.29 and later ([Interface versions](versions.md)). When a newer OxiGuitar comes out, change both tags to its own.
+The template's `Cargo.toml` takes the SDK and the contract suite from OxiGuitar's repository on GitHub, at the same tag, `v1.0.0` (Cargo downloads the repository the first time). `v1.0.0` has interface 3.3, which the template asks for, so what you build loads in OxiGuitar 1.0 and later ([Interface versions](versions.md)). When a newer OxiGuitar comes out, change both tags to its own.
+
+### With a coding agent
+
+OxiGuitar's repository has a skill for Claude and OpenCode that knows the interface, the packaging and the pitfalls, `oxiguitar-plugin`. Both programs read `.claude/skills/` in your project. In your plugin's folder:
+
+```sh
+mkdir -p .claude/skills/oxiguitar-plugin
+curl -fsSL -o .claude/skills/oxiguitar-plugin/SKILL.md \
+    https://raw.githubusercontent.com/mateusrdp/oxiguitar/develop/.claude/skills/oxiguitar-plugin/SKILL.md
+```
+
+[Quirks of our stack and target systems](https://github.com/mateusrdp/oxiguitar/blob/develop/docs/quirks.md) is worth reading with or without one.
 
 ## 2. Build and test it
 

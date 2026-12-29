@@ -239,10 +239,14 @@ pub(crate) fn show_rows(
     };
     let same_shape = shown.len() == rows.len()
         && model.row_count() == rows.len()
-        && shown
-            .iter()
-            .zip(&rows)
-            .all(|(a, b)| a.id == b.id && a.kind == b.kind && a.label == b.label);
+        && shown.iter().zip(&rows).all(|(a, b)| {
+            // An Info row's label is its message, which changes with
+            // what is typed: a new list for it took the keyboard from
+            // the next field and the refused text from its own (#447).
+            a.id == b.id
+                && a.kind == b.kind
+                && (a.label == b.label || a.kind == effect_form::Kind::Info)
+        });
     if same_shape {
         for (i, (old, new)) in shown.iter().zip(&rows).enumerate() {
             if old != new {
@@ -287,13 +291,17 @@ pub(crate) fn sync_track(app: &Shared, ui: &AppWindow) {
             .is_none_or(|x| x.track.index as usize != t);
         if moved {
             s.track_error = None;
+            s.track_own_notes = false;
         }
         let mut f = track_form::TrackForm::of(track);
         f.keep_pitches = s.track_keep_pitches;
+        if s.track_own_notes {
+            f.pattern = track_form::OTHER;
+        }
         let players = track_form::players(&s.plugins, f.instrument());
         let (message, error) = match &s.track_error {
             Some(e) => (e.clone(), true),
-            None => (f.preview(), false),
+            None => (f.preview(&s.tunings), false),
         };
         // The sections: asked again for another track, or when the
         // settings moved without the tab's doing.
@@ -315,6 +323,7 @@ pub(crate) fn sync_track(app: &Shared, ui: &AppWindow) {
             reopen,
             track_form::fields(
                 &f,
+                &s.tunings,
                 &message,
                 error,
                 t,
@@ -336,6 +345,24 @@ pub(crate) fn sync_track(app: &Shared, ui: &AppWindow) {
     show_rows(app, 2, rows, ui.get_track_fields(), |m| {
         ui.set_track_fields(m);
     });
+}
+
+/// Saves the track's tuning in settings.json under `name`, or forgets it
+/// when `name` is empty. The track doesn't change.
+fn name_tuning(app: &Shared, ui: &AppWindow, tuning: &[oxiguitar_model::Pitch], name: &str) {
+    {
+        let s = &mut *app.borrow_mut();
+        // Notes typed but refused aren't the track's: naming them would
+        // save the tuning it had before.
+        if s.track_error.is_none() && s.tunings.save(name, tuning) {
+            let saved = &s.tunings;
+            if let Err(e) = s.stored.update(tunings::KEY, |old| saved.to_value(old)) {
+                s.footer.push(Level::Error, e);
+            }
+        }
+    }
+    sync_footer(app);
+    sync_inspector(app, ui);
 }
 
 /// A row of the Track tab was used: the track's settings as one change,
@@ -388,10 +415,19 @@ pub(crate) fn track_changed(app: &Shared, id: &str, value: i32, text: &str) {
         return;
     }
     let mut form = track_form::TrackForm::of(track);
+    if id == "tuning-name" {
+        if let Ok(tuning) = form.tuning() {
+            name_tuning(app, &ui, &tuning, text);
+        }
+        return;
+    }
+    if id == "pattern" {
+        app.borrow_mut().track_own_notes = value == track_form::OTHER;
+    }
     form.keep_pitches = keep;
     let plugins = app.borrow().plugins.clone();
     let before = track_form::players(&plugins, form.instrument());
-    track_form::changed(&mut form, id, value, text);
+    track_form::changed(&mut form, &app.borrow().tunings, id, value, text);
     // "Played by" picks among the instruments for the track's class as
     // the fields now give it; another class drops a choice it can't keep.
     let players = track_form::players(&plugins, form.instrument());
@@ -416,6 +452,11 @@ pub(crate) fn track_changed(app: &Shared, id: &str, value: i32, text: &str) {
     };
     app.borrow_mut().track_error = None;
     if settings == was {
+        // The drop-down already shows what was picked: showing the rows
+        // anew puts back what the track has (a key does nothing to Other).
+        if matches!(id, "pattern" | "key") {
+            app.borrow_mut().shown_rows[2].clear();
+        }
         sync_inspector(app, &ui);
         return;
     }

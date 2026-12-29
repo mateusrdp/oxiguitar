@@ -1,0 +1,35 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 249639e..e86a891 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -47,7 +47,7 @@ rustfft = "6.4.1"
+ # running, on a processor with AVX2 and FMA (every Intel Mac that runs a
+ # current macOS); elsewhere the same file runs the plain code. It rounds
+ # differently from the plain build, within NAM Core's bounds.
+-[target.'cfg(not(all(target_arch = "aarch64", any(target_os = "linux", target_os = "macos", all(target_os = "windows", target_env = "msvc")))))'.dependencies]
++[target.'cfg(not(all(target_arch = "aarch64", any(target_os = "linux", target_os = "android", target_os = "macos", all(target_os = "windows", target_env = "msvc")))))'.dependencies]
+ nam-rs = { version = "0.5.1", features = ["fma"] }
+ 
+ # x86_64 Linux and Windows: only with the feature x86-64-v3, which also
+@@ -66,7 +66,7 @@ NeuralAmpModeler-rs = { version = "4.0.0", default-features = false, optional =
+ #
+ # aarch64 on Linux, macOS and Windows: always (NEON is part of every aarch64
+ # target, and Windows 11 on ARM64 has the ARMv8.1 atomics the library needs).
+-[target.'cfg(all(target_arch = "aarch64", any(target_os = "linux", target_os = "macos", all(target_os = "windows", target_env = "msvc"))))'.dependencies]
++[target.'cfg(all(target_arch = "aarch64", any(target_os = "linux", target_os = "android", target_os = "macos", all(target_os = "windows", target_env = "msvc"))))'.dependencies]
+ NeuralAmpModeler-rs = { version = "4.0.0", default-features = false }
+ 
+ # Plugins deny `unsafe` rather than forbid it: `export_plugin!` allows it on
+diff --git a/build.rs b/build.rs
+index 5a8fbc8..c9cc3b7 100644
+--- a/build.rs
++++ b/build.rs
+@@ -37,7 +37,7 @@ fn main() {
+         && (linux || windows)
+         && arch == "x86_64"
+         && level.iter().all(|f| has(f));
+-    let aarch64 = arch == "aarch64" && (os == "linux" || os == "macos" || windows);
++    let aarch64 = arch == "aarch64" && (os == "linux" || os == "android" || os == "macos" || windows);
+     if x86_64_v3 {
+         println!("cargo::rustc-cfg=x86_64_v3");
+     }

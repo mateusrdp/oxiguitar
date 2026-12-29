@@ -9,7 +9,7 @@ Download the one file for your system from the [releases page](https://github.co
 | Fedora | the dnf repository ([Linux](install-linux.md)), or `oxiguitar-VERSION-1.x86_64.rpm` (or `.aarch64`) | `sudo dnf install oxiguitar`, or `sudo dnf install ./oxiguitar-*.rpm` |
 | Any Linux, as a Flatpak | the Flatpak repository ([Linux](install-linux.md)), or `OxiGuitar-VERSION-x86_64.flatpak` (or `-aarch64`) | `flatpak install oxiguitar io.github.mateusrdp.OxiGuitar`, or `flatpak install ./OxiGuitar-*.flatpak` |
 | Windows 10 and 11 | `OxiGuitar-VERSION-windows-x86_64.zip` or `-arm64` | Unzip anywhere and run `oxiguitar.exe` |
-| macOS | `OxiGuitar-VERSION-macos-universal.dmg` | Open it and drag OxiGuitar to Applications |
+| macOS | Homebrew ([macOS](install-macos.md#homebrew)), or `OxiGuitar-VERSION-macos-universal.dmg` | `brew install --cask oxiguitar`, or open the .dmg and drag OxiGuitar to Applications |
 
 The AppImage needs glibc 2.35 or newer (Debian 12 or later, Ubuntu 22.04 or later, Fedora 36 or later); the .deb and .rpm need glibc 2.39 or newer (Debian trixie or sid, Ubuntu 24.04, Fedora 40 or later). The .deb and .rpm recommend the Guitar Pro, MIDI, ALSA and PipeWire plugins' packages: from our repositories they are installed with it; from a downloaded file, install the plugins' packages too. They suggest the Picking, Vibrato and Volume plugins, among others: install those yourself (`sudo apt install oxiguitar-picking oxiguitar-vibrato oxiguitar-volume`, or `dnf install` with the same names). They also install `oxiguitar-cli`, a command-line tool that prints a file's contents, converts it to Guitar Pro 7's .gp, and engraves it to PNG and PDF (`oxiguitar-cli --help`), and both programs' manual pages (`man oxiguitar`, `man oxiguitar-cli`).
 

@@ -86,6 +86,7 @@ mod tool_dialogs;
 mod track_form;
 mod track_sections;
 mod tracks;
+mod tunings;
 mod window_events;
 mod worker;
 mod zoom;
@@ -253,6 +254,12 @@ struct App {
     /// Keep the notes' pitches (else their frets) when the Track tab
     /// changes the strings.
     track_keep_pitches: bool,
+    /// "Other" was picked for the track's tuning. The strings alone can't
+    /// tell while they still make a tuning with a name, and without this
+    /// the tab went back to that name and never showed the notes (#447).
+    track_own_notes: bool,
+    /// The user's own tunings, as settings.json has them.
+    tunings: tunings::Tunings,
     /// Why the Track tab's last change couldn't be applied.
     track_error: Option<String>,
     /// The track's plugin settings and order of effects as the Track tab
@@ -523,6 +530,8 @@ fn main() -> Result<(), slint::PlatformError> {
         editing: editing::Editing::default(),
         shown_rows: Default::default(),
         track_keep_pitches: true,
+        track_own_notes: false,
+        tunings: tunings::Tunings::default(),
         track_error: None,
         sections_seen: Default::default(),
         sections_touched: false,
@@ -708,6 +717,7 @@ fn main() -> Result<(), slint::PlatformError> {
         }
         s.folds = folds::Folds::from_value(startup.settings.get(folds::KEY).as_ref());
         s.stored = startup.settings;
+        s.tunings = tunings::Tunings::from_value(s.stored.get(tunings::KEY).as_ref());
         s.prefs = prefs;
         // s.zoom and s.ui_zoom default to 1.0; restore the persisted
         // values so settings_changed() does not overwrite them with defaults.

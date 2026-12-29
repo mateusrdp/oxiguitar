@@ -1,0 +1,155 @@
+# The Android spike (spikes/android, M10; docs/design/android.md): builds its
+# APK with Slint's own backend (Skia) and with a small one of ours (FemtoVG),
+# weighs both, and tries them on emulators. Advisory, like the other spikes:
+# not part of ci-success. The arm64 APKs are kept for 14 days to try on a
+# phone. They are signed with a debug key made in the run, never a real one.
+name: Android spike
+
+on:
+  pull_request:
+    paths:
+      - "spikes/android/**"
+      - ".github/workflows/spike-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  # Must match rust-version in Cargo.toml.
+  MSRV: "1.99"
+
+jobs:
+  build:
+    name: APK (${{ matrix.abi }}, ${{ matrix.renderer }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        renderer: [skia, femtovg]
+        include:
+          - { abi: arm64-v8a, target: aarch64-linux-android }
+          - { abi: x86_64, target: x86_64-linux-android }
+        abi: [arm64-v8a, x86_64]
+    defaults:
+      run:
+        working-directory: spikes/android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.MSRV }}
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/android
+          key: ${{ matrix.abi }}-${{ matrix.renderer }}
+      - name: What the runner has
+        run: |
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/ndk"
+          java -version
+      - name: The amp model
+        # NeuralAmpModelerCore's example (MIT), at the commit the other spikes use.
+        run: |
+          mkdir -p "$RUNNER_TEMP/assets/nam"
+          curl -fsSL --retry 8 --retry-all-errors -o "$RUNNER_TEMP/assets/nam/wavenet_a1_standard.nam" \
+            https://raw.githubusercontent.com/sdatkinson/NeuralAmpModelerCore/0b3d3c97b0859a3a8c92a8628c4dd89a25eb5842/example_models/wavenet_a1_standard.nam
+      - name: Build
+        env:
+          SPIKE_ASSETS: ${{ runner.temp }}/assets
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          ./build-apk.sh ${{ matrix.abi }} ${{ matrix.renderer }} "out/oxiguitar-spike-${{ matrix.renderer }}-${{ matrix.abi }}.apk" gp gp5 midi nam aaudio
+      - name: The same plugins linked into one library
+        if: matrix.renderer == 'femtovg'
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          var="$(echo ${{ matrix.target }} | tr a-z- A-Z_)"
+          export "CARGO_TARGET_${var}_LINKER=$clang/${{ matrix.target }}26-clang"
+          for features in "" nam; do
+            cargo build --release --locked --target ${{ matrix.target }} -p spike-linked --features "$features"
+            echo "linked ($features): $(stat -c %s target/${{ matrix.target }}/release/libspike_linked.so) bytes"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: oxiguitar-spike-${{ matrix.renderer }}-${{ matrix.abi }}
+          path: spikes/android/out/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  emulator:
+    name: Android ${{ matrix.api }}${{ matrix.pages }} (${{ matrix.renderer }})
+    needs: build
+    if: "!cancelled()"
+    runs-on: ubuntu-24.04
+    env:
+      # avdmanager and the emulator don't agree on where devices are kept.
+      ANDROID_AVD_HOME: /home/runner/avd
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, image: google_apis, renderer: skia }
+          - { api: 36, image: google_apis, renderer: femtovg }
+          - { api: 36, image: google_apis_ps16k, pages: " with 16 KB pages", renderer: femtovg }
+          - { api: 26, image: google_apis, renderer: femtovg }
+          - { api: 26, image: google_apis, renderer: skia }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: oxiguitar-spike-${{ matrix.renderer }}-x86_64
+      - name: A sound set, KVM and the emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends timgm6mb-soundfont imagemagick
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64"
+          yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n spike -k "$image" -d pixel_6
+      - name: Try it
+        timeout-minutes: 15
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          emulator -avd spike -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 4 -memory 4096 > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -n 40 emulator.log; exit 1; }
+          sleep 10
+          spikes/android/try-on-emulator.sh oxiguitar-spike-${{ matrix.renderer }}-x86_64.apk ${{ matrix.renderer }} /usr/share/sounds/sf2/TimGM6mb.sf2 out
+      - name: The screenshots in one small picture, as text (for who reads only logs)
+        if: always()
+        run: |
+          montage out/*.png -resize 300x600 -geometry +4+4 -tile 5x -background gray -quality 55 out/sheet.jpg
+          echo "SHEET-BEGIN"; base64 -w 1000 out/sheet.jpg; echo "SHEET-END"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-${{ matrix.api }}-${{ matrix.image }}-${{ matrix.renderer }}
+          path: out
+          retention-days: 14
+
+  nam:
+    name: NeuralAmpModeler-rs for Android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.MSRV }}
+          targets: aarch64-linux-android
+      - name: Does it build?
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          cargo new --lib "$RUNNER_TEMP/nam-try" && cd "$RUNNER_TEMP/nam-try"
+          cargo add NeuralAmpModeler-rs@4.0.0 --no-default-features
+          cargo build --release --target aarch64-linux-android 2>&1 | tail -n 60

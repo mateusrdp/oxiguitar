@@ -1,0 +1,13 @@
+{
+  "interface": "3.3",
+  "id": "oxiguitar.audio-aaudio",
+  "name": "AAudio",
+  "version": "0.0.0",
+  "description": "Plays OxiGuitar's sound through AAudio, Android's own audio interface.",
+  "authors": ["The OxiGuitar contributors"],
+  "license": "GPL-3.0-or-later",
+  "conditions": { "os": ["android"] },
+  "services": [
+    { "interface": "audio-device", "id": "aaudio", "name": "AAudio", "priority": 10 }
+  ]
+}

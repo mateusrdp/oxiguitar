@@ -57,12 +57,6 @@ Tools used only to test OxiGuitar, never part of what it ships:
 | --- | --- | --- | --- |
 | [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and [libfuzzer-sys](https://github.com/rust-fuzz/libfuzzer) | The rust-fuzz project; libFuzzer by the LLVM project | MIT OR Apache-2.0; libFuzzer under the LLVM licence (NCSA) | Fuzzing the file readers (`fuzz/`) |
 
-Checked for later milestones (licences confirmed 15 October 2026, see ROADMAP.md):
-
-| Crate | License | Note |
-| --- | --- | --- |
-| [midir](https://github.com/Boddlnagg/midir) | MIT | MIDI ports (M8) |
-
 ## Fonts and assets
 
 | Asset | Authors | License | Use |

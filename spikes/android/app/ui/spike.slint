@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Button, Palette } from "std-widgets.slint";
+
+// One tile of the page, in logical pixels at the zoom it was drawn for.
+export struct Tile {
+    x: length,
+    y: length,
+    size: length,
+    image: image,
+}
+
+export component SpikeWindow inherits Window {
+    title: "OxiGuitar spike";
+    background: #202124;
+    preferred-width: 411px;
+    preferred-height: 860px;
+
+    in property <[Tile]> tiles;
+    in property <length> canvas-width;
+    in property <length> canvas-height;
+    in property <string> status;
+    in property <string> report;
+    in property <bool> playing;
+    in property <bool> nam;
+
+    // The playback cursor, in canvas pixels.
+    in property <bool> cursor-shown;
+    in property <length> cursor-x;
+    in property <length> cursor-y;
+    in property <length> cursor-height;
+
+    // The zoom on top of the tiles' own: 1 but for a pinch under way, and
+    // until the page engraved at the new zoom replaces the old one.
+    in-out property <float> live: 1;
+    in-out property <length> view-x <=> page.content-x;
+    in-out property <length> view-y <=> page.content-y;
+    out property <length> view-width: page.width;
+    out property <length> view-height: page.height;
+
+    // Where the buttons' corners are, for CI to tap them.
+    public pure function places() -> [Point] {
+        return [play.absolute-position, open.absolute-position, nam.absolute-position,
+            longer.absolute-position, report.absolute-position];
+    }
+
+    callback view-changed();
+    callback resized();
+    callback pinched(float);
+    callback play();
+    callback pick();
+    callback longer();
+    callback toggle-nam();
+    callback measure();
+    // Asked on every frame while the song plays, and never otherwise.
+    callback play-frame(duration);
+
+    property <duration> tick: root.playing ? animation-tick() : 0ms;
+    changed tick => {
+        if (root.playing) {
+            root.play-frame(root.tick);
+        }
+    }
+
+    VerticalLayout {
+        padding-top: root.safe-area-insets.top;
+        padding-bottom: root.safe-area-insets.bottom;
+        padding-left: root.safe-area-insets.left;
+        padding-right: root.safe-area-insets.right;
+
+        pinch := ScaleRotateGestureHandler {
+            property <length> start-x;
+            property <length> start-y;
+            property <length> at-x;
+            property <length> at-y;
+            property <float> from: 1;
+
+            started => {
+                self.from = root.live;
+                self.start-x = page.content-x;
+                self.start-y = page.content-y;
+                self.at-x = self.center.x;
+                self.at-y = self.center.y;
+            }
+            updated => {
+                root.live = self.from * self.scale;
+                // What was under the fingers stays under them.
+                page.content-x = self.center.x - (self.at-x - self.start-x) * self.scale;
+                page.content-y = self.center.y - (self.at-y - self.start-y) * self.scale;
+            }
+            ended => { root.pinched(root.live); }
+
+            page := Flickable {
+                content-width: max(self.width, root.canvas-width * root.live);
+                content-height: max(self.height, root.canvas-height * root.live);
+                changed content-x => { root.view-changed(); }
+                changed content-y => { root.view-changed(); }
+                changed width => { root.resized(); }
+                changed height => { root.resized(); }
+
+                for t in root.tiles: Image {
+                    x: t.x * root.live;
+                    y: t.y * root.live;
+                    width: t.size * root.live;
+                    height: t.size * root.live;
+                    source: t.image;
+                }
+                if root.cursor-shown: Rectangle {
+                    x: root.cursor-x * root.live;
+                    y: root.cursor-y * root.live;
+                    width: 2px;
+                    height: root.cursor-height * root.live;
+                    background: #3b82f6;
+                }
+            }
+        }
+
+        if root.report != "": Text {
+            text: root.report;
+            color: white;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.status;
+            color: white;
+            overflow: elide;
+            horizontal-alignment: center;
+        }
+        // Two rows: five buttons are wider than a phone.
+        HorizontalLayout {
+            padding: 6px;
+            padding-bottom: 0px;
+            spacing: 6px;
+            play := Button { text: root.playing ? "Stop" : "Play"; clicked => { root.play(); } }
+            open := Button { text: "Open"; clicked => { root.pick(); } }
+            nam := Button { text: root.nam ? "NAM on" : "NAM off"; clicked => { root.toggle-nam(); } }
+        }
+        HorizontalLayout {
+            padding: 6px;
+            spacing: 6px;
+            longer := Button { text: "Song x50"; clicked => { root.longer(); } }
+            report := Button { text: "Report"; clicked => { root.measure(); } }
+        }
+    }
+}

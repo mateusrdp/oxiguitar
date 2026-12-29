@@ -66,6 +66,27 @@ The spikes workflow runs both on every target and prints the measurements as not
 
 `amp DI.sf2 GM.sf2 MODEL.nam CAB.wav OUT-DIR NAME` (feature `nam2`: x86_64, Rust 1.99, `RUSTFLAGS="-C target-cpu=x86-64-v3"`): the song's guitar from a DI sound set through NeuralAmpModeler-rs (amp model, then the cabinet impulse response through its convolution engine) over bass and drums, as 16-bit WAV files for listening; nam-rs runs the same model to compare speed and output. The spikes workflow's `listen` job, started by hand, renders FreePats' DI guitars through four amp captures and keeps them as the artifact `listening-di`.
 
+## android/ — the viewer and player on Android (M10)
+
+Does the core, with its renderer, its plugin host and its released plugins, work on Android, and what does it cost? Results and the decisions that follow: [docs/design/android.md](../docs/design/android.md).
+
+| File | What it is |
+| --- | --- |
+| `app/` | The app: the window (`app.rs`, `ui/spike.slint`), engraving and tiles (`worker.rs`), the player (`sound.rs`), the measurements (`measure.rs`), Android's side (`android.rs`) and a Slint backend without Skia (`backend.rs`). It takes `canvas.rs` and `cursor.rs` from the desktop app as they are. |
+| `java/` | The activity: the document picker and what the system's bars cover. |
+| `plugins/` | The released plugins as libraries for another target, and AAudio as an ordinary plugin (which can't work: android.md). |
+| `linked/` | The same plugins in one library, only to weigh it. |
+| `build-apk.sh` | Builds an APK, without Gradle. |
+| `try-on-emulator.sh` | Drives it on an emulator and prints what it measures. |
+
+**On a phone:** open the newest run of the workflow "Android spike", download `oxiguitar-spike-skia-arm64-v8a` and `oxiguitar-spike-femtovg-arm64-v8a` (kept 14 days), unzip them and install both APKs. They are apps of their own ("OxiGuitar skia" and "OxiGuitar femtovg"), signed with a key made for that run: remove an older one first. Then, in each:
+
+1. Tap **Open** and pick a SoundFont (`.sf2`). Tap Open again for a song of yours (`.gp` or `.gp5`), or **Song x50** for a long one.
+2. Scroll and pinch for a while, then tap **Report**.
+3. Tap **Play**, wait 20 seconds, tap **Stop**. Tap **NAM off** to turn it on, and play again. Tap **Report** and take a screenshot.
+
+**On a Linux desktop**, without Android: `./pack-plugins.sh x86_64-unknown-linux-gnu /tmp/spike/plugins gp gp5 midi`, a SoundFont in `/tmp/spike/soundfonts/`, then `cargo run --release -p spike-android --features desktop --bin spike-desktop -- /tmp/spike ../../fixtures/gp/oxiguitar-test-song.gp`.
+
 ## flatpak/ — the Flatpak (#163), no longer here
 
 The Flatpak spike (session 40, oxiguitar#260) became the release packaging: the manifest is `scripts/package/io.github.mateusrdp.OxiGuitar.yml`, the launcher `scripts/package/oxiguitar-start`, and the release workflow's "Flatpak" job builds and tests the bundles. The plugins' Flatpak extensions are made by oxiguitar-packages' plugin-release.yml. What the spike measured is in [docs/design/flatpak.md](../docs/design/flatpak.md).

@@ -1,0 +1,13 @@
+[package]
+name = "spike-plugin-midi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+oxiguitar-midi-plugin = { workspace = true, features = ["oxp"] }
