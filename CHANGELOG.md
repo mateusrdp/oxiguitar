@@ -4,6 +4,8 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-29
+
 ### Added
 
 - **A skill for writing plugins with a coding agent** (`.claude/skills/oxiguitar-plugin`), read by Claude and OpenCode: choosing the contribution, the template, the rules of the interface, testing, packaging and what to check when a plugin doesn't load.
