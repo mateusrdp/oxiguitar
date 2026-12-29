@@ -58,6 +58,8 @@ pub struct Read {
 
 `data` is the whole file. **Treat it as untrusted**: any file a user has can be damaged or made on purpose to break readers. Every problem is an `Error` that says where (its `offset` in bytes, and a `context` such as "bar 12, track 2"), never a panic, an endless loop or an allocation of whatever size the file claims. The contract suite feeds every reader an empty file, a kilobyte of zeros and its own signature alone (the smallest file its first signature recognises, `Signature::smallest_file`); fuzz yours too if it reads a binary format ([Testing](testing.md)).
 
+Files are read on a thread of their own. When a file leaves something for the user to pick, such as one song of a songbook, `read` may open a window of yours and wait for its answer ([Your own UI in Slint](ui.md)): take it from `Ui::callback`, and stop waiting at `Ui::closed`. When `show_view` gives an error there is nobody to ask, as in the CLI: read what makes most sense.
+
 The **log** is what the file holds that the score can't carry, or carries only roughly: an effect OxiGuitar doesn't have, a value out of range that was clamped, a bar that didn't add up. Report it rather than dropping it silently. Each entry has a `level` (`Info` when nothing was lost, `Warning` when something was), a `message`, the first `place` it happened, and a `count`: one entry per kind of problem, counted, not one per bar. `oxiguitar-cli info FILE` prints the log; the window doesn't show it yet.
 
 The template's reader:

@@ -91,8 +91,7 @@ impl oxiguitar_host::Core for WindowCore {
         use oxiguitar_host::api::view::Place;
         let view = view.clone();
         match place {
-            Place::Window => slint::invoke_from_event_loop(move || plugin_ui::open_window(&view))
-                .map_err(|_| "the window is closing".to_owned()),
+            Place::Window => plugin_ui::show_window(view),
             Place::Top | Place::Bottom | Place::Left | Place::Right => {
                 slint::invoke_from_event_loop(move || {
                     if let Some(app) = APP.with(|a| a.borrow().clone()) {
