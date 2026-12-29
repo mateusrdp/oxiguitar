@@ -47,6 +47,7 @@ Suggests:
  oxiguitar-tuxguitar,
  oxiguitar-powertab,
  oxiguitar-tabit,
+ oxiguitar-alphatex,
 Built-Using:
  ${oxiguitar:Built-Using},
 Description: guitar tablature and score viewer
@@ -63,4 +64,5 @@ Description: guitar tablature and score viewer
  oxiguitar-nam (amplifier models), oxiguitar-eq (an equalizer),
  oxiguitar-musicxml (MusicXML files), oxiguitar-midi-file (MIDI files),
  oxiguitar-tuxguitar (TuxGuitar files), oxiguitar-powertab (Power Tab
- files) and oxiguitar-tabit (TabIt files), suggested.
+ files), oxiguitar-tabit (TabIt files) and oxiguitar-alphatex (alphaTex
+ files), suggested.

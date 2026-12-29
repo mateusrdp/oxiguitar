@@ -4,6 +4,9 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- **alphaTex files** open and save through a new plugin, [oxiguitar-alphatex](https://github.com/mateusrdp/oxiguitar-alphatex): the text format of [alphaTab](https://alphatab.net), by Daniel Kuschny and contributors. It also adds **Copy as alphaTex** to the page's right-click menu: the selected bars, as text to paste into a note. The `.deb` and `.rpm` suggest it beside the other format plugins.
 ### Changed
 
 - **Pull requests and pushes are tested on Linux only**, with at most a `.deb` ([CONTRIBUTING.md](CONTRIBUTING.md#what-ci-tests)), and not at all for documents or for files that passed already. The label `skip-tests` leaves the lints only; `test-windows` and `test-macos` add a system. The test builds of `develop` are for Linux x86_64. Windows, macOS and every package are tried before each release, by the Release button's pre-flight, or when a workflow is started by hand for them.
