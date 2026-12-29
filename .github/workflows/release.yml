@@ -13,11 +13,14 @@
 #
 # - A pushed v* tag (only Mateus creates them) builds everything and attaches
 #   it, with SHA256SUMS, to a draft release for him to check and publish.
-# - Started by hand (Actions → Release packages → Run workflow), or on a pull
-#   request that changes the packaging, it builds and tests the packages and
-#   keeps them under the run for 14 days, with a ~dev version. Each package
-#   is uploaded unzipped (archive: false), so it downloads as the .deb,
+# - Started by hand (Actions → Release packages → Run workflow), it builds and
+#   tests the packages of the systems named and keeps them under the run for 14
+#   days, with a ~dev version. The Release button does it for every system on
+#   develop before each release, as nothing before that tries them all. Each
+#   package is uploaded unzipped (archive: false), so it downloads as the .deb,
 #   .rpm, .AppImage, .zip or .dmg itself.
+# - On a pull request that changes the packaging, the .deb packages for x86_64
+#   alone (the plan job, CONTRIBUTING.md, "What CI tests").
 #
 # Every package is installed or opened and smoke-tested: the .deb in Debian
 # sid, the .rpm in Fedora, the AppImage on the runner, the .exe's resources,
@@ -28,6 +31,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      systems:
+        description: "The systems to package for, space separated: linux, windows, macos"
+        type: string
+        default: linux
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -45,7 +53,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -55,8 +63,19 @@ env:
   SAMPLE: fixtures/gp/oxiguitar-test-song.gp
 
 jobs:
+  plan:
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
+    with:
+      systems: |
+        {"linux": [
+          {"arch": "x86_64", "os": "ubuntu-24.04"},
+          {"arch": "aarch64", "os": "ubuntu-24.04-arm", "extra": true}
+        ]}
+
   meta:
     name: Version and licences
+    needs: plan
+    if: needs.plan.outputs.linux == 'true' || needs.plan.outputs.windows == 'true' || needs.plan.outputs.macos == 'true'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -84,16 +103,16 @@ jobs:
 
   linux:
     name: Linux (${{ matrix.arch }})
-    needs: meta
+    needs: [plan, meta]
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: x86_64, os: ubuntu-24.04 }
-          - { arch: aarch64, os: ubuntu-24.04-arm }
+        include: ${{ fromJSON(needs.plan.outputs.systems).linux }}
     env:
       VERSION: ${{ needs.meta.outputs.version }}
+      DEB_ONLY: ${{ needs.plan.outputs.deb_only }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -124,8 +143,10 @@ jobs:
           echo "SMOKE_HOME=$RUNNER_TEMP/smoke-home" >> "$GITHUB_ENV"
       # The .deb and .rpm of each build; the AppImages come from the
       # "AppImage" job, built on Ubuntu 22.04.
-      - run: scripts/package/linux.sh all "$VERSION" wayland
-      - run: scripts/package/linux.sh all "$VERSION" x11
+      - run: |
+          kind="$([[ "$DEB_ONLY" == true ]] && echo deb || echo all)"
+          scripts/package/linux.sh "$kind" "$VERSION" wayland
+          scripts/package/linux.sh "$kind" "$VERSION" x11
       # The core installs without plugins (it recommends the Guitar Pro,
       # MIDI and audio output ones, suggests picking, vibrato, volume, NAM, the equalizer, the wah, MusicXML and MIDI files) and,
       # given a released Guitar Pro plugin in an OxiGuitar home, opens the
@@ -175,6 +196,7 @@ jobs:
               dist/*.deb
           '
       - name: Test the .rpm packages on Fedora
+        if: env.DEB_ONLY != 'true'
         run: |
           docker run --rm -e OXIGUITAR_HOME=/smoke-home -v "$SMOKE_HOME:/smoke-home" -v "$PWD:/w" -w /w fedora:latest bash -euxc '
             dnf install -y shared-mime-info desktop-file-utils xorg-x11-server-Xvfb xorg-x11-xauth weston mesa-dri-drivers mesa-libEGL
@@ -215,13 +237,15 @@ jobs:
           archive: false
           retention-days: 14
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
+      - if: env.DEB_ONLY != 'true'
+        uses: actions/upload-artifact@v7
         with:
           path: dist/oxiguitar-[0-9]*.rpm
           archive: false
           retention-days: 14
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
+      - if: env.DEB_ONLY != 'true'
+        uses: actions/upload-artifact@v7
         with:
           path: dist/oxiguitar-x11-*.rpm
           archive: false
@@ -233,7 +257,8 @@ jobs:
     # The AppImages run on any Linux, so their programs are built on Ubuntu
     # 22.04, the oldest LTS in standard support, as the AppImage catalog asks
     # (scripts/package/build-linux.sh), and checked to need no newer glibc.
-    needs: meta
+    needs: [plan, meta]
+    if: needs.plan.outputs.linux == 'true' && needs.plan.outputs.deb_only != 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -385,7 +410,8 @@ jobs:
     # oxiguitar-packages' Site workflow imports the bundles of published
     # releases into our Flatpak repository; its plugins are extensions made
     # by oxiguitar-packages' plugin-release.yml.
-    needs: meta
+    needs: [plan, meta]
+    if: needs.plan.outputs.linux == 'true' && needs.plan.outputs.deb_only != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -502,7 +528,8 @@ jobs:
 
   windows:
     name: Windows (${{ matrix.arch }})
-    needs: meta
+    needs: [plan, meta]
+    if: needs.plan.outputs.windows == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -587,8 +614,12 @@ jobs:
 
   macos:
     name: macOS (universal)
-    needs: meta
+    needs: [plan, meta]
+    if: needs.plan.outputs.macos == 'true'
     runs-on: macos-15
+    concurrency:
+      group: macos
+      queue: max
     env:
       VERSION: ${{ needs.meta.outputs.version }}
     steps:
@@ -647,9 +678,9 @@ jobs:
 
   release:
     name: Draft release
-    # Collecting the packages and their checksums runs on every build, so a
-    # build by hand tests it before a tag relies on it; only a v* tag goes on
-    # to create the draft release.
+    # Collecting the packages and their checksums runs whenever every system was
+    # built, so the pre-flight tests it before a tag relies on it; only a v* tag
+    # goes on to create the draft release.
     needs: [meta, linux, appimage, flatpak, windows, macos]
     runs-on: ubuntu-24.04
     permissions:

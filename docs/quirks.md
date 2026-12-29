@@ -210,8 +210,10 @@ Found by the spike and the app ([design/android.md](design/android.md)).
 
 ## GitHub Actions and releases
 
-- **Release at most three repositories at a time.** Around twenty at once left macOS jobs waiting for hours.
-- **A job that never got a runner is "cancelled" with zero steps**, and the package check after it then fails because a file is missing. Neither is a fault of the code: re-run the failed jobs.
+- **Start as many releases as you like**: the Release button makes them take turns, OxiGuitar in one lane and every other repository in another, so they use two Macs at most.
+- **GitHub cancels a job that got no runner in 15 minutes**, with zero steps and the note "not acquired by Runner". `timeout-minutes` doesn't count that wait, so nothing makes it longer. `retry.yml` runs such a job again, up to ten attempts.
+- **`failure()` doesn't see a job that never got a runner**, so a later job with `!failure()` still runs, and then fails because a file is missing. Ask for `needs.JOB.result == 'success'` instead.
+- **Pull requests are tested on Linux only**, so a fault of Windows, macOS or a package shows in the Release button's pre-flight ([What CI tests](../CONTRIBUTING.md#what-ci-tests)). Ask for a system earlier with a label or Run workflow. A new job that needs a Mac takes `macos` as its concurrency group, with `queue: max`.
 - **A release that stopped half way is resumed** by running it again with the same version. Don't merge into that repository meanwhile.
 - **`releases/latest` skips pre-releases and drafts**, and answers 404 when there is nothing else.
 - **GitHub's API allows 60 requests an hour from one address without a token**, and CI's runners share addresses. Pass `GH_TOKEN` in any step that asks it.
