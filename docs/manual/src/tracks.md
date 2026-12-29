@@ -42,7 +42,7 @@ A tuning that can't be (a wrong note, or notes that don't match the strings) say
 
 Pick **Other** under Pattern, and two more rows show:
 
-1. **Notes, lowest first**: the note of each open string, from the lowest: `B1 A2 E3 B3 E4 D5`. Write sharps as `#` and flats as `b`. The number is the octave (a guitar's lowest string is E2, its highest E4); a note without one goes above the note before it. Give one note per string: for another number of strings, pick Standard, change **Strings**, then pick Other again.
+1. **Notes**: the note of each open string, from the lowest: `B1 A2 E3 B3 E4 D5`. Write sharps as `#` and flats as `b`. The number is the octave (a guitar's lowest string is E2, its highest E4); a note without one goes above the note before it. Give one note per string: for another number of strings, pick Standard, change **Strings**, then pick Other again.
 2. **Save as**: a name for the tuning. From then on it is in the Pattern list, after Other, for every track and every song. Picking it sets the track's strings too.
 
 To rename a saved tuning, pick it and change its name. To change its notes, type the new ones and save them under the same name. To forget it, pick it and clear its name; tracks that use it keep their strings.
