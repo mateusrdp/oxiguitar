@@ -20,7 +20,7 @@ The parity check ROADMAP.md's "The way to v1.0" calls for before the beta ("Then
   - image export from the window;
   - a speed trainer.
 - **Power Tab Editor** has nothing OxiGuitar lacks except its own formats (#223) and three small tools (replacement, naming the chord under the caret, autosave with recovery); see "Power Tab Editor".
-- **Formats**: Guitar Pro 8 and TuxGuitar also import PowerTab and TablEdit, and write ASCII tab; TuxGuitar writes LilyPond and Guitar Pro 3 and 4 files; alphaTab reads CapXML and alphaTex. MuseScore and ABC are out (9 Nov 2026), and the formats #223 adds (Capella, alphaTex) wait until after v1.0 (16 Nov 2026); Power Tab's `.ptb` is read by the Power Tab plugin (#384, 6 Dec 2026).
+- **Formats**: Guitar Pro 8 and TuxGuitar also import PowerTab and TablEdit, and write ASCII tab; TuxGuitar writes LilyPond and Guitar Pro 3 and 4 files; alphaTab reads CapXML. MuseScore and ABC are out (9 Nov 2026), and Capella (#223) waits until after v1.0 (16 Nov 2026); Power Tab's `.ptb` is read by the Power Tab plugin (#384, 6 Dec 2026), and alphaTex read and written by the alphaTex plugin (29 Dec 2026).
 - **Not planned**: line-in (M9, dropped on 25 Dec 2026), Guitar Pro's song store. Audio tracks came with the clips plugin (#240). **Out by decision**: the automation and stem tools of Guitar Pro's palette (19 Oct 2026).
 
 "Gaps worth deciding before the beta", at the end, ranks the gaps for Mateus.
@@ -132,7 +132,7 @@ The parity check ROADMAP.md's "The way to v1.0" calls for before the beta ("Then
 | TabIt | ? | ? | ? | Read, write: .tbt (Plugin) |
 | ASCII tab | Read, write | Write | No | No |
 | CapXML (Capella) | No | No | Read | No (#223, after v1.0) |
-| alphaTex | No | No | Read, write | No (#223, after v1.0) |
+| alphaTex | No | No | Read, write | Read, write: .atex (Plugin) |
 | LilyPond | No | Write | No | No |
 | MuseScore, ABC | No | No | No | Out (9 Nov 2026) |
 | PDF | Write | Write | No | Write |
