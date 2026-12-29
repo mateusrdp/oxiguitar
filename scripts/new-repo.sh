@@ -338,6 +338,9 @@ is the part every pull request meets first.
 - Feature branches are squash-merged into \`develop\`; \`develop\` is merged
   into \`main\` with a merge commit.
 - CI must be green. The \`ci-success\` check sums up every other job.
+- CI tests pull requests on Linux, and doesn't test changes to documents.
+  Windows and macOS are tested before each release, or when the maintainer
+  asks for them ([what CI tests, and when](https://github.com/mateusrdp/oxiguitar-packages/blob/main/docs/manual/src/how-it-works.md#what-ci-tests-and-when)).
 
 ## Tests for every feature
 
@@ -479,19 +482,31 @@ cat > "$files/.github/workflows/ci.yml" << EOF
 # Made by OxiGuitar's scripts/new-repo.sh with oxiguitar's action pins and
 # Rust. The Rust jobs wait for a Cargo.toml: until the repository has one
 # they are skipped, which ci-success counts as passing.
+#
+# The first job, plan, says what there is to test: Linux for pull requests and
+# pushes, nothing for documents or for files that passed already, lints only
+# with the label skip-tests, every system when the Release button asks before a
+# release (oxiguitar-packages' plan.yml has the rules).
 name: CI
+# A run started by hand says in the list what it is for.
+run-name: \${{ inputs.systems && format('CI on {0}', inputs.systems) || '' }}
 
 on:
   pull_request:
   push:
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      systems:
+        description: "The systems to test, space separated: linux, windows, macos"
+        type: string
+        default: linux
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-\${{ github.ref }}
+  group: ci-\${{ github.event_name }}-\${{ github.ref }}
   cancel-in-progress: \${{ github.event_name == 'pull_request' }}
 
 env:
@@ -505,6 +520,21 @@ env:
   APT_PACKAGES: ""
 
 jobs:
+  plan:
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
+    with:
+      systems: |
+        {
+          "test": [
+            {"name": "Linux x86_64", "os": "ubuntu-24.04", "toolchain": "stable"},
+            {"name": "Linux x86_64 MSRV", "os": "ubuntu-24.04", "toolchain": "msrv"},
+            {"name": "Linux ARM64", "os": "ubuntu-24.04-arm", "toolchain": "stable"},
+            {"name": "Windows x86_64", "os": "windows-2025", "toolchain": "stable"},
+            {"name": "Windows ARM64", "os": "windows-11-arm", "toolchain": "stable"},
+            {"name": "macOS", "os": "macos-15", "toolchain": "stable"}
+          ]
+        }
+
   rust:
     name: Is there Rust yet
     runs-on: ubuntu-24.04
@@ -530,8 +560,8 @@ jobs:
 
   lint:
     name: Lint and docs
-    needs: rust
-    if: needs.rust.outputs.present == 'true'
+    needs: [rust, plan]
+    if: needs.rust.outputs.present == 'true' && needs.plan.outputs.lint == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@$checkout
@@ -561,19 +591,18 @@ jobs:
 
   test:
     name: Test (\${{ matrix.name }})
-    needs: rust
-    if: needs.rust.outputs.present == 'true'
+    needs: [rust, plan]
+    if: needs.rust.outputs.present == 'true' && fromJSON(needs.plan.outputs.systems).test[0] != null
     runs-on: \${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Linux x86_64, os: ubuntu-24.04, toolchain: stable }
-          - { name: Linux x86_64 MSRV, os: ubuntu-24.04, toolchain: msrv }
-          - { name: Linux ARM64, os: ubuntu-24.04-arm, toolchain: stable }
-          - { name: Windows x86_64, os: windows-2025, toolchain: stable }
-          - { name: Windows ARM64, os: windows-11-arm, toolchain: stable }
-          - { name: macOS, os: macos-15, toolchain: stable }
+        include: \${{ fromJSON(needs.plan.outputs.systems).test }}
+    # One Mac at a time in this repository, whatever the workflow, the others
+    # waiting their turn: the Release button counts on it to use two at most.
+    concurrency:
+      group: \${{ startsWith(matrix.os, 'macos') && 'macos' || format('test {0} {1}', github.run_id, matrix.name) }}
+      queue: max
     steps:
       - uses: actions/checkout@$checkout
       - uses: dtolnay/rust-toolchain@$toolchain_msrv
@@ -634,7 +663,7 @@ jobs:
   ci-success:
     name: ci-success
     if: always()
-    needs: [rust, fmt, lint, test, deny]
+    needs: [plan, rust, fmt, lint, test, deny]
     runs-on: ubuntu-24.04
     steps:
       - name: Every job passed
@@ -642,10 +671,35 @@ jobs:
           RESULTS: \${{ toJSON(needs.*.result) }}
         run: |
           echo "\$RESULTS"
-          # Only these two pass: a job that GitHub never gave a runner says
-          # 'abandoned', and must not count as tested. 'skipped' is fine: the
-          # Rust jobs wait for a Cargo.toml.
+          # Only these two pass: 'skipped' is what the plan had no need of, or
+          # Rust jobs waiting for a Cargo.toml. A job that GitHub never gave a
+          # runner says 'abandoned', and must not count as tested.
           jq -e 'all(.[]; . == "success" or . == "skipped")' <<< "\$RESULTS"
+EOF
+
+cat > "$files/.github/workflows/retry.yml" << 'EOF'
+# Runs a workflow's jobs again when GitHub had no machine for them, which it
+# decides after 15 minutes, and only then: a job that ran and failed stays red.
+# It starts when a run ends, so nothing waits or polls. The work is
+# oxiguitar-packages' retry.yml (its scripts/ci/retry-unstarted.sh).
+name: Retry
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/retry.yml@main
+    permissions:
+      actions: write
+      checks: read
+      contents: read
 EOF
 
 starting_files=()

@@ -1,0 +1,22 @@
+# Runs a workflow's jobs again when GitHub had no machine for them, which it
+# decides after 15 minutes, and only then: a job that ran and failed stays red.
+# It starts when a run ends, so nothing waits or polls. The work is
+# oxiguitar-packages' retry.yml (its scripts/ci/retry-unstarted.sh).
+name: Retry
+
+on:
+  workflow_run:
+    workflows: [CI, Test builds, Release packages, Spikes]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/retry.yml@main
+    permissions:
+      actions: write
+      checks: read
+      contents: read

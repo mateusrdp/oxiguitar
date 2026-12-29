@@ -70,7 +70,7 @@ The official plugins live in repositories of their own and are released with two
 
 A repository may hold several plugins, as oxiguitar-guitarpro holds five: its `build-oxp.sh` writes one `dist/FILE-VERSION-SYSTEM-ARCH.oxp` for each, `name` is then the package's name (`guitarpro`, for `oxiguitar-guitarpro`), and the zip, the packages and the installers hold every file, each installed as `FILE.oxp`. Give `package` the crate whose version is the release's when the workspace has several crates.
 
-Each package is installed and removed in its own kind of system (Debian, Fedora, Windows, macOS) before the release is made. For a pushed `v*` tag the workflow makes a draft release holding all of it; the maintainer publishes it. On a branch or a pull request nothing is released, and the files stay under the run for 14 days, with a `~dev` version.
+Each package is installed and removed in its own kind of system (Debian, Fedora, Windows, macOS) before the release is made. For a pushed `v*` tag the workflow makes a draft release holding all of it; the maintainer publishes it. On a pull request nothing is released: it makes only a `.deb` for x86_64, with a `~dev` version, and keeps it under the run for 14 days. To get every package without a release, give your workflow's `workflow_dispatch` an input called `systems` and start it by hand with `linux windows macos`.
 
 ```yaml
 jobs:

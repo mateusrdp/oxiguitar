@@ -82,7 +82,7 @@ Each of these is a decision, recorded in the roadmap, an ADR or a design documen
 
 - **Anything over the network.** No telemetry, accounts, crash uploads, update downloads or online services, ever. Sound sets and models are files you bring. The only network use ever planned is an update check you start yourself. CI fails if OxiGuitar opens a connection.
 - **File formats in the core.** The core recognises no format; every one is a plugin, so the core stays small and anyone can add one.
-- **MuseScore and ABC files** (dropped 9 Nov 2026): export them as MusicXML. **Old TuxGuitar files** (before 2.0): TuxGuitar 2 converts them.
+- **MuseScore files** (dropped 9 Nov 2026): export them as MusicXML. **Old TuxGuitar files** (before 2.0): TuxGuitar 2 converts them.
 - **Forks of libraries.** Libraries are used exactly as published, with no `[patch]` and no vendored copies; gaps are handled in our code. Nothing goes on crates.io.
 - **Bundled sounds and models.** Each has its own author and licence; the program ships none and downloads none. A separate, optional installer fetches a recommended set.
 - **Flathub, Homebrew's own casks and paid code signing.** Packages come from our own signed apt, dnf and Flatpak repositories and our own Homebrew tap; Windows and macOS installers are unsigned.

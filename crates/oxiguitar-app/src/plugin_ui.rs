@@ -23,12 +23,17 @@
 //! own, in order. The values a plugin sets are kept by view, so a view
 //! made again (a window reopened, a panel shown again, another track)
 //! starts as the plugin last left it.
+//!
+//! A plugin may wait for its window: a format plugin that asks something
+//! about a file while it reads it. So every window asked for is told
+//! closed, whatever becomes of it when OxiGuitar quits ([`quit`]).
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc::Sender;
+use std::sync::{Mutex, MutexGuard};
 
 use oxiguitar_host::api::view::{Place, TrackView, Value as ViewValue};
 use oxiguitar_host::{Level, Plugins, ViewId};
@@ -60,6 +65,10 @@ struct State {
     live: HashMap<ViewId, Vec<slint::Weak<ComponentInstance>>>,
     /// The open windows.
     windows: HashMap<ViewId, ComponentInstance>,
+    /// Whether OxiGuitar's own window is there.
+    started: bool,
+    /// The windows asked for before that, in order.
+    early: Vec<ViewId>,
     /// Dark Interface.
     dark: bool,
     /// The factory each area's panel was last given, by area number, so a
@@ -72,6 +81,44 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+/// The windows plugins asked for and that haven't closed, or `None` once
+/// OxiGuitar is quitting. Plugins ask on their own threads, and what they ask
+/// waits for the window's thread, which may stop first.
+struct Asked(Option<BTreeSet<ViewId>>);
+
+static ASKED: Mutex<Asked> = Mutex::new(Asked(Some(BTreeSet::new())));
+
+impl Asked {
+    /// Whether the window may open.
+    fn open(&mut self, id: &ViewId) -> bool {
+        self.0.as_mut().is_some_and(|open| {
+            open.insert(id.clone());
+            true
+        })
+    }
+
+    fn closed(&mut self, id: &ViewId) {
+        if let Some(open) = &mut self.0 {
+            open.remove(id);
+        }
+    }
+
+    fn withdrawn(&mut self, plugin: &str) {
+        if let Some(open) = &mut self.0 {
+            open.retain(|id| id.plugin != plugin);
+        }
+    }
+
+    /// No window opens from here on; those that haven't closed.
+    fn quit(&mut self) -> BTreeSet<ViewId> {
+        self.0.take().unwrap_or_default()
+    }
+}
+
+fn asked() -> MutexGuard<'static, Asked> {
+    ASKED.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -404,8 +451,54 @@ pub(crate) fn set(id: &ViewId, values: Vec<(String, ViewValue)>) {
     }
 }
 
-/// Opens the view's window, or brings it forward if open.
-pub(crate) fn open_window(id: &ViewId) {
+/// Opens the view's window, or brings it forward if open, from any thread;
+/// an error once OxiGuitar is quitting.
+pub(crate) fn show_window(id: ViewId) -> Result<(), String> {
+    let closing = || "OxiGuitar is closing".to_owned();
+    if !asked().open(&id) {
+        return Err(closing());
+    }
+    slint::invoke_from_event_loop(move || open_window(&id)).map_err(|_| closing())
+}
+
+/// OxiGuitar's own window is there: the ones plugins asked for before open
+/// in front of it.
+pub(crate) fn started() {
+    let early = with(|s| {
+        s.started = true;
+        std::mem::take(&mut s.early)
+    });
+    for id in early {
+        open_window(&id);
+    }
+}
+
+/// OxiGuitar's window has closed: so do the plugins' windows, and each plugin
+/// hears it. One may be waiting for an answer on a thread that must end
+/// before the program does.
+pub(crate) fn quit() {
+    let mut open = asked().quit();
+    // One asked for again while it was closing is open and no longer in there.
+    open.extend(with(|s| s.windows.keys().cloned().collect::<Vec<_>>()));
+    for id in open {
+        if let Some(window) = with(|s| s.windows.remove(&id)) {
+            let _ = window.hide();
+        }
+        send(move |plugins| plugins.view_closed(&id, false));
+    }
+}
+
+fn open_window(id: &ViewId) {
+    // A window made before OxiGuitar's own would end up behind it.
+    let early = with(|s| {
+        if !s.started && !s.early.contains(id) {
+            s.early.push(id.clone());
+        }
+        !s.started
+    });
+    if early {
+        return;
+    }
     if let Some(open) = with(|s| s.windows.get(id).map(ComponentInstance::clone_strong)) {
         let _ = open.show();
         return;
@@ -458,10 +551,18 @@ pub(crate) fn open_window(id: &ViewId) {
 
 /// Closes the view's window, if open, and tells its plugin.
 pub(crate) fn close_window(id: &ViewId) {
-    let Some(window) = with(|s| s.windows.remove(id)) else {
+    let (window, early) = with(|s| {
+        let waiting = s.early.len();
+        s.early.retain(|e| e != id);
+        (s.windows.remove(id), s.early.len() < waiting)
+    });
+    if window.is_none() && !early {
         return;
-    };
-    let _ = window.hide();
+    }
+    if let Some(window) = window {
+        let _ = window.hide();
+    }
+    asked().closed(id);
     let id = id.clone();
     send(move |plugins| plugins.view_closed(&id, false));
 }
@@ -550,6 +651,7 @@ pub(crate) fn withdrawn(plugin: &str) {
     let windows: Vec<ComponentInstance> = with(|s| {
         s.compiled.remove(plugin);
         s.waiting.remove(plugin);
+        s.early.retain(|id| id.plugin != plugin);
         s.live.retain(|id, _| id.plugin != plugin);
         s.sections.retain(|(id, _), _| id.plugin != plugin);
         for p in &mut s.panels {
@@ -566,6 +668,7 @@ pub(crate) fn withdrawn(plugin: &str) {
             .collect();
         gone.iter().filter_map(|id| s.windows.remove(id)).collect()
     });
+    asked().withdrawn(plugin);
     for w in windows {
         let _ = w.hide();
     }
@@ -641,6 +744,30 @@ pub(crate) fn view_of(shell_id: &str) -> Option<ViewId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plugin_hears_of_every_window_still_open_when_oxiguitar_quits() {
+        let id = |plugin: &str, view: &str| ViewId {
+            plugin: plugin.into(),
+            view: view.into(),
+        };
+        let mut asked = Asked(Some(BTreeSet::new()));
+        for view in ["songs", "settings", "songs", "about"] {
+            assert!(asked.open(&id("a.b", view)));
+        }
+        assert!(asked.open(&id("gone", "songs")));
+        asked.closed(&id("a.b", "settings"));
+        asked.withdrawn("gone");
+        // Each once, however often it was asked for.
+        assert_eq!(
+            Vec::from_iter(asked.quit()),
+            [id("a.b", "about"), id("a.b", "songs")]
+        );
+        // One asked for now would never open, and is refused.
+        assert!(!asked.open(&id("a.b", "songs")));
+        asked.closed(&id("a.b", "songs"));
+        assert!(asked.quit().is_empty());
+    }
 
     #[test]
     fn values_cross_both_ways() {

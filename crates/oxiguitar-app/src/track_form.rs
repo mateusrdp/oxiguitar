@@ -470,7 +470,7 @@ pub(crate) fn fields(
         ),
     ]);
     if f.pattern == OTHER || own.is_some() {
-        rows.push(effect_form::text("notes", "Notes, lowest first", &f.notes));
+        rows.push(effect_form::text("notes", "Notes", &f.notes));
         if f.strings > 0 {
             let name = own.map_or("", |(_, name)| name);
             rows.push(effect_form::text("tuning-name", "Save as", name));
