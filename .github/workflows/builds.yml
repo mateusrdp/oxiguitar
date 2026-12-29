@@ -30,9 +30,7 @@ env:
 
 jobs:
   plan:
-    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@fewer-macs
-    with:
-      tools-ref: fewer-macs
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
 
   build:
     name: Build (${{ matrix.name }})

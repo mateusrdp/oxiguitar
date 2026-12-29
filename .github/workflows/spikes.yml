@@ -42,9 +42,8 @@ env:
 
 jobs:
   plan:
-    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@fewer-macs
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
     with:
-      tools-ref: fewer-macs
       systems: |
         {"spikes": [
           {"name": "linux-x86_64", "os": "ubuntu-24.04", "exe": ""},
