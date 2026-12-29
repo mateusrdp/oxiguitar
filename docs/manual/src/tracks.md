@@ -32,11 +32,29 @@ The **Track** tab on the right shows the caret's track (click a track's row to s
 - **Played by**: shown only when more than one installed instrument plugin can play the track, such as a SoundFont player and a plugin that sends the notes to another program. A track you never set plays on the first one listed. The choice is kept beside the score, in `FILE.oxg`; opened where that plugin isn't installed, the track plays on the first one and the footer says so, and the choice stays in the file for the computer that has it, even if you edit the track there.
 - **Strings**: none for an instrument without tablature, or 3 to 10. **Capo** and the number of **frets**.
 - **Play chords**: the track's chord diagrams (the chords shown over the music, Chord… or A) are played too, each until the next one, as a quick downstroke of the strings the diagram shows ([Playing a score](playback.md#playing-the-chords)).
-- **Tuning**: its notes and name come first, then a key and a pattern. The patterns are Standard, Drop (the lowest string a tone down, as Drop D), Open with the root on the lowest string (Open D, Open E), Open with the fifth on the lowest string (Open G, Open A), and Other, where you type the notes, lowest first (`D2 A2 D3 G3 A3 D4`; a note without an octave goes above the one before it). Tunings are named the same way at the top of the page: "Standard tuning", "Tuning: Drop D", or the notes.
+- **Tuning**: its notes and name come first, then a key and a pattern. The patterns are Standard, Drop (the lowest string a tone down, as Drop D), Open with the root on the lowest string (Open D, Open E), Open with the fifth on the lowest string (Open G, Open A), and Other, where you type the notes of any tuning ([Your own tunings](#your-own-tunings)). Tunings are named the same way at the top of the page: "Standard tuning", "Tuning: Drop D", or the notes.
 - **Chords**: the track whose chord names and diagrams show above this one. Every track is listed; picking this track itself shows none.
 - **On change**: **Keep pitches** finds new frets near the old ones; **Keep frets** lets the notes change.
 
 A tuning that can't be (a wrong note, or notes that don't match the strings) says why in red under Tuning and changes nothing. If the new strings or capo can't play some notes, a question says how many before they are left out. Plugins add their own sections under these; sections that change the sound after the instrument have arrows to put them in the order they work in ([Playing a score](playback.md#each-tracks-sound)).
+
+### Your own tunings
+
+Pick **Other** under Pattern, and two more rows show:
+
+1. **Notes, lowest first**: the note of each open string, from the lowest: `B1 A2 E3 B3 E4 D5`. Write sharps as `#` and flats as `b`. The number is the octave (a guitar's lowest string is E2, its highest E4); a note without one goes above the note before it. Give one note per string: for another number of strings, pick Standard, change **Strings**, then pick Other again.
+2. **Save as**: a name for the tuning. From then on it is in the Pattern list, after Other, for every track and every song. Picking it sets the track's strings too.
+
+To rename a saved tuning, pick it and change its name. To change its notes, type the new ones and save them under the same name. To forget it, pick it and clear its name; tracks that use it keep their strings.
+
+The names are kept in `settings.json` ([where it is](plugins.md)), not in the song, so the top of the page shows the notes, which anyone can read. You can also write them there yourself while OxiGuitar is closed:
+
+```json
+"tunings": {
+  "Open C6": "C2 A2 C3 G3 C4 E4",
+  "Portuguese": "B1 A2 E3 B3 E4 D5"
+}
+```
 
 ![The Track tab: the track's name, short name, instrument, strings, capo and frets, its tuning, and below them the sections its plugins add](images/track-tab.png)
 
