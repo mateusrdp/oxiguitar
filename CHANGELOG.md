@@ -10,9 +10,11 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **[docs/quirks.md](docs/quirks.md)**: what costs time in our stack and on each target system (the plugin interface, Slint, winit, cpal, ALSA, PipeWire, PulseAudio, WASAPI, Core Audio, Cargo, Linux, Flatpak, Windows, macOS, tests and releases), and what to do about it.
 - **OxiGuitar installs with Homebrew on macOS again**, from the tap [homebrew-oxiguitar](https://github.com/mateusrdp/homebrew-oxiguitar): the app, with the Guitar Pro, MIDI and Core Audio plugins, and every other macOS plugin as a cask of its own. Publishing a release tells the tap, which updates its casks. The release page says so too. The `.dmg` and the `.pkg` installers stay, and are the better choice on Intel Macs, which Homebrew no longer supports.
 - **TabIt files** open and save through a new plugin, [oxiguitar-tabit](https://github.com/mateusrdp/oxiguitar-tabit): the `.tbt` files of TabIt, a Windows tablature editor of the 2000s. The `.deb` and `.rpm` suggest it beside the other format plugins, so apt and dnf offer it once its first release is out.
+- **Your own tunings** (#447): name any tuning on the Track tab (Pattern, Other, then **Save as**) and it is in the Pattern list for every track and song. They are kept in `settings.json`, under `tunings`.
 
 ### Fixed
 
+- **Pattern, Other on the Track tab shows the notes to type** (#447). On a track whose tuning has a name, such as E Standard, it did nothing. Notes that can't be used now stay in their field beside the reason, and the keyboard stays where it is when a tuning is applied.
 - **`ci-success` no longer passes when a job never ran**: GitHub calls a job that got no runner `abandoned`, and the check looked only for `failure` and `cancelled`. `scripts/new-repo.sh` writes the same check into new repositories.
 - The plugin guide no longer says that instruments, tools and score edits are still to come, or gives old interface versions as examples.
 

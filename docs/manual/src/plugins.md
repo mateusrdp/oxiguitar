@@ -14,7 +14,7 @@ When it starts, OxiGuitar makes sure its settings folder, a `settings.json` file
 
 To keep everything somewhere else, for example on a USB stick, start OxiGuitar with the environment variable `OXIGUITAR_HOME` set to that folder: settings and plugins then both live there.
 
-OxiGuitar also keeps the View menu's choices in `settings.json`, under `view`.
+OxiGuitar also keeps the View menu's choices in `settings.json`, under `view`, and [your own tunings](tracks.md#your-own-tunings) under `tunings`.
 
 ## settings.json
 

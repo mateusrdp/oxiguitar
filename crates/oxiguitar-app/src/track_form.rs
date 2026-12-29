@@ -7,6 +7,7 @@
 //! back, and a transposition from its fields.
 
 use crate::effect_form::{self, Field};
+use crate::tunings::Tunings;
 use oxiguitar_edit::{Scope, TrackSettings, Transposition};
 use oxiguitar_host::Plugins;
 use oxiguitar_host::api::class::InstrumentClass;
@@ -150,6 +151,10 @@ pub(crate) const INSTRUMENTS: [&str; 129] = [
 /// The string counts the dialog offers: none, then 3 to 10.
 pub(crate) const STRING_COUNTS: [usize; 9] = [0, 3, 4, 5, 6, 7, 8, 9, 10];
 
+/// [`Pattern::Other`] in [`Pattern::ALL`]. The Track tab's list goes on
+/// after it with the user's own tunings.
+pub(crate) const OTHER: i32 = 4;
+
 /// The track dialog's fields.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TrackForm {
@@ -211,7 +216,7 @@ impl TrackForm {
             pattern: Pattern::ALL
                 .iter()
                 .position(|p| *p == pattern)
-                .map_or(4, |i| i as i32),
+                .map_or(OTHER, |i| i as i32),
             notes: notes_text(&s.tuning),
             capo: i32::from(s.capo),
             frets: i32::from(s.fret_count),
@@ -267,15 +272,28 @@ impl TrackForm {
         })
     }
 
+    /// Takes one of the user's own tunings, with its number of strings.
+    fn take_tuning(&mut self, tuning: &[Pitch]) {
+        if let Some(i) = STRING_COUNTS.iter().position(|n| *n == tuning.len()) {
+            self.strings = i as i32;
+            self.pattern = OTHER;
+            self.notes = notes_text(tuning);
+        }
+    }
+
     /// What the tuning comes to, for the dialog: its notes from the
-    /// lowest string and its name, or why it is wrong.
-    pub(crate) fn preview(&self) -> String {
+    /// lowest string and its name (the user's own first), or why it is
+    /// wrong.
+    pub(crate) fn preview(&self, saved: &Tunings) -> String {
         match self.tuning() {
             Ok(t) if t.is_empty() => "No strings".to_owned(),
             Ok(t) => format!(
                 "{} · {}",
                 notes_text(&t),
-                tuning::name(&t, self.instrument().is_bass())
+                saved.find(&t).map_or_else(
+                    || tuning::name(&t, self.instrument().is_bass()),
+                    |(_, name)| name.to_owned()
+                )
             ),
             Err(e) => e,
         }
@@ -362,9 +380,11 @@ pub(crate) fn settle_player(f: &mut TrackForm, before: &[Player], after: &[Playe
 
 /// The Track tab's rows for a track (issue #177, moved from the track
 /// dialog): `message` is what the tuning comes to, or, when `error`, why
-/// the fields can't be applied.
+/// the fields can't be applied. `saved` are the user's own tunings, listed
+/// after the patterns.
 pub(crate) fn fields(
     f: &TrackForm,
+    saved: &Tunings,
     message: &str,
     error: bool,
     current_track: usize,
@@ -405,6 +425,9 @@ pub(crate) fn fields(
             at as i32,
         ));
     }
+    let tuning = f.tuning().unwrap_or_default();
+    let own = saved.find(&tuning);
+    let own_at = own.and_then(|(i, _)| i32::try_from(Pattern::ALL.len() + i).ok());
     rows.extend([
         list(
             "strings",
@@ -437,10 +460,22 @@ pub(crate) fn fields(
         list(
             "pattern",
             "Pattern",
-            Pattern::ALL.iter().map(|p| p.label().to_owned()).collect(),
-            f.pattern,
+            Pattern::ALL
+                .iter()
+                .map(|p| p.label())
+                .chain(saved.names())
+                .map(str::to_owned)
+                .collect(),
+            own_at.unwrap_or(f.pattern),
         ),
     ]);
+    if f.pattern == OTHER || own.is_some() {
+        rows.push(effect_form::text("notes", "Notes, lowest first", &f.notes));
+        if f.strings > 0 {
+            let name = own.map_or("", |(_, name)| name);
+            rows.push(effect_form::text("tuning-name", "Save as", name));
+        }
+    }
     // Every track, the list's index being the track's; the track itself
     // stands for none (#353).
     let chords_at = usize::try_from(f.chords_from).unwrap_or(current_track);
@@ -448,9 +483,6 @@ pub(crate) fn fields(
         options: track_names.to_vec(),
         ..effect_form::choice("chords-from", "Chords", &[], chords_at)
     });
-    if f.pattern == 4 {
-        rows.push(effect_form::text("notes", "Notes, lowest first", &f.notes));
-    }
     rows.push(effect_form::choice(
         "keep",
         "On change",
@@ -462,7 +494,7 @@ pub(crate) fn fields(
 
 /// A row of the Track tab was used: the fields as they become. `value` is
 /// a drop-down's index or a number, `text` a line of text.
-pub(crate) fn changed(f: &mut TrackForm, id: &str, value: i32, text: &str) {
+pub(crate) fn changed(f: &mut TrackForm, saved: &Tunings, id: &str, value: i32, text: &str) {
     match id {
         "name" => f.name = text.to_owned(),
         "short-name" => f.short_name = text.to_owned(),
@@ -471,8 +503,22 @@ pub(crate) fn changed(f: &mut TrackForm, id: &str, value: i32, text: &str) {
         "capo" => f.capo = value,
         "frets" => f.frets = value,
         "key" => f.key = value,
-        "pattern" => f.pattern = value,
-        "notes" => f.notes = text.to_owned(),
+        "pattern" => {
+            let own = usize::try_from(value)
+                .ok()
+                .and_then(|v| v.checked_sub(Pattern::ALL.len()))
+                .and_then(|i| saved.get(i));
+            match own {
+                Some(tuning) => f.take_tuning(tuning),
+                None => f.pattern = value,
+            }
+        }
+        // Typed notes are Other's even while the track's strings still
+        // make a tuning with a name, as they do just after it is picked.
+        "notes" => {
+            f.pattern = OTHER;
+            f.notes = text.to_owned();
+        }
         "keep" => f.keep_pitches = value == 0,
         "chords" => f.play_chords = value != 0,
         "chords-from" => f.chords_from = value,
@@ -585,9 +631,10 @@ mod tests {
 
     #[test]
     fn the_tab_shows_the_track_and_a_change_is_a_field() {
+        let unsaved = Tunings::default();
         let t = guitar();
         let mut f = TrackForm::of(&t);
-        let rows = fields(&f, &f.preview(), false, 0, &[], &[]);
+        let rows = fields(&f, &unsaved, &f.preview(&unsaved), false, 0, &[], &[]);
         let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap();
         assert_eq!(row("name").text, "Lead");
         assert_eq!((row("instrument").value, row("strings").value), (25, 4));
@@ -611,37 +658,38 @@ mod tests {
         assert_eq!(info.value, 0);
         assert_eq!(row("keep").value, 0);
 
-        changed(&mut f, "pattern", 4, "");
+        changed(&mut f, &unsaved, "pattern", 4, "");
         assert!(
-            fields(&f, "", false, 0, &[], &[])
+            fields(&f, &unsaved, "", false, 0, &[], &[])
                 .iter()
                 .any(|r| r.id == "notes")
         );
-        changed(&mut f, "notes", 0, "D2 A D G A D");
-        changed(&mut f, "capo", 2, "");
-        changed(&mut f, "name", 0, "Rhythm");
-        changed(&mut f, "keep", 1, "");
+        changed(&mut f, &unsaved, "notes", 0, "D2 A D G A D");
+        changed(&mut f, &unsaved, "capo", 2, "");
+        changed(&mut f, &unsaved, "name", 0, "Rhythm");
+        changed(&mut f, &unsaved, "keep", 1, "");
         assert!(!f.keep_pitches);
         let s = f.to_settings().unwrap();
         assert_eq!((s.name.as_str(), s.capo), ("Rhythm", 2));
         assert_eq!(s.tuning.len(), 6);
         // A wrong tuning says why and applies nothing.
-        changed(&mut f, "notes", 0, "D2 A");
+        changed(&mut f, &unsaved, "notes", 0, "D2 A");
         assert_eq!(f.to_settings().unwrap_err(), "2 notes for 6 strings");
         // An unchanged form is the track's own settings.
         let same = TrackForm::of(&t);
         assert_eq!(same.to_settings().unwrap(), TrackSettings::of(&t));
-        changed(&mut f, "nonsense", 1, "");
+        changed(&mut f, &unsaved, "nonsense", 1, "");
     }
 
     /// Chords lists every track; the track itself, picked when it shows
     /// none, means none (#353). The tuning's notes come first under Tuning.
     #[test]
     fn chords_lists_every_track_and_the_tuning_comes_first() {
+        let unsaved = Tunings::default();
         let mut t = guitar();
         let names = ["A".to_owned(), "B".to_owned(), "C".to_owned()];
         let chords = |t: &Track| {
-            fields(&TrackForm::of(t), "", false, 1, &names, &[])
+            fields(&TrackForm::of(t), &unsaved, "", false, 1, &names, &[])
                 .into_iter()
                 .find(|r| r.id == "chords-from")
                 .unwrap()
@@ -650,7 +698,7 @@ mod tests {
         assert_eq!((none.options.len(), none.value), (3, 1));
         t.chords_from = 2;
         assert_eq!(chords(&t).value, 2);
-        let rows = fields(&TrackForm::of(&t), "x", false, 1, &names, &[]);
+        let rows = fields(&TrackForm::of(&t), &unsaved, "x", false, 1, &names, &[]);
         let at = |id: &str| rows.iter().position(|r| r.id == id).unwrap();
         let info = rows
             .iter()
@@ -665,6 +713,7 @@ mod tests {
     /// longer offers is dropped.
     #[test]
     fn played_by_shows_a_real_choice_and_keeps_it() {
+        let unsaved = Tunings::default();
         let player = |plugin: &str, instrument: &str, label: &str| Player {
             choice: PlayedBy {
                 plugin: plugin.into(),
@@ -678,7 +727,7 @@ mod tests {
         ];
         let t = guitar();
         let row = |f: &TrackForm, players: &[Player]| {
-            fields(f, "", false, 0, &[], players)
+            fields(f, &unsaved, "", false, 0, &[], players)
                 .into_iter()
                 .find(|r| r.id == "played-by")
         };
@@ -708,25 +757,26 @@ mod tests {
 
     #[test]
     fn a_guitar_round_trips_and_retunes() {
+        let unsaved = Tunings::default();
         let t = guitar();
         let f = TrackForm::of(&t);
         assert_eq!((f.instrument, f.strings, f.key, f.pattern), (25, 4, 4, 0));
         assert_eq!(f.notes, "E2 A2 D3 G3 B3 E4");
-        assert_eq!(f.preview(), "E2 A2 D3 G3 B3 E4 · E Standard");
+        assert_eq!(f.preview(&unsaved), "E2 A2 D3 G3 B3 E4 · E Standard");
         let s = f.to_settings().unwrap();
         assert_eq!(s, TrackSettings::of(&t));
         // Drop D.
         let mut d = f.clone();
         d.pattern = 1;
         d.key = 2;
-        assert_eq!(d.preview(), "D2 A2 D3 G3 B3 E4 · Drop D");
+        assert_eq!(d.preview(&unsaved), "D2 A2 D3 G3 B3 E4 · Drop D");
         // Other: DADGAD, octaves inferred.
         let mut o = f.clone();
         o.pattern = 4;
         o.notes = "D2 A D G A D".into();
-        assert_eq!(o.preview(), "D2 A2 D3 G3 A3 D4 · D A D G A D");
+        assert_eq!(o.preview(&unsaved), "D2 A2 D3 G3 A3 D4 · D A D G A D");
         o.notes = "D2 A D".into();
-        assert_eq!(o.preview(), "3 notes for 6 strings");
+        assert_eq!(o.preview(&unsaved), "3 notes for 6 strings");
         // Seven strings, open: none.
         let mut seven = f.clone();
         seven.strings = 5;
@@ -740,6 +790,47 @@ mod tests {
         let mut nameless = f;
         nameless.name = "  ".into();
         assert!(nameless.to_settings().is_err());
+    }
+
+    /// #447: Other shows the notes even while they make a named tuning, and
+    /// a tuning of the user's own is listed, picked and named like any other.
+    #[test]
+    fn the_users_own_tunings_are_listed_after_other() {
+        let t = guitar();
+        let row = |f: &TrackForm, saved: &Tunings, id: &str| {
+            fields(f, saved, "", false, 0, &[], &[])
+                .into_iter()
+                .find(|r| r.id == id)
+        };
+        let mut saved = Tunings::default();
+        assert_eq!(Pattern::ALL[OTHER as usize], Pattern::Other);
+        let mut f = TrackForm::of(&t);
+        assert!(row(&f, &saved, "tuning-name").is_none());
+        changed(&mut f, &saved, "pattern", OTHER, "");
+        assert_eq!(row(&f, &saved, "notes").unwrap().text, "E2 A2 D3 G3 B3 E4");
+        assert_eq!(row(&f, &saved, "tuning-name").unwrap().text, "");
+
+        // The window makes the form from the track again for each change:
+        // typed notes count without Other being picked in it.
+        let mut f = TrackForm::of(&t);
+        changed(&mut f, &saved, "notes", 0, "B1 A2 E3 B3 E4 D5");
+        let six = f.tuning().unwrap();
+        assert!(saved.save("Portuguese", &six));
+        assert_eq!(f.preview(&saved), "B1 A2 E3 B3 E4 D5 \u{b7} Portuguese");
+        let pattern = row(&f, &saved, "pattern").unwrap();
+        assert_eq!(pattern.options.last().unwrap(), "Portuguese");
+        assert_eq!(pattern.value, OTHER + 1);
+        assert_eq!(row(&f, &saved, "tuning-name").unwrap().text, "Portuguese");
+
+        // Picked on another track, it brings its number of strings.
+        let seven = parse_notes("A1 D2 A2 D3 G3 A3 D4").unwrap();
+        let seven: Vec<Pitch> = seven.into_iter().rev().collect();
+        assert!(saved.save("Low A", &seven));
+        let mut f = TrackForm::of(&t);
+        changed(&mut f, &saved, "pattern", OTHER + 1, "");
+        assert_eq!(f.to_settings().unwrap().tuning, seven);
+        changed(&mut f, &saved, "pattern", OTHER + 2, "");
+        assert_eq!(f.to_settings().unwrap().tuning, six);
     }
 
     #[test]
