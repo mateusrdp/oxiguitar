@@ -1369,7 +1369,9 @@ fn main() -> Result<(), slint::PlatformError> {
         let Some(ui) = weak.upgrade() else {
             return;
         };
-        if ui.window().winit_window().await.is_err() {
+        let there = ui.window().winit_window().await.is_ok();
+        plugin_ui::started();
+        if !there {
             return;
         }
         let zoomed = {
@@ -1392,6 +1394,7 @@ fn main() -> Result<(), slint::PlatformError> {
     slint::Timer::single_shot(Duration::ZERO, move || show_advice(&a));
 
     ui.run()?;
+    plugin_ui::quit();
     APP.with(|a| a.borrow_mut().take());
     Ok(())
 }

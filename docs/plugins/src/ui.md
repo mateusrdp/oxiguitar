@@ -101,7 +101,7 @@ OxiGuitar keeps the values you set for each view. A view made again (a window re
 ## Opening, closing, and where the user opens it
 
 - `host.show_view("manager")` opens a window, or brings it forward if it is open; for a panel it brings its tab to the front. Open a window from a tool (a menu entry) or a callback.
-- `host.close_view("manager")` closes a window. When the user closes it, `closed(view, false)` tells you.
+- `host.close_view("manager")` closes a window. When the user closes it, `closed(view, false)` tells you. Every window you asked for ends in `closed`, also when OxiGuitar quits, so another thread of your plugin may wait for it.
 - **Track sections** are made when the Track tab shows a track they show for: `shown` gets the track and its settings for your plugin. When your section changes them, `host.set_track_settings(view, &settings)` puts them into the track as one change the user can undo, as a section's widgets' settings go.
 - **Export options** are made when the export dialog shows your exporter. `closed(view, true)` comes when the user presses OK, before your exporter's `start`: keep the options in your settings there and read them when the export starts, as before.
 

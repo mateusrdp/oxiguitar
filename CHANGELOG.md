@@ -14,6 +14,11 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 - **`scripts/new-repo.sh` gives a new repository the same CI**: Linux on pull requests, every system before a release, and `retry.yml`.
 - The Track tab's **Notes, lowest first** field is now captioned **Notes**. The order is unchanged.
 
+### Fixed
+
+- **OxiGuitar closes while a plugin's window is open and its plugin waits for the answer.** It stayed in memory, without a window. Every plugin window still open when OxiGuitar quits is now closed and its plugin told.
+- **A plugin's window opened while OxiGuitar starts is in front of OxiGuitar's own**, not behind it: the question a format plugin asks about a file opened from the file manager, for example.
+
 ## [1.0.1] - 2026-12-29
 
 ### Added
