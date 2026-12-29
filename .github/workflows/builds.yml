@@ -3,26 +3,39 @@
 # command-line tool (oxiguitar-cli). The plugins have test builds of their own
 # in their repositories (#165). The packages (AppImage, .deb, .rpm,
 # .dmg, .exe in a zip) are made by release.yml.
+#
+# macOS is built only when asked: Run workflow, with macos ticked. Documents
+# and files that were built already get no build (plan.yml in oxiguitar-packages).
 name: Test builds
 
 on:
   push:
     branches: [develop]
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "Build for macOS, and nothing else"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: builds-${{ github.ref }}
+  group: builds-${{ github.ref }}${{ inputs.macos && '-macos' || '' }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  plan:
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
+
   build:
     name: Build (${{ matrix.name }})
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -83,7 +96,12 @@ jobs:
 
   macos:
     name: Build (macos-universal)
+    needs: plan
+    if: needs.plan.outputs.macos == 'true'
     runs-on: macos-15
+    concurrency:
+      group: macos
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable

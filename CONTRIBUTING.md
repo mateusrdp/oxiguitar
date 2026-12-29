@@ -9,8 +9,30 @@ Before a large change, open an issue or a discussion so we can agree the approac
 - `develop` is where work lands. Branch from it (`feat/gp5-reader`, `fix/tie-crash`) and open your pull request against it.
 - `main` holds reviewed milestones. Only the maintainer merges into it and tags releases.
 - Feature branches are squash-merged into `develop`; `develop` is merged into `main` with a merge commit.
-- CI must be green. The `ci-success` check sums up every other job.
+- CI must be green. The `ci-success` check sums up every other job ([What CI tests](#what-ci-tests)).
 - One pull request carries the code, its tests, its documentation and any credit updates together.
+
+## What CI tests
+
+CI tests what a change needs. Its first job, "What to test", decides, and the run's summary says why:
+
+| Change | What runs |
+| --- | --- |
+| A pull request | Lints, and the tests on Linux and Windows |
+| Documents only | Neither |
+| A push of files that passed already, such as a merge | Neither |
+| The label `skip-tests`, for a change that only shows, such as a caption | Lints, which also compile the code |
+| The label `test-macos` | macOS too |
+| Actions > CI > Run workflow, with **macos** ticked | macOS alone, on the branch you choose |
+| A release | Everything |
+
+Formatting, licences and the release script are checked every time. Labels are read each time CI runs: after adding one to an open pull request, choose **Re-run all jobs** on its CI run.
+
+GitHub is short of Macs (December 2026), so we ask for one only before a release or on purpose. The Release button tests `develop` on macOS before it changes the version. If you changed something that only macOS runs, ask for a Mac in the pull request.
+
+A job that got no machine is run again by itself. A job that ran and failed never is: it needs a look.
+
+The rules live in oxiguitar-packages ([`scripts/ci/plan.sh`](https://github.com/mateusrdp/oxiguitar-packages/blob/main/scripts/ci/plan.sh)), one copy for every repository.
 
 ## Tests for every feature
 

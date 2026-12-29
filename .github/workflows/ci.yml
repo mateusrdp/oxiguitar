@@ -1,19 +1,30 @@
 # Formatting, lint, tests, licence check and the no-network test.
 # The final job, ci-success, passes only if every other job passed; branch rules
 # require it before anything merges into develop or main.
+#
+# The first job, plan, says what there is to test: macOS only when asked (the
+# Release button asks), nothing for documents or for files that passed already,
+# lints only with the label skip-tests (CONTRIBUTING.md, "What CI tests").
 name: CI
+# A run that tests macOS alone says so in the list.
+run-name: ${{ inputs.macos && 'CI on macOS' || '' }}
 
 on:
   pull_request:
   push:
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "Test on macOS, and nothing else"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ inputs.macos && '-macos' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -24,6 +35,26 @@ env:
   MSRV: "1.99"
 
 jobs:
+  plan:
+    uses: mateusrdp/oxiguitar-packages/.github/workflows/plan.yml@main
+    with:
+      systems: |
+        {
+          "test": [
+            {"name": "Linux x86_64", "os": "ubuntu-24.04", "toolchain": "stable"},
+            {"name": "Linux x86_64 MSRV", "os": "ubuntu-24.04", "toolchain": "msrv"},
+            {"name": "Linux ARM64", "os": "ubuntu-24.04-arm", "toolchain": "stable"},
+            {"name": "Windows x86_64", "os": "windows-2025", "toolchain": "stable"},
+            {"name": "Windows ARM64", "os": "windows-11-arm", "toolchain": "stable"},
+            {"name": "macOS", "os": "macos-15", "toolchain": "stable"}
+          ],
+          "template": [
+            {"name": "Linux", "os": "ubuntu-24.04"},
+            {"name": "Windows", "os": "windows-2025"},
+            {"name": "macOS", "os": "macos-15"}
+          ]
+        }
+
   fmt:
     name: Formatting
     runs-on: ubuntu-24.04
@@ -36,6 +67,8 @@ jobs:
 
   lint:
     name: Lint and docs
+    needs: plan
+    if: needs.plan.outputs.lint == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -94,9 +127,13 @@ jobs:
           RUSTDOCFLAGS: -D warnings
 
   # Advisory only (not part of ci-success): shows what the next Rust
-  # release's clippy will ask for, before Debian unstable ships it.
+  # release's clippy will ask for, before Debian unstable ships it. The run
+  # passes without it: a release waits for the run, not for ci-success alone.
   lint-next:
     name: Lint on latest stable (advisory)
+    continue-on-error: true
+    needs: plan
+    if: needs.plan.outputs.lint == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -126,17 +163,18 @@ jobs:
 
   test:
     name: Test (${{ matrix.name }})
+    needs: plan
+    if: fromJSON(needs.plan.outputs.systems).test[0] != null
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Linux x86_64, os: ubuntu-24.04, toolchain: stable }
-          - { name: Linux x86_64 MSRV, os: ubuntu-24.04, toolchain: msrv }
-          - { name: Linux ARM64, os: ubuntu-24.04-arm, toolchain: stable }
-          - { name: Windows x86_64, os: windows-2025, toolchain: stable }
-          - { name: Windows ARM64, os: windows-11-arm, toolchain: stable }
-          - { name: macOS, os: macos-15, toolchain: stable }
+        include: ${{ fromJSON(needs.plan.outputs.systems).test }}
+    # One Mac at a time in this repository, whatever the workflow, the others
+    # waiting their turn: the Release button counts on it to use two at most.
+    concurrency:
+      group: ${{ startsWith(matrix.os, 'macos') && 'macos' || format('test {0} {1}', github.run_id, matrix.name) }}
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@master
@@ -207,14 +245,16 @@ jobs:
   # each of the three systems, as the guide's "Building for every system".
   template:
     name: Plugin template (${{ matrix.name }})
+    needs: plan
+    if: fromJSON(needs.plan.outputs.systems).template[0] != null
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Linux, os: ubuntu-24.04 }
-          - { name: Windows, os: windows-2025 }
-          - { name: macOS, os: macos-15 }
+        include: ${{ fromJSON(needs.plan.outputs.systems).template }}
+    concurrency:
+      group: ${{ startsWith(matrix.os, 'macos') && 'macos' || format('template {0} {1}', github.run_id, matrix.name) }}
+      queue: max
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@master
@@ -259,6 +299,8 @@ jobs:
   # turned off to build faster; that makes the check a little stricter.
   speed:
     name: Speed budget
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
     runs-on: ubuntu-24.04
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
@@ -304,6 +346,8 @@ jobs:
 
   no-network:
     name: No network (NET-5)
+    needs: plan
+    if: needs.plan.outputs.tests == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -353,7 +397,7 @@ jobs:
   ci-success:
     name: ci-success
     if: always()
-    needs: [fmt, lint, test, template, speed, deny, no-network, release-script]
+    needs: [plan, fmt, lint, test, template, speed, deny, no-network, release-script]
     runs-on: ubuntu-24.04
     steps:
       - name: Every job passed
@@ -361,6 +405,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          # Nothing else passes: a job that GitHub never gave a runner says
-          # 'abandoned', and must not count as tested.
-          jq -e 'all(.[]; . == "success")' <<< "$RESULTS"
+          # Only these two pass: 'skipped' is what the plan had no need of. A
+          # job that GitHub never gave a runner says 'abandoned', and must not
+          # count as tested.
+          jq -e 'all(.[]; . == "success" or . == "skipped")' <<< "$RESULTS"
