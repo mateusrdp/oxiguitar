@@ -7,6 +7,9 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 ### Added
 
 - **alphaTex files** open and save through a new plugin, [oxiguitar-alphatex](https://github.com/mateusrdp/oxiguitar-alphatex): the text format of [alphaTab](https://alphatab.net), by Daniel Kuschny and contributors. It also adds **Copy as alphaTex** to the page's right-click menu: the selected bars, as text to paste into a note. The `.deb` and `.rpm` suggest it beside the other format plugins.
+### Changed
+
+- The Track tab's **Notes, lowest first** field is now captioned **Notes**. The order is unchanged.
 
 ## [1.0.1] - 2026-12-29
 
