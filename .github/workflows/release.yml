@@ -181,14 +181,15 @@ jobs:
             apt-get remove -y oxiguitar-x11
             test ! -e /usr/lib/oxiguitar
           ' "$SAMPLE"
-      # Debian's own package checker, from sid, on every .deb
-      # (scripts/package/lintian.sh). Errors and warnings fail the release,
-      # but for the two tags about the contact being the issue tracker
-      # rather than an email (Mateus, 18 Oct 2026; scripts/package/linux.sh,
-      # "maintainer").
+      # Debian's own package checker on every .deb (scripts/package/lintian.sh).
+      # From testing, which takes a package only once it installs: in the
+      # middle of a change to OpenSSL or Perl, sid's lintian can't be
+      # installed. Errors and warnings fail the release, but for the two tags
+      # about the contact being the issue tracker rather than an email
+      # (Mateus, 18 Oct 2026; scripts/package/linux.sh, "maintainer").
       - name: Lintian
         run: |
-          docker run --rm -e GITHUB_ACTIONS -v "$PWD:/w" -w /w debian:sid bash -euc '
+          docker run --rm -e GITHUB_ACTIONS -v "$PWD:/w" -w /w debian:testing bash -euc '
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends lintian > /dev/null
             scripts/package/lintian.sh \
