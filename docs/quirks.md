@@ -140,7 +140,7 @@ Writing a plugin? The [plugin guide](https://mateusrdp.github.io/oxiguitar/plugi
 
 - **glibc decides where a file loads.** Build on the oldest system you support: Ubuntu 22.04 gives 2.35. The `.deb` and `.rpm` packages of the app need 2.39.
 - **Building the app** needs `libfontconfig1-dev`, `libxkbcommon-dev` and `libwayland-dev`. Building a plugin without audio needs none of them.
-- **Debian's lintian** complains about package description lines over 80 characters.
+- **Debian's lintian** complains about package description lines over 80 characters. CI takes it from testing: sid's can't always be installed (30 Dec 2026, half way through a change of OpenSSL, `libnet-ssleay-perl` needed a `perl-openssl-abi-3` that was gone).
 - **RPM versions can't hold a hyphen**: `1.2.0-rc.1` becomes `1.2.0~rc.1`.
 
 ### Flatpak

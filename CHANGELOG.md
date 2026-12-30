@@ -4,6 +4,12 @@ All notable changes to OxiGuitar. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-30
+
+### Security
+
+- **zbus 5.19.2 and zvariant 5.15.2** (RUSTSEC-2026-0740, RUSTSEC-2026-0741): one message could cut a program off from D-Bus or use up its memory. The Linux builds use D-Bus for file dialogs and screen readers.
+
 ## [1.0.2] - 2026-12-29
 
 ### Added
