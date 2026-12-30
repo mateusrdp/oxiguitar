@@ -85,6 +85,12 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.3" date="2026-12-30" type="stable">
+      <description>
+        <p>zbus 5.19.2 and zvariant 5.15.2 (RUSTSEC-2026-0740, RUSTSEC-2026-0741): one message could cut a program off from D-Bus or use up its memory. The Linux builds use D-Bus for file dialogs and screen readers.</p>
+      </description>
+      <url>https://github.com/mateusrdp/oxiguitar/releases/tag/v1.0.3</url>
+    </release>
     <release version="1.0.2" date="2026-12-29" type="stable">
       <description>
         <p>alphaTex files open and save through a new plugin, oxiguitar-alphatex: the text format of alphaTab, by Daniel Kuschny and contributors. It also adds Copy as alphaTex to the page's right-click menu: the selected bars, as text to paste into a note. The .deb and .rpm suggest it beside the other format ...</p>
