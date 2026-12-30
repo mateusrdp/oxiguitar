@@ -369,7 +369,7 @@ decisions; this file only repeats the standing rules.
 - Libraries exactly as published: no forks, no [patch], no vendored or edited copies; never plan on or wait for upstream changes.
 - Never commit the corpus (tabs.tar.gz, scores.tar.gz) or publish renders of it.
 - No telemetry, no uploads, no downloads by the app.
-- No emojis anywhere, including PR attribution lines.
+- No emojis anywhere.
 - Commits carry no trailers (no \`Co-Authored-By\`, no \`Claude-Session\`); no sign-off is needed.
 - Keep README.md up to date with screenshots and example sounds.
 - I merge PRs and create v* tags. Whenever I need to do something on git, give me step-by-step instructions with the exact commands.
